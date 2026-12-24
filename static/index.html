@@ -163,6 +163,7 @@ function arena(){
    else if(res=='whiff')text(at(me)+me.face*60,GY-190,'miss','#ffffff99',22)
    else if(res=='healed'){text(at(me),GY-200,'NOM +'+(e.hp-me.hp),'#7cf25a',38);burst(at(me),GY-140,20,['#ffd23f','#7cf25a'],4,-.05);beep(500,.2,'sine',.2,900)}
    else if(res=='interrupted')text(at(me),GY-220,'SNACK RUINED','#ff4d6d',26)
+   if(e.boo){text(at(me),GY-235,'BOO! -'+e.boo,'#ffd23f',40);burst(at(me),GY-150,26,['#ffd23f','#ff9f1c','#e8a90c'],8);shake=Math.max(shake,7);beep(150,.3,'sawtooth',.14,70)}
    if(e.splat){text(cl(at(me),130,W-130),GY-260,'WALL SPLAT','#ff4d6d',36);burst(at(me)-me.face*30,GY-110,40,['#ffd23f','#fff'],12);shake=Math.max(shake,18)}
   }
   for(const s of['a','b']){F[s].hp=b[s].hp;F[s].st=b[s].st;F[s].stunned=b[s].stunned}
@@ -190,7 +191,7 @@ function arena(){
   if(phase=='outro'){const w=M.rounds[ri].winner,k=ease(t/.4);if(!w)return idle;return mix(idle,w==s?S.win:M.rounds[ri].ko?S.down:S.sad,k)}
   if(phase!='beat'||!f.ev)return idle
   const e=f.ev,o=F[s=='a'?'b':'a'].ev,m=e.move,T0=.42
-  const hurt=o.result=='hit'||(o.result=='parry');let wind=S[m+'0']||S[m]||idle,hit=S[m]||idle
+  const hurt=o.result=='hit'||o.result=='parry'||e.boo;let wind=S[m+'0']||S[m]||idle,hit=S[m]||idle
   if(m=='stunned')wind=hit=S.down
   if(m=='idle')wind=hit=idle
   if(t<.2)return mix(f.wasStunned&&m=='stunned'?S.down:idle,wind,ease(t/.2));if(t<T0-.08)return wind
@@ -236,6 +237,7 @@ function arena(){
     if(m=='nibble'||m=='cheese_throw'&&t<.36)wedge(j.h1[0],j.h1[1]-6,14)
     if(m=='block'||m=='parry'){g.strokeStyle=m=='parry'?'#fff':'#bfe6ff';g.lineWidth=6;g.globalAlpha=.8;g.beginPath();g.arc(x+f.face*8,GY-105,78,f.face>0?-1:Math.PI-1,f.face>0?1:Math.PI+1);g.stroke();g.globalAlpha=1}
     if(m=='fondue'&&t<.4){g.fillStyle='#ffd23f';g.shadowColor='#ffd23f';g.shadowBlur=50;g.beginPath();g.arc(x,GY-230,t*90+Math.sin(clock*40)*4,0,TAU);g.fill();g.shadowBlur=0}
+    if(f.ev.boo&&t>.12&&t<.42){const q=(t-.12)/.3;for(let k=0;k<3;k++)wedge(lerp(x-f.face*(330-k*60),x,q),lerp(60+k*40,GY-150,q)-Math.sin(q*Math.PI)*60,15,clock*12+k)}
     if(m=='stunned')for(let k=0;k<3;k++)wedge(j.head[0]+Math.cos(clock*5+k*2.1)*34,j.head[1]-26+Math.sin(clock*5+k*2.1)*9,7)}}}
  function midx(s){ // where the fighter stands when attacks land: replay the engine's movement
   const step={dodge:-1,retreat:-2},adv={dash:3,jump_kick:3},pos={a:F.a.px,b:F.b.px}

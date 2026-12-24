@@ -216,8 +216,7 @@ def mine(m, s):
         v["prize"] = {"won": "THE BIG CHEESE", "lost": "a crumb", "shared": "half a cheese each"}[v["result"]]
     v["history"] = [dict(round=r["round"], result="draw" if not r["winner"] else "won" if r["winner"] == s else "lost", ko=r["ko"],
                          your_hp=r["hp"][s == "b"], opponent_hp=r["hp"][s == "a"]) for r in m["rounds"]]
-    if m["rounds"]:
-        v["last_round"] = [dict(beat=b["beat"], you=b[s], opponent=b[o]) for b in m["rounds"][-1]["beats"]]
+    v["last_round"] = [dict(beat=b["beat"], you=b[s], opponent=b[o]) for b in m["rounds"][-1]["beats"]] if m["rounds"] else []
     return v
 
 

@@ -41,6 +41,23 @@ class Engine(unittest.TestCase):
                 self.assertFalse(all(E.MOVES.get(k[s]["move"], {}).get("kind") == "guard" for k in (x, y)))
         self.assertLess(r["beats"][0]["a"]["st"], E.START_ST)
 
+    def test_crowd_punishes_stalling(self):
+        r = E.run_round([], [])["beats"]
+        self.assertEqual([k["a"].get("boo", 0) for k in r[:5]], [0, 0, 0, E.BOO, E.BOO])
+        self.assertEqual(r[4]["a"]["hp"], E.HP - 2 * E.BOO)
+        # A blocked attack still counts as fighting, the blocker is the one who stalls.
+        r = E.run_round([C("cheese_throw"), C("cheese_throw"), C("rest")], [C("block"), C("rest")])["beats"]
+        self.assertFalse(any("boo" in k["a"] for k in r[:4]))
+        self.assertIn("boo", r[3]["b"])
+        # The crowd spoils a snack.
+        r = beat([C("nibble", "beat == 4")], [], 3)["a"]
+        self.assertEqual((r["result"], r["boo"]), ("interrupted", E.BOO))
+
+    def test_no_retreat_into_wall(self):
+        r = E.run_round([C("retreat"), C("retreat")], [], explain=True)["beats"]
+        self.assertEqual([(k["a"]["move"], k["a"]["x"]) for k in r[:3]], [("retreat", 2), ("retreat", 0), ("idle", 0)])
+        self.assertIn("back to the wall", [s["why"] for s in r[2]["a"]["skipped"]])
+
     def test_bad_cards(self):
         for bad in ([C("nuke")], [C("jab", "hp < 3")], [C("jab", "distance < x")], [C("jab")] * 4, "x", [{"move": ["jab"]}], [C("jab", 5)], [C("jab", "my_last > jab")]):
             with self.assertRaises(E.BadCard):
@@ -94,6 +111,7 @@ class Api(unittest.TestCase):
             self.assertEqual(self.call("/api/login", dict(id="secret-" + i, name="P " + i))[0], 200)
         mid = self.call("/api/fight", dict(id="secret-1", room="r"))[1]["match"]
         self.assertEqual(self.call("/api/fight", dict(id="secret-2", room="r"))[1]["match"], mid)
+        self.assertEqual(self.call(f"/api/match/{mid}", login="secret-1")[1]["last_round"], [])
         for n in range(1, 7):
             send = lambda i, mv, **k: self.call(f"/api/match/{mid}/cards", dict(dict(id="secret-" + i, round=n, cards=[C(mv)]), **k))
             self.assertEqual(send("1", "jab", round=n + 1)[0], 409)

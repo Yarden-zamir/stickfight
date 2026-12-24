@@ -25,7 +25,7 @@ MOVES = {
     "parry":        dict(cost=2, kind="guard", text="Negates jab, kick, jump_kick, uppercut: attacker takes 14 and is stunned next beat. Reflects cheese_throw. Loses to grab, sweep and fondue. If it catches nothing, you regain no stamina this beat."),
     "dodge":        dict(cost=1, kind="guard", step=-1, text="Steps back 1 first, then avoids everything except a jab or sweep that still reaches."),
     "dash":         dict(cost=1, kind="move", step=3, text="Move up to 3 forward."),
-    "retreat":      dict(cost=1, kind="move", step=-2, text="Move up to 2 back."),
+    "retreat":      dict(cost=1, kind="move", step=-2, text="Move up to 2 back. Does not play with your back to the wall."),
     "rest":         dict(cost=0, kind="exposed", text="+3 stamina on top of regeneration. Takes 1.5x damage this beat."),
     "nibble":       dict(cost=3, kind="snack", uses=2, text=f"Eat cheese: heal {NIBBLE}. Twice per round. Any damage this beat cancels the heal."),
 }
@@ -133,7 +133,8 @@ class Fighter:
             why = (f"false: {failed}" if failed else "played last beat" if self.cool.get(i) == beat - 1
                    else "guarded last beat" if m["kind"] == "guard" and MOVES.get(self.last, {}).get("kind") == "guard"
                    else f"needs {m['cost']} stamina, had {self.st}" if m["cost"] > self.st
-                   else "no uses left" if self.used.get(c["move"], 0) >= m.get("uses", 99) else None)
+                   else "no uses left" if self.used.get(c["move"], 0) >= m.get("uses", 99)
+                   else "back to the wall" if c["move"] == "retreat" and self.wall() == 0 else None)
             if why is None:
                 self.cool[i] = beat
                 return c["move"], i
