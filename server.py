@@ -1,5 +1,5 @@
 """The Big Cheese server. Standard library only: python3 server.py [port]"""
-import colorsys, json, os, random, re, secrets, sys, threading, time
+import colorsys, hashlib, json, os, random, re, secrets, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -16,6 +16,8 @@ PER_IP = dict(logins=60, matches=20, polls=20)  # logins count per hour, the oth
 LOGINS, POLLING = {}, {}  # ip -> recent login times, ip -> open polls
 PLAYERS, MATCHES = {}, {}  # login id -> player, match id -> match. A login id never leaves the server.
 SIDE = ("a", "b")
+SCRIPTS = {f"/{p.relative_to(HERE / 'static').as_posix()}": p for p in (HERE / "static").rglob("*.js")}
+VERSION = hashlib.sha256(b"".join(SCRIPTS[k].read_bytes() for k in sorted(SCRIPTS))).hexdigest()[:10]
 
 
 class Err(Exception):
@@ -395,10 +397,10 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass  # paths can hold login ids
 
-    def send(self, code, body, kind="application/json"):
+    def send(self, code, body, kind="application/json", cache="no-store"):
         raw = body if isinstance(body, bytes) else (body if isinstance(body, str) else json.dumps(body)).encode()
         self.send_response(code)
-        for k, v in {"Content-Type": kind + "; charset=utf-8", "Content-Length": len(raw), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+        for k, v in {"Content-Type": kind + "; charset=utf-8", "Content-Length": len(raw), "Cache-Control": cache, "X-Content-Type-Options": "nosniff",
                      "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Content-Type, X-Login-Id", "Access-Control-Allow-Methods": "GET, POST, OPTIONS"}.items():
             self.send_header(k, str(v))
         self.end_headers()
@@ -435,9 +437,12 @@ class H(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         path = u.path.rstrip("/") or "/"
         if path == "/" or re.fullmatch(r"/m/\w+", path):
-            return (HERE / "static" / "index.html").read_text(), "text/html"
+            return (HERE / "static" / "index.html").read_text().replace("{{V}}", VERSION), "text/html"
         if path in ("/llms.txt", "/skill.md", "/api"):
             return docs(self.headers.get("Host", "")), "text/plain"
+        if path in SCRIPTS:
+            # The page asks for scripts with ?v=<version>, so a new release is never mixed with an old copy.
+            return SCRIPTS[path].read_bytes(), "text/javascript", "public, max-age=86400"
         if path == "/api/rules":
             return E.rules()
         if path == "/api/matches":
