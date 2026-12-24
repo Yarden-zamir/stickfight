@@ -72,6 +72,18 @@ class Engine(unittest.TestCase):
         r = beat([side, C("dash")], [side, C("dash")], 1)  # Both line up: they meet in the middle.
         self.assertEqual((r["a"]["z"], r["b"]["z"]), (0, 0))
 
+    def test_slip_needs_a_real_threat(self):
+        r = beat([C("fly", "beat == 1"), C("sidestep")], [C("charge", "beat == 1"), C("jab")], 1)
+        self.assertEqual((r["b"]["result"], r["a"]["result"]), ("whiff", None))
+
+    def test_loops_wear_out(self):
+        dmg = [k["a"]["dmg"] for k in E.run_round([C("cheese_throw", "beat in 1,3,5"), C("charge")], [C("charge"), C("dash", "distance < 1"), C("charge")])["beats"][:5]]
+        self.assertGreater(dmg[0], 0)
+        a = [C("jab"), C("sweep"), C("charge")]
+        r = E.run_round(a, [C("charge"), C("charge")])["beats"]
+        jabs = [k["a"]["dmg"] for k in r if k["a"]["move"] == "jab" and k["a"]["result"] == "hit"]
+        self.assertGreater(jabs[0], jabs[-1])
+
     def test_height(self):
         up, wait = C("fly", "beat == 1"), C("charge", "beat == 1")
         r = lambda mv: beat([up, C("nibble", "beat == 2")], [wait, C(mv)], 1)
@@ -94,6 +106,9 @@ class Engine(unittest.TestCase):
         self.assertEqual((r[0]["a"]["result"], r[1]["a"]["move"], r[1]["a"]["via"], r[1]["a"]["card"]), ("whiff", "dodge", "else", 0))
         hit = E.run_round([dict(C("cheese_throw"), then="jab")], [C("charge"), C("charge")])["beats"]
         self.assertEqual((hit[0]["a"]["result"], hit[1]["a"]["move"], hit[1]["a"]["via"]), ("hit", "jab", "then"))
+        for idle in ("parry", "sidestep"):  # Catching nothing is not a success.
+            r = E.run_round([dict(C(idle, "beat == 1"), then="charge", **{"else": "dash"})], [C("charge"), C("fly")])["beats"]
+            self.assertEqual((r[1]["a"]["move"], r[1]["a"]["via"]), ("dash", "else"))
         # A chain is one step long: the follow-up does not chain again.
         r = E.run_round([dict(C("charge"), then="charge")], [C("sidestep"), C("charge"), C("charge")])["beats"]
         self.assertEqual([b["a"].get("via") for b in r[:3]], [None, "then", None])
@@ -140,6 +155,15 @@ class Api(unittest.TestCase):
         self.assertEqual(got.count(b"HTTP/1.0 "), 1)
         self.assertNotIn(b"wedges_by_round", got)
 
+    def test_old_match_ends_cleanly(self):
+        for i in "ab":
+            self.call("/api/login", dict(id="old-seat-" + i, name="Old " + i))
+        mid = [self.call("/api/fight", dict(id="old-seat-" + i, room="old"))[1]["match"] for i in "ab"][1]
+        S.MATCHES[mid]["a"]["deck"] = [dict(move="retreat", when=[], round=1)]
+        S.save_match(S.MATCHES[mid])
+        S.load()
+        self.assertEqual((S.MATCHES[mid]["status"], S.MATCHES[mid]["winner"]), ("done", None))
+
     def test_limits_and_color(self):
         S.LOGINS.clear()
         codes = [self.call("/api/login", dict(id=f"flood-{i}", name=f"Flood {i}", color="#000000"))[0] for i in range(61)]
@@ -166,7 +190,8 @@ class Api(unittest.TestCase):
             self.assertEqual(send("1", "jab")[0], 409)
             hidden = json.dumps([self.call(f"/api/match/{mid}", login="secret-2")[1], self.call(f"/api/match/{mid}/replay")[1]])
             self.assertEqual(hidden.count("jump_kick") > 0, n > 1)
-            v = send("2", "charge")[1]
+            v = send("2", "charge", cards=[dict(C("charge"), then="jab", **{"else": "dodge"})])[1]
+            self.assertEqual((v["your_deck"][0]["then"], v["your_deck"][0]["else"]), ("jab", "dodge"))
             self.assertEqual([k["round"] for k in v["your_deck"]], list(range(n, 0, -1)))
         self.assertEqual((v["status"], v["result"]), ("done", "lost"))
         self.assertEqual(self.call(f"/api/match/{mid}", login="secret-1")[1]["prize"], "THE BIG CHEESE")

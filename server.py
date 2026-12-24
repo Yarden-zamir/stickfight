@@ -45,6 +45,13 @@ def load():
         m = json.loads(p.read_text())
         if m["status"] == "live":
             m["deadline"] = time.time() + TURN  # downtime does not cost anyone a turn
+            try:
+                for s in SIDE:
+                    for card in m[s]["deck"] + (m[s]["pending"] or {}).get("cards", []):
+                        E.clean_cards([{k: v for k, v in card.items() if k != "round"}])
+            except E.BadCard:  # a deck from older rules cannot be fought, and locked cards are never rewritten
+                m.update(status="done", winner=None, reason="the rules changed during this match", ended=time.time())
+                save_match(m)
         MATCHES[m["id"]] = m
 
 
@@ -198,7 +205,7 @@ def public(m, full=True):
 
 
 def bare(deck):
-    return [dict(move=k["move"], when=k["when"], round=k["round"]) for k in deck]
+    return [{x: k[x] for x in ("move", "when", "then", "else", "round") if x in k} for k in deck]
 
 
 def mine(m, s):

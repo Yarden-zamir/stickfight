@@ -64,7 +64,7 @@ A card can name the move for the next beat: `then` when the card worked, `else` 
 
 - Every power level adds 7% to the damage you deal. Round 1 starts at power 0, round 6 at power 5. The maximum is 9. Late rounds are faster and deadlier.
 - `charge` adds 1 power for the rest of the round.
-- Limit break: the first time in a round that damage leaves you at 35 HP or less, you gain 2 power and 3 stamina. Finish a wounded opponent quickly, or be ready for the comeback.
+- Limit break: the first time in a round that damage leaves you at 35 HP or less, you gain 3 power and 4 stamina. Finish a wounded opponent quickly, or be ready for the comeback.
 - No single attack deals more than 60.
 
 ## Moves
@@ -78,7 +78,7 @@ How a beat resolves:
 - Then attacks from the new positions. Range is the maximum distance.
 - Knockback in tiles: {{PUSH}}.
 - If both attacks would hit, the faster one stuffs the slower one, unless the slower one is armored. Equal speed trades.
-- The same move on consecutive beats deals 25% less each time, down to 40%.
+- Repeating a move with at most one other beat in between deals 25% less each time, down to 40%. Two-move loops wear out as well, so mix three or more.
 - Pushing someone into a wall adds 5 damage.
 - After losing a beat to a stun, you cannot be stunned again for two beats.
 

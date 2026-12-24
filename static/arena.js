@@ -330,7 +330,7 @@ export function arena(mid, get) {
   function story(b) {
     const out = []; for (const s of SIDES) {
       const o = other(s), e = b[s], v = b[o], n = `<b class="${s}">${esc(short(s))}</b>`, m = `<b class="${o}">${esc(short(o))}</b>`, mv = title(e.move), lost = v.dmg ? '' : '', D = e.dmg ? ` <em>−${e.dmg}</em>` : ''
-      if (e.result === 'hit') { const how = e.flank && ['block', 'parry'].includes(v.move) ? ` goes around ${m}'s guard` : e.flank ? ' lands from the side' : e.dive ? ' dives in and lands' : e.move === 'grab' && ['block', 'parry'].includes(v.move) ? ' breaks the guard' : v.move === 'charge' || v.move === 'rest' ? ` punishes ${m}'s power-up` : v.result === 'stuffed' ? ` beats ${m}'s ${title(v.move)}` : v.result === 'hit' ? ' trades blows' : ' lands'; out.push(`${n} ${mv}${how}${e.splat ? ' into the wall' : ''}${D}`) }
+      if (e.result === 'hit') { const how = e.flank && ['block', 'parry'].includes(v.move) ? ` goes around ${m}'s guard` : e.flank ? ' lands from the side' : e.dive ? ' dives in and lands' : e.move === 'grab' && ['block', 'parry'].includes(v.move) ? ' breaks the guard' : v.move === 'charge' || v.move === 'rest' ? ` punishes ${m}'s power-up` : v.result === 'stuffed' ? ` beats ${m}'s ${title(v.move)}` : v.result === 'hit' ? ' trades blows' : ' lands'; out.push(`${n} ${mv}${how}${v.splat ? ' into the wall' : ''}${D}`) }
       else if (e.result === 'blocked') out.push(`${m} shields against ${n}'s ${mv}${D}`)
       else if (e.result === 'parry') out.push(`${n} counters ${m}'s ${title(v.move)}${D}`)
       else if (e.result === 'dodged') out.push(`${m} vanishes from ${n}'s ${mv}`)
@@ -382,7 +382,7 @@ export function arena(mid, get) {
 
   /* ---------- movement and poses ---------- */
   const inout = t => { t = cl(t); return t * t * (3 - 2 * t) }, bell = (t, a, b) => t <= a || t >= b ? 0 : Math.sin((t - a) / (b - a) * Math.PI)
-  const hurtBy = o => o.ev.result === 'hit' || o.ev.result === 'parry', thrown = o => o.ev.result === 'hit' && (o.ev.dmg >= 18 && o.ev.move !== 'fondue' || o.ev.move === 'grab' || o.ev.splat)
+  const hurtBy = o => o.ev.result === 'hit' || o.ev.result === 'parry', thrown = o => o.ev.result === 'hit' && (o.ev.dmg >= 18 && o.ev.move !== 'fondue' || o.ev.move === 'grab' || F[other(o === F.a ? 'a' : 'b')].ev.splat)
   function travel(f, o) { // Position on the path of this beat.
     const e = f.ev, m = e.move, hit = hurtBy(o), far = thrown(o), P = f.P; f.spin = f.flip = 0
     if (t < HIT) {
@@ -393,7 +393,7 @@ export function arena(mid, get) {
       if (m === 'dodge' || m === 'retreat' || m === 'nibble') { f.flip = TAU * inout((t - .04) / .32); P.y += bell(t, .02, .37) * 1.5 } if (m === 'uppercut') f.spin = TAU * inout((t - .3) / .3)
       if (f.spin && Math.abs(f.spin) >= TAU - .01) f.spin = 0; if (f.flip && Math.abs(f.flip) >= TAU - .01) f.flip = 0; return
     }
-    if (hit) { const u = cl((t - HIT) / (far ? .46 : .3)), k = 1 - (1 - u) ** 2.4; P.lerpVectors(f.con, f.to, k); P.y = f.to.y > .1 ? f.to.y : lerp(f.con.y, 0, u * u) + (far ? Math.sin(u * Math.PI) * (o.ev.move === 'uppercut' ? 2.7 : 1.5) : 0); if (far && u < 1) f.flip = (o.ev.move === 'grab' ? -TAU : TAU) * inout(u) * (o.ev.splat ? 0 : 1) }
+    if (hit) { const u = cl((t - HIT) / (far ? .46 : .3)), k = 1 - (1 - u) ** 2.4; P.lerpVectors(f.con, f.to, k); P.y = f.to.y > .1 ? f.to.y : lerp(f.con.y, 0, u * u) + (far ? Math.sin(u * Math.PI) * (o.ev.move === 'uppercut' ? 2.7 : 1.5) : 0); if (far && u < 1) f.flip = (o.ev.move === 'grab' ? -TAU : TAU) * inout(u) * (e.splat ? 0 : 1) }
     else { const hold = o.ev.result === 'hit' ? 0 : melee(e) ? .16 : 0, u = inout((t - HIT - hold) / .32); P.lerpVectors(f.con, f.to, u); if (m === 'uppercut' && touch(e)) { P.y += bell(t, HIT, .86) * 1.5; f.spin = TAU * inout((t - .3) / .3); if (f.spin >= TAU - .01) f.spin = 0 } }
   }
   /** The pose to chase right now, how hard to chase it, and the turn of the shoulders. */

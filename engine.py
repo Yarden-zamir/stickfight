@@ -11,7 +11,7 @@ PATIENCE, BOO = 2, 8  # the crowd allows this many passive beats in a row, then 
 WASTED_REGEN = 0      # stamina regained on a beat where a parry catches nothing
 STALE = 0.75
 MAX_POWER, POWER_HIT = 9, 0.07  # every power level adds 7% damage; a round starts at power round - 1
-LIMIT_HP, LIMIT_POWER, LIMIT_ST = 35, 2, 3  # limit break: once per round, when hurt to this HP or less
+LIMIT_HP, LIMIT_POWER, LIMIT_ST = 35, 3, 4  # limit break: once per round, when hurt to this HP or less
 MAX_HIT = 60           # no single attack takes more than this
 LANE = 1               # lanes run from -LANE to LANE, both fighters start in the middle one
 FLANK, DIVE_HIT = 1.3, 1.35  # damage from the side, and out of a dive
@@ -34,7 +34,7 @@ MOVES = {
     "dodge":        dict(cost=1, kind="guard", step=-1, text="Steps back 1 first, then avoids everything except a jab or sweep that still reaches."),
     "dash":         dict(cost=1, kind="move", step=3, text="Move up to 3 forward and into the opponent's lane."),
     "sidestep":     dict(cost=1, kind="move", step=1, text="Circle: one lane sideways, off the opponent's line, and 1 tile forward. Only kick and jump_kick can follow. +2 stamina if it makes an attack miss. Does not play when no lane is free."),
-    "fly":          dict(cost=2, kind="move", text="Take off before attacks land. From the ground only uppercut, jump_kick, cheese_throw and fondue reach you. You stay up until you dive, get hit or are stunned, and regain 1 stamina less per beat."),
+    "fly":          dict(cost=1, kind="move", text="Take off before attacks land, too fast for a jump_kick to catch. Once you are up, from the ground only uppercut, jump_kick, cheese_throw and fondue reach you. You stay up until you dive, get hit or are stunned, and regain 1 stamina less per beat."),
     "charge":       dict(cost=0, kind="exposed", text="Power up: +1 power for the rest of the round and +3 stamina on top of regeneration. Takes 1.5x damage this beat."),
     "nibble":       dict(cost=3, kind="snack", uses=2, step=-1, text=f"Flip 1 back and eat magic cheese: heal {NIBBLE}. Twice per round. Any damage this beat cancels the heal."),
     "instinct":     dict(cost=0, kind="strike", dmg=5, range=2, speed=1, push=0, step=2, auto=True, text="Not a card. When no card fits, the fighter rushes up to 2 forward and swings."),
@@ -157,6 +157,7 @@ class Fighter:
         self.power, self.limit = rnd - 1, False
         self.hp, self.st = HP, START_ST
         self.last, self.streak = "none", 0
+        self.wear = {}  # move -> (beat it was last used, how worn it is)
         self.cool, self.stunned, self.immune, self.used, self.total = {}, False, 0, {}, 0
         self.passive = 0
         self.result, self.follow = "none", None  # follow: (move, card index, "then" or "else") for the next beat
@@ -228,6 +229,8 @@ def land(att, df, move, dmove):
         return "whiff", 0
     if d.get("air") and move in ("sweep", "grab", "cheese_throw"):
         return "whiff", 0
+    if move == "jump_kick" and dmove == "fly":
+        return "whiff", 0
     if move == "jump_kick" and dmove == "uppercut":
         return "stuffed", 0
     if dmove == "dodge" and move not in ("jab", "sweep"):
@@ -257,6 +260,8 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
         for i in (0, 1):
             me, m = f[i], MOVES.get(mv[i])
             me.streak = me.streak + 1 if mv[i] == me.last else 0
+            before, worn = me.wear.get(mv[i], (-9, 0))
+            me.wear[mv[i]] = (beat, worn + 1 if beat - before <= 2 else 0)
             if m:
                 me.st -= m["cost"]
                 me.used[mv[i]] = me.used.get(mv[i], 0) + 1
@@ -270,6 +275,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             if steps[i] < 0:
                 shift(f[i], f[1 - i], steps[i])
         # Sidesteps and take-offs, then dashes and leaps line up with where the opponent went.
+        old = [me.z for me in f]
         side = [f[i].side(f[1 - i]) if mv[i] == "sidestep" else f[i].z for i in (0, 1)]
         for i in (0, 1):
             f[i].z = side[i]
@@ -311,9 +317,12 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 if not MOVES[mv[slow]].get("armor"):
                     res[slow] = ("stuffed", 0)
         for i in (0, 1):  # Would this attack have landed without the sidestep?
-            if mv[i] == "sidestep" and res[1 - i] and res[1 - i][0] == "whiff" and abs(f[0].x - f[1].x) <= MOVES[mv[1 - i]]["range"]:
-                ev[i]["result"] = "slipped"
-                f[i].st += 2
+            if mv[i] == "sidestep" and res[1 - i] and res[1 - i][0] == "whiff":
+                f[i].z, now = old[i], f[i].z
+                if land(f[1 - i], f[i], mv[1 - i], mv[i])[0] != "whiff":
+                    ev[i]["result"] = "slipped"
+                    f[i].st += 2
+                f[i].z = now
         hurt, stun, push = [0, 0], [False, False], [0, 0]
         for i in (0, 1):
             if not res[i]:
@@ -322,7 +331,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             ev[i]["result"] = res[i][0]
             if res[i][0] in ("hit", "blocked"):
                 bonus = (FLANK if f[0].z != f[1].z else 1) * (DIVE_HIT if dive[i] else 1) * (1 + POWER_HIT * f[i].power)
-                d = min(MAX_HIT, max(1, round(m["dmg"] * res[i][1] * bonus * max(0.4, STALE ** f[i].streak))))
+                d = min(MAX_HIT, max(1, round(m["dmg"] * res[i][1] * bonus * max(0.4, STALE ** f[i].wear[mv[i]][1]))))
                 hurt[o] += d
                 ev[i]["dmg"] += d
                 if res[i][0] == "hit":
@@ -369,7 +378,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             me.last, me.result = mv[i], ev[i]["result"] or "none"
             # Chain: a card names the move after it, one for when it worked and one for when it did not.
             card = None if picks[i][1] is None or me.follow else me.deck[picks[i][1]]
-            works = ev[i]["result"] in WORKED if ev[i]["result"] else not hurt[i]
+            works = ev[i]["result"] in WORKED if ev[i]["result"] or mv[i] in ("parry", "sidestep") else not hurt[i]
             way = "then" if works else "else"
             me.follow = (card[way], picks[i][1], way) if card and card.get(way) else None
             was = me.stunned
