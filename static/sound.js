@@ -1,6 +1,6 @@
 // Every sound is synthesised here. No samples, no downloads.
 export function createSound() {
-  let ac, out, wet, noise, hum, on = localStorage.getItem('sound') !== 'off', beat = 0, nextAt = 0, tune = null
+  let ac, out, wet, noise, hum, on = localStorage.getItem('sound') !== 'off', beat = 0, nextAt = 0, tune = null; const heard = {}
   const now = () => ac.currentTime, live = () => on && ac && ac.state === 'running'
 
   function boot() {
@@ -50,7 +50,7 @@ export function createSound() {
     cheer() { hiss(900, 1500, 1.3, { v: .2, q: .7, a: .2, echo: true }); for (let i = 0; i < 6; i++) { const f = 380 + Math.random() * 420; tone(f, f * 1.25, .6, { type: 'triangle', v: .03, a: .1, at: Math.random() * .4, echo: true }) } },
     gong() { [98, 147.3, 233, 311, 466].forEach((f, i) => tone(f, f * .985, 2.2 - i * .3, { v: .24 / (i + 1), echo: true })); hiss(2400, 500, .3, { v: .12 }) },
     fight() { tone(130, 40, .5, { v: .8, echo: true }); [220, 330, 440].forEach(f => tone(f, f, .35, { type: 'sawtooth', v: .1, lp: 2600, echo: true })) },
-    ko() { bank.smash(); tone(60, 18, 1.8, { v: 1, echo: true }); hiss(3000, 60, 1.8, { type: 'lowpass', v: .8, echo: true }); tone(1600, 60, 1.1, { type: 'sawtooth', v: .1, echo: true }) },
+    ko() { tone(60, 18, 1.8, { v: 1, echo: true }); hiss(3000, 60, 1.8, { type: 'lowpass', v: .8, echo: true }); tone(1600, 60, 1.1, { type: 'sawtooth', v: .1, echo: true }) },
     wedge() { tone(880, 1760, .12, { type: 'triangle', v: .16, echo: true }) },
     win() { [[523, 0], [523, .13], [523, .26], [698, .39], [622, .72], [698, .9], [1046, 1.1]].forEach(([f, t]) => { tone(f, f, t > 1 ? 1.2 : .22, { type: 'sawtooth', v: .13, at: t, lp: 3000, echo: true }); tone(f / 2, f / 2, t > 1 ? 1.2 : .22, { type: 'square', v: .07, at: t, lp: 1500 }) }) },
     dragon() { tone(70, 160, 1.5, { type: 'sawtooth', v: .35, a: .4, lp: 700, echo: true }); tone(74, 52, 1.8, { type: 'sawtooth', v: .3, a: .3, lp: 500, echo: true }); hiss(240, 700, 1.6, { v: .3, a: .4, q: 2, echo: true }) },
@@ -78,7 +78,8 @@ export function createSound() {
     get on() { return on }, get running() { return !!live() },
     async unlock() { if (!on) return; boot(); await ac.resume() },
     async set(v) { on = v; localStorage.setItem('sound', v ? 'on' : 'off'); if (v) { boot(); await ac.resume() } if (out) out.gain.setTargetAtTime(v ? .8 : 0, now(), .03) },
-    play(name, arg) { if (live()) bank[name](arg) },
+    play(name, arg) { // Two fighters often trigger the same sound on the same beat: once is enough.
+      if (!live() || now() - (heard[name] ?? -1) < .06) return; heard[name] = now(); bank[name](arg) },
     /** 0 is silence, 1 is both fighters at full power. */
     aura(level) { if (live()) { hum.g.gain.setTargetAtTime(level * .1, now(), .1); hum.f.frequency.setTargetAtTime(180 + level * 900, now(), .1) } },
     /** 0 stops the music, 1 to 6 is the round. */

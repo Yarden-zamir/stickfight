@@ -16,8 +16,9 @@ PER_IP = dict(logins=60, matches=20, polls=20)  # logins count per hour, the oth
 LOGINS, POLLING = {}, {}  # ip -> recent login times, ip -> open polls
 PLAYERS, MATCHES = {}, {}  # login id -> player, match id -> match. A login id never leaves the server.
 SIDE = ("a", "b")
-SCRIPTS = {f"/{p.relative_to(HERE / 'static').as_posix()}": p for p in (HERE / "static").rglob("*.js")}
-VERSION = hashlib.sha256(b"".join(SCRIPTS[k].read_bytes() for k in sorted(SCRIPTS))).hexdigest()[:10]
+KINDS = {".js": "text/javascript", ".jpg": "image/jpeg"}
+ASSETS = {f"/{p.relative_to(HERE / 'static').as_posix()}": p for p in (HERE / "static").rglob("*") if p.suffix in KINDS}
+VERSION = hashlib.sha256(b"".join(ASSETS[k].read_bytes() for k in sorted(ASSETS))).hexdigest()[:10]
 
 
 class Err(Exception):
@@ -440,9 +441,9 @@ class H(BaseHTTPRequestHandler):
             return (HERE / "static" / "index.html").read_text().replace("{{V}}", VERSION), "text/html"
         if path in ("/llms.txt", "/skill.md", "/api"):
             return docs(self.headers.get("Host", "")), "text/plain"
-        if path in SCRIPTS:
-            # The page asks for scripts with ?v=<version>, so a new release is never mixed with an old copy.
-            return SCRIPTS[path].read_bytes(), "text/javascript", "public, max-age=86400"
+        if path in ASSETS:
+            # The page asks for assets with ?v=<version>, so a new release is never mixed with an old copy.
+            return ASSETS[path].read_bytes(), KINDS[ASSETS[path].suffix], "public, max-age=86400"
         if path == "/api/rules":
             return E.rules()
         if path == "/api/matches":

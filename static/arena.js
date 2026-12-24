@@ -116,7 +116,7 @@ export function arena(mid, get) {
   function burst(p, n, colors, pow = 8, o = {}) { if (calm) n = Math.min(n, 12); for (let i = 0; i < n; i++) { const a = rnd(TAU), u = rnd(1, -1), k = Math.sqrt(1 - u * u), v = rnd(pow, pow * .15); spark(p, V3(Math.cos(a) * k * v, u * v + pow * .2, Math.sin(a) * k * v), colors[i % colors.length], rnd(.42, .12) * (o.size || 1), rnd(o.life || .8, .2), o.grav ?? -7) } }
   const pool = (n, make) => { const list = Array.from({ length: n }, () => { const m = make(); m.visible = false; m.frustumCulled = false; scene.add(m); return { m, l: 0 } }); let i = 0; return { list, next: () => list[i++ % n] } }
   const add = (color, o) => new T3.MeshBasicMaterial({ color, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide, fog: false, ...o })
-  const rings = pool(16, () => new T3.Mesh(new T3.RingGeometry(.86, 1, 56), add('#fff')))
+  const rings = pool(16, () => new T3.Mesh(new T3.RingGeometry(.86, 1, 56), add('#fff', { depthTest: false })))
   const orbs = pool(12, () => new T3.Mesh(new T3.SphereGeometry(1, 28, 18), new T3.ShaderMaterial({ transparent: true, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide, uniforms: { c: { value: new T3.Color() }, a: { value: 1 } }, vertexShader: 'varying float f;void main(){vec4 m=modelViewMatrix*vec4(position,1.);f=1.-abs(dot(normalize(normalMatrix*normal),normalize(-m.xyz)));gl_Position=projectionMatrix*m;}', fragmentShader: 'varying float f;uniform vec3 c;uniform float a;void main(){gl_FragColor=vec4(c*(pow(f,3.2)*1.25+.03)*a,a);}' })))
   function ring(p, color, size, { flat = false, life = .5 } = {}) { const r = rings.next(); Object.assign(r, { l: life, life, size, flat }); r.m.position.copy(p); if (flat) { r.m.position.y = .06; r.m.rotation.set(-Math.PI / 2, 0, 0) } r.c = hot(color, 1.35) }
   function orb(p, color, size, life = .45) { const r = orbs.next(); Object.assign(r, { l: life, life, size }); r.m.position.copy(p); r.m.material.uniforms.c.value.copy(hot(color, 1.6)) }
@@ -129,9 +129,12 @@ export function arena(mid, get) {
   function bolt(p, r) { const a = bolts.geometry.attributes.position; let q = V3(p.x + rnd(r, -r) * .6, p.y + rnd(r * 1.7, -r), p.z + rnd(.5, -.2)); for (let i = 0; i < 6 && boltN < 238; i++) { const w = q.clone().add(V3(rnd(.42, -.42), rnd(.5, -.5), rnd(.2, -.2))); a.setXYZ(boltN++, q.x, q.y, q.z); a.setXYZ(boltN++, w.x, w.y, w.z); q = w } }
   const wedges = Array.from({ length: 30 }, () => { const w = wheel(.42, .24, .14); w.visible = false; scene.add(w); return w }); let wn = 0
   function wedge(p, s = 1, rot = 0) { const w = wedges[wn++]; if (!w) return; w.visible = true; w.position.copy(p); w.scale.setScalar(s); w.rotation.set(rot * .7, rot, .3) }
-  const beamU = { t: clockU, a: { value: 0 } }, beam = new T3.Group(), beamGeo = new T3.CylinderGeometry(1, 1, 1, 24, 1, true); beamGeo.rotateZ(-Math.PI / 2); beamGeo.translate(.5, 0, 0)
-  const beamMat = k => new T3.ShaderMaterial({ uniforms: { ...beamU, k: { value: k } }, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide, vertexShader: 'varying vec2 vUv;varying vec3 p;void main(){vUv=uv;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 vUv;varying vec3 p;uniform float t,a,k;${NOISE}void main(){float f=fbm(vec2(p.x*9.-t*16.,vUv.x*9.));vec3 c=mix(vec3(1.,.42,.03),vec3(1.,.95,.6),clamp(f*1.3+k-.3,0.,1.));gl_FragColor=vec4(c*(.42+k*1.25)*(.35+f)*a,a);}` })
-  const beamCore = new T3.Mesh(beamGeo, beamMat(1)), beamOut = new T3.Mesh(beamGeo, beamMat(.25)), beamHead = new T3.Mesh(new T3.SphereGeometry(1, 24, 16), add(hot('#ffb52e', 1.1), { opacity: .7 })), ball = new T3.Mesh(new T3.SphereGeometry(1, 24, 16), add(hot('#ffd860', 1.7))); beam.add(beamCore, beamOut); scene.add(beam, beamHead, ball)
+  const beamGeo = new T3.CylinderGeometry(1, 1, 1, 24, 1, true); beamGeo.rotateZ(-Math.PI / 2); beamGeo.translate(.5, 0, 0)
+  const beamMat = (U, k) => new T3.ShaderMaterial({ uniforms: { ...U, k: { value: k } }, transparent: true, depthWrite: false, blending: T3.AdditiveBlending, side: T3.DoubleSide, vertexShader: 'varying vec2 vUv;varying vec3 p;void main(){vUv=uv;p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 vUv;varying vec3 p;uniform float t,a,k;${NOISE}void main(){float f=fbm(vec2(p.x*9.-t*16.,vUv.x*9.));vec3 c=mix(vec3(1.,.42,.03),vec3(1.,.95,.6),clamp(f*1.3+k-.3,0.,1.));gl_FragColor=vec4(c*(.3+k*1.05)*(.35+f)*a,a);}` })
+  const BEAM = Object.fromEntries(SIDES.map(s => {
+    const beamU = { t: clockU, a: { value: 0 } }, beam = new T3.Group(), beamCore = new T3.Mesh(beamGeo, beamMat(beamU, 1)), beamOut = new T3.Mesh(beamGeo, beamMat(beamU, .25)), beamHead = new T3.Mesh(new T3.SphereGeometry(1, 24, 16), add(hot('#ffb52e', .9), { opacity: .6 })), ball = new T3.Mesh(new T3.SphereGeometry(1, 24, 16), add(hot('#ffd860', 1.7)))
+    beam.add(beamCore, beamOut); scene.add(beam, beamHead, ball); return [s, { beamU, beam, beamCore, beamOut, beamHead, ball }]
+  })), hideBeams = () => SIDES.forEach(s => { const b = BEAM[s]; b.beam.visible = b.beamHead.visible = b.ball.visible = false }), clash = () => SIDES.every(s => F[s].ev?.move === 'fondue' && F[s].ev.result !== 'stuffed')
 
   /* ---------- fighters ---------- */
   const capsule = (r, l) => new T3.CapsuleGeometry(r, l, 4, 10), UP = V3(0, 1, 0), F = { a: {}, b: {} }
@@ -162,6 +165,8 @@ export function arena(mid, get) {
     Object.assign(f, { hp: 100, st: 4, sup: 0, power: 0, x: s === 'a' ? 4 : 8, px: s === 'a' ? 4 : 8, draw: s === 'a' ? 4 : 8, air: 0, j: null })
   }
   function paint(s, color) { const f = F[s]; if (f.color === color) return; f.color = color; f.skin.color.set(color).lerp(new T3.Color('#ffffff'), .25); f.skin.emissive.set(color).multiplyScalar(.22); f.gi.color.set(color).multiplyScalar(.62); f.gi.emissive.set(color).multiplyScalar(.1); f.tail.forEach(t => t.material.color.set(color)); stage.style.setProperty('--' + s, color) }
+  // Two fighters may pick nearly the same colour. Then b gets the opposite hue, in the arena only.
+  function apart(a, b) { const x = {}, y = {}, c = new T3.Color(b); new T3.Color(a).getHSL(x); c.getHSL(y); const d = Math.abs(x.h - y.h); return Math.min(d, 1 - d) < .14 ? '#' + c.setHSL((x.h + .5) % 1, Math.max(.75, y.s), cl(y.l, .5, .65)).getHexString() : b }
   function joints(p, face) {
     const R = Math.PI / 180, v = (o, a, l) => [o[0] + Math.sin(a * R) * l, o[1] + Math.cos(a * R) * l], solve = lift => { const hip = [0, 78 + lift], neck = v(hip, p[0], 62), d = (o, a, l) => v(o, 180 - a, l), sh = v(neck, 180 + p[0], 9), e1 = d(sh, p[2], 33), h1 = d(e1, p[2] + p[3], 31), e2 = d(sh, p[4], 33), h2 = d(e2, p[4] + p[5], 31), k1 = d(hip, p[6], 41), f1 = d(k1, p[6] + p[7], 40), k2 = d(hip, p[8], 41), f2 = d(k2, p[8] + p[9], 40); return { hip, neck, head: v(neck, p[0] * .7, 24), sh1: sh, sh2: sh, e1, h1, e2, h2, hp1: hip, hp2: hip, k1, f1, k2, f2 } }
     let j = solve(p[1]); const low = Math.min(...Object.values(j).map(q => q[1])) - 8; if (low < 0) j = solve(p[1] - low)
@@ -193,7 +198,7 @@ export function arena(mid, get) {
   let composer, bloom, fxPass
   if (renderer) {
     renderer.shadowMap.enabled = true; renderer.toneMapping = T3.NeutralToneMapping; composer = new T3.EffectComposer(renderer, new T3.WebGLRenderTarget(4, 4, { type: T3.HalfFloatType, samples: 4 }))
-    bloom = new T3.UnrealBloomPass(new T3.Vector2(256, 256), .34, .5, 1); fxPass = new T3.ShaderPass(new T3.ShaderMaterial({ uniforms: FX, vertexShader: VUV, fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform vec2 c;uniform float blur,ca,inv,flash,lines,t,asp;${NOISE}
+    bloom = new T3.UnrealBloomPass(new T3.Vector2(256, 256), .26, .5, 1.1); fxPass = new T3.ShaderPass(new T3.ShaderMaterial({ uniforms: FX, vertexShader: VUV, fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform vec2 c;uniform float blur,ca,inv,flash,lines,t,asp;${NOISE}
       void main(){vec2 d=vUv-c;vec3 s=vec3(0.);if(blur>.002){for(int i=0;i<9;i++)s+=texture2D(tDiffuse,c+d*(1.-blur*float(i)/9.)).rgb;s/=9.;}else s=texture2D(tDiffuse,vUv).rgb;
       if(ca>.0005){s.r=mix(s.r,texture2D(tDiffuse,c+d*(1.+ca)).r,.8);s.b=mix(s.b,texture2D(tDiffuse,c+d*(1.-ca)).b,.8);}
       vec2 q=d*vec2(asp,1.);float r=length(q),a=atan(q.y,q.x);float l=step(.66,n(vec2(a*34.,floor(t*22.)*3.1)))*smoothstep(.34,.85,r);s=mix(s,vec3(1.),l*lines*.75);
@@ -210,14 +215,14 @@ export function arena(mid, get) {
   const camP = V3(0, 4, 16), camL = V3(0, 2, 0), wantP = V3(), wantL = V3(), at = s => X(F[s].draw)
   get('/api/rules').then(r => { for (const k in r.moves) tips[k] = r.moves[k].text; if (M && M.rounds[ri] && phase !== 'wait') decks(M.rounds[ri]) }).catch(() => { })
   const after = (sec, fn) => timers.push({ l: sec, fn }), cue = (k, at, fn) => { if (!cued[k] && t >= at) { cued[k] = 1; fn() } }
-  function pop(s, p, cls = '', color = '#fff', size = 34, life = 1) { const el = document.createElement('div'); el.className = 'pop ' + cls; el.textContent = s; el.style.color = color; $('pops').append(el); if (pops.length > 22) pops.shift().el.remove(); pops.push({ el, p: p.clone(), l: life, life, size, rot: rnd(9, -9), rise: rnd(1.5, .8) }) }
+  function pop(s, p, cls = '', color = '#fff', size = 34, life = 1) { const el = document.createElement('div'); el.className = 'pop ' + cls; el.textContent = s; el.style.color = color; $('pops').append(el); if (pops.length > 22) pops.shift().el.remove(); pops.push({ el, p: p.clone(), l: life, life, size, rot: rnd(5, -5), rise: rnd(1.5, .8) }) }
   function clear() { pops.forEach(p => p.el.remove()); pops = []; timers = []; pp.forEach(p => p.l = 0); rk.forEach(r => r.l = 0);[...rings.list, ...orbs.list, ...F.a.ghosts, ...F.b.ghosts].forEach(r => { r.l = 0; r.m.visible = false }); craters.list.forEach(c => c.m.visible = false); shake = flash = inv = punch = lines = stop = 0 }
   const line = (a, b = '') => { const h = a ? `<b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}` : ''; if ($('msg').dataset.h !== h) { $('msg').dataset.h = h; $('msg').innerHTML = h } }
 
   async function poll() {
     try {
       M = await get(`/api/match/${mid}/replay`)
-      for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, M[s].color); $('n' + s).textContent = M[s].name }
+      for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, s === 'b' ? apart(M.a.color, M.b.color) : M.a.color); $('n' + s).textContent = M[s].name }
       document.title = M.b ? `${M.a.name} vs ${M.b.name} | The Big Cheese` : 'The Big Cheese'
       $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}">R${i + 1}</button>`).join('') + (M.status === 'done' ? '<button data-i="end" aria-label="Finale">🧀</button>' : ''); mark()
       if (phase === 'wait') { if (M.rounds.length > ri) begin(ri); else if (M.status === 'done') ending() }
@@ -260,9 +265,9 @@ export function arena(mid, get) {
     const r = M.rounds[ri], b = r.beats[bi]; hitDone = true
     for (const s of SIDES) {
       const o = other(s), e = b[s], me = F[s], op = F[o], mx = X(me.mid), ox = X(op.mid), col = me.color, res = e.result, y = e.move === 'sweep' ? .5 : e.move === 'uppercut' ? 2.7 : 2.1, p = V3(ox - op.face * .35, y, .2), top = V3(ox, 4, 0)
-      if (res === 'hit') { const strong = e.dmg >= 18; slam(p, strong ? 1 : .2, e.move === 'fondue' || e.move === 'cheese_throw' ? GOLD : col); pop('-' + e.dmg, top, 'dmg', '#fff', strong ? 64 : 42); if (strong) pop(WORDS[(bi + ri + e.dmg) % 8], V3(ox, 5.1, 0), 'word', GOLD, 58, 1.3) }
+      if (res === 'hit') { const strong = e.dmg >= 18; slam(p, strong ? 1 : .2, e.move === 'fondue' || e.move === 'cheese_throw' ? GOLD : col); pop('-' + e.dmg, top, 'dmg', '#fff', strong ? 64 : 42); if (strong && (s === 'a' || !(b.a.result === 'hit' && b.a.dmg >= 18))) pop(WORDS[(bi + ri + e.dmg) % 8], V3(b[o].result === 'hit' && b[o].dmg >= 18 ? (mx + ox) / 2 : ox, 5.1, 0), 'word', GOLD, 58, 1.3) }
       else if (res === 'blocked') { ring(p, '#9fe0ff', 2.6); orb(V3(ox, 1.8, 0), '#7fd4ff', 2.3); burst(p, 14, ['#bfe6ff'], 6); pop('BLOCK -' + e.dmg, top, '', '#bfe6ff', 28); sound.play('block'); shake = Math.max(shake, .12) }
-      else if (res === 'parry') { const q = V3(mx + me.face * .8, 2.2, .2); ring(q, '#fff', 7); ring(q, '#aef', 4, { life: .3 }); orb(q, '#ffffff', 3.4); burst(q, 60, ['#fff', col, '#aef'], 14); flash = Math.max(flash, .45); shake = Math.max(shake, .5); stop = .16; punch = 1; lines = .8; pop('PARRIED -' + e.dmg, top, 'dmg', '#fff', 46); sound.play('parry') }
+      else if (res === 'parry') { const q = V3(mx + me.face * .8, 2.2, .2); ring(q, '#fff', 4.5); ring(q, '#aef', 2.6, { life: .3 }); orb(q, '#9fd8ff', 2.4); burst(q, 60, ['#fff', col, '#aef'], 14); flash = Math.max(flash, .45); shake = Math.max(shake, .5); stop = .16; punch = 1; lines = .8; pop('PARRIED -' + e.dmg, top, 'dmg', '#fff', 46); sound.play('parry') }
       else if (res === 'dodged') { pop('VANISHED!', top, '', '#bfffd5', 30); sound.play('vanish') }
       else if (res === 'stuffed') { pop('STUFFED', V3(mx, 4.2, 0), '', '#ff9f1c', 30); if (e.move === 'fondue') { burst(V3(mx, 2, 0), 60, [GOLD, '#ff7a1a'], 10); orb(V3(mx, 2, 0), '#ff7a1a', 2.6) } }
       else if (res === 'whiff') { pop('miss', V3(mx + me.face * 1.3, 3.4, 0), '', '#ffffffb0', 22); if (e.move !== 'fondue') sound.play('swing') }
@@ -273,7 +278,7 @@ export function arena(mid, get) {
       if (e.move === 'rest' && !b[o].dmg) { ring(V3(mx, 0, 0), col, 4.5, { flat: true, life: .7 }); orb(V3(mx, 1.6, 0), col, 2.4, .35); burst(V3(mx, .3, 0), 40, [col, '#fff'], 7, { grav: 6, life: 1 }); shake = Math.max(shake, .22) }
     }
     for (const s of SIDES) { const f = F[s], e = b[s]; f.hp = e.hp; f.st = e.st; f.stunned = e.stunned; if (e.st >= 10 && !f.over) { f.over = true; pop('POWER MAXED!', V3(X(e.x), 5.6, 0), 'word', GOLD, 40, 1.3); sound.play('power') } if (f.hp > 0 && f.hp <= 35 && !f.rage) { f.rage = true; pop('LIMIT BREAK', V3(X(e.x), 6.1, 0), 'word', '#fff2a0', 46, 1.4); ring(V3(X(e.x), 0, 0), GOLD, 7, { flat: true, life: .8 }); sound.play('power') } if (f.hp > 35) f.rage = false }
-    if (r.ko && bi === r.beats.length - 1) { const l = other(r.winner), p = V3(X(F[l].mid), 1.6, 0); flash = 1.1; shake = 1.5; stop = .35; inv = .12; punch = 1.6; lines = 1; orb(p, '#ffffff', 11, 1.1); orb(p, GOLD, 7, .9); ring(p, GOLD, 16, { life: 1.1 }); ring(p, '#fff', 20, { flat: true, life: 1.2 }); burst(p, 260, ['#fff', GOLD, '#ff4d6d'], 24, { life: 1.6 }); debris(p, 60, 14); crater(p.x, 3.6); line('K.O.'); after(1.5, () => line('')); cheer = 2; sound.play('ko') }
+    if (r.ko && bi === r.beats.length - 1) { const l = other(r.winner), p = V3(X(F[l].mid), 1.6, 0); flash = 1.1; shake = 1.5; stop = .35; inv = .12; punch = 1.6; lines = 1; orb(p, '#ffffff', 11, 1.1); orb(p, GOLD, 7, .9); ring(p, GOLD, 16, { life: 1.1 }); ring(p, '#fff', 20, { flat: true, life: 1.2 }); burst(p, 260, ['#fff', GOLD, '#ff4d6d'], 24, { life: 1.6 }); debris(p, 60, 14); crater(p.x, 3.6); line('K.O.'); after(1.5, () => line('')); cheer = 2; sound.music(0); sound.play('ko') }
     if (calm) { shake = flash = inv = punch = lines = 0 }
   }
 
@@ -316,7 +321,7 @@ export function arena(mid, get) {
       const charging = phase === 'beat' && e && t < .7 && (e.move === 'rest' || e.move === 'fondue') ? 1 : 0, want = f.hp <= 0 ? 0 : phase === 'intro' ? .4 + ease((t - 1.2) / .5) * .5 : .14 + f.st * .045 + f.sup * .55 + charging * .4; f.power = lerp(f.power, want, cl(dt * 6))
       f.auraU.a.value = f.power; f.auraU.c.value.copy(tmpC.set(f.color || '#fff')).lerp(hot('#ffc21a', 1.5), f.sup * .85); f.aura.visible = !vanish; dir.copy(camera.position).sub(f.g.position).setY(0).normalize().multiplyScalar(-1.1); f.aura.position.set(X(x) + dir.x, 2.45 + air, dir.z); f.aura.scale.set(.9 + charging * .35, .92 + charging * .3 + f.sup * .1, 1); f.aura.rotation.y = Math.atan2(camera.position.x - X(x), camera.position.z)
       if (Math.random() < dt * (6 + f.power * 60) && !calm) spark(V3(X(x) + rnd(.9, -.9), rnd(.5), rnd(.6, -.6)), V3(0, rnd(5, 2), 0), f.sup > .5 ? GOLD : f.color || '#fff', .2, .7, 0, .5)
-      if (f.sup > .5 && !paused && Math.random() < dt * 5) f.zap = .1; f.zap = (f.zap || 0) - dt; if (f.zap > 0) for (let i = 0; i < 2; i++) bolt(V3(X(x), 1.8 + air, 0), 1.1)
+      if (f.sup > .5 && !paused && Math.random() < dt * 5) { f.zap = .1; if (Math.random() < .3) sound.play('zap') } f.zap = (f.zap || 0) - dt; if (f.zap > 0) for (let i = 0; i < 2; i++) bolt(V3(X(x), 1.8 + air, 0), 1.1)
       const guard = phase === 'beat' && e && (e.move === 'block' || e.move === 'parry') ? cl(Math.sin(cl(t / .85) * Math.PI) * 1.4) : 0; f.shield.visible = guard > .01; f.shield.position.set(X(x) + f.face * .3, 1.75, 0); f.shield.rotation.y = clock * 1.5; f.shield.material.opacity = guard * (e?.move === 'parry' ? .5 : .32); f.shield.material.color.copy(hot(e?.move === 'parry' ? '#ffffff' : '#7fd4ff', 1.4)); f.shield.scale.setScalar(.86 + guard * .14)
       if (phase === 'beat' && e?.move === 'stunned') for (let k = 0; k < 3; k++) wedge(V3(X(x) + f.j.head.x + Math.cos(clock * 5 + k * 2.1) * .7, f.j.head.y + .6, Math.sin(clock * 5 + k * 2.1) * .7), .42, clock * 3 + k)
       if (phase === 'beat' && e?.move === 'nibble' && t < .8) wedge(f.g.position.clone().add(f.j.h1).add(V3(f.face * .15, .15, .1)), .8 * (t < HIT ? 1 : 1 - ease((t - HIT) / .3)), 1)
@@ -324,9 +329,9 @@ export function arena(mid, get) {
     }
   }
   function kiAttacks(dt) {
-    beam.visible = beamHead.visible = ball.visible = false; let storm = 0
+    hideBeams(); let storm = 0
     if (phase === 'beat') for (const s of SIDES) {
-      const f = F[s], e = f.ev, o = F[other(s)]; if (!e) continue; const hands = f.g.position.clone().add(f.j.h1).add(f.g.position.clone().add(f.j.h2)).multiplyScalar(.5); hands.x += f.face * .25; hands.z = .1
+      const f = F[s], e = f.ev, o = F[other(s)], { beamU, beam, beamCore, beamOut, beamHead, ball } = BEAM[s]; if (!e) continue; const hands = f.g.position.clone().add(f.j.h1).add(f.g.position.clone().add(f.j.h2)).multiplyScalar(.5); hands.x += f.face * .25; hands.z = .1
       if (e.move === 'cheese_throw') {
         if (t < .3) { ball.visible = true; ball.position.copy(hands); ball.scale.setScalar(.12 + t * 1.2 + Math.sin(clock * 50) * .03) }
         const stopAt = e.result === 'hit' || e.result === 'blocked' || e.result === 'parried' ? X(o.draw) : e.result === 'stuffed' ? null : X(f.mid) + f.face * 22, from = X(f.mid) + f.face * .9
@@ -337,7 +342,7 @@ export function arena(mid, get) {
         const stuffed = e.result === 'stuffed'
         if (t < HIT) { const k = t / HIT; storm = Math.max(storm, ease(k * 1.4)); ball.visible = true; ball.position.copy(hands); ball.scale.setScalar(.08 + k * k * .75 + Math.sin(clock * 60) * .04); flashLight.position.copy(hands).setZ(2.6); flashLight.color.set(GOLD); flashLight.intensity = Math.max(flashLight.intensity, k * 26); shake = Math.max(shake, calm ? 0 : k * .13); if (!paused) for (let i = 0; i < 3; i++) { const a = rnd(TAU), d = rnd(3.4, 1.5), q = V3(hands.x + Math.cos(a) * d, hands.y + Math.sin(a) * d, rnd(1, -1)); spark(q, hands.clone().sub(q).multiplyScalar(3.2), GOLD, .26, .3, 0, 0) } if (Math.random() < .3) bolt(hands, .8 * k) }
         else if (t < .86 && !stuffed) {
-          const q = (t - HIT) / .44, reach = TOUCH.includes(e.result) ? Math.abs(X(o.draw) - hands.x) : Math.min(TILE * 5.4, 40), w = Math.sin(cl(q * 1.15 + .12) * Math.PI) ** .5 * .72 * (1 + Math.sin(clock * 55) * .07), len = reach * ease(q * 9); storm = 1 - ease((q - .7) / .3)
+          const q = (t - HIT) / .44, reach = clash() && q < .62 ? Math.abs((at('a') + at('b')) / 2 + Math.sin(clock * 9) * .35 - hands.x) : TOUCH.includes(e.result) ? Math.abs(X(o.draw) - hands.x) : Math.min(TILE * 5.4, 40), w = Math.sin(cl(q * 1.15 + .12) * Math.PI) ** .5 * .72 * (1 + Math.sin(clock * 55) * .07), len = reach * ease(q * 9); storm = 1 - ease((q - .7) / .3)
           beam.visible = beamHead.visible = true; beam.position.copy(hands); beam.scale.x = 1; beam.rotation.y = f.face > 0 ? 0 : Math.PI; beamCore.scale.set(len, w * .5, w * .5); beamOut.scale.set(len, w * 1.15, w * 1.15); beamU.a.value = cl((1 - q) * 5); beamHead.position.set(hands.x + f.face * len, hands.y, .1); beamHead.scale.setScalar(w * 1.45)
           ball.visible = true; ball.position.copy(hands); ball.scale.setScalar(w * .8); flashLight.position.copy(beamHead.position).setZ(4); flashLight.color.set(GOLD); flashLight.intensity = 60; if (!calm) { shake = Math.max(shake, .38); lines = Math.max(lines, .55); punch = Math.max(punch, .3) } if (!paused) { burst(beamHead.position, 3, [GOLD, '#ff9f1c', '#fff'], 12); if (Math.random() < .5) debris(V3(beamHead.position.x, .1, 0), 2, 7) }
         }
@@ -346,10 +351,10 @@ export function arena(mid, get) {
     dark = lerp(dark, storm, cl(dt * 9)); skyU.dark.value = dark; sun.intensity = 2.6 - dark * 1.7; hemi.intensity = 1.5 - dark * .8
   }
   function finale(dt) {
-    const w = M.winner, land = 1.5; big.visible = dragon.visible = rays.visible = true; rays.material.uniforms.a.value = .5 * ease((t - land) / .8); dark = lerp(dark, .75, cl(dt * 3)); skyU.dark.value = dark; beam.visible = beamHead.visible = ball.visible = false
+    const w = M.winner, land = 1.5; big.visible = dragon.visible = rays.visible = true; rays.material.uniforms.a.value = .5 * ease((t - land) / .8); dark = lerp(dark, .75, cl(dt * 3)); skyU.dark.value = dark; hideBeams()
     for (let i = 0; i < DN; i++) { const q = clock * .42 - i * .062, r = 11 + Math.sin(q * .7) * 2, m = segs[i]; m.position.set(Math.cos(q) * r, 8.4 + Math.sin(q * 2.1) * 2.6, -8 + Math.sin(q) * 5.5); if (i) m.lookAt(segs[i - 1].position) } { const q = clock * .42 + .062; segs[0].lookAt(Math.cos(q) * 11, 8.4 + Math.sin(q * 2.1) * 2.6, -8 + Math.sin(q) * 5.5) }
     const drop = t < land ? lerp(24, 7, (t / land) ** 2) : 7 + Math.sin(clock * 1.6) * .18; big.position.set(0, drop, 0); big.rotation.set(.15, Math.sin(clock * .7) * .7, clock * .25)
-    SIDES.forEach(s => { const f = F[s], won = !w || w === s, x = w ? won ? 6 : 9.6 : s === 'a' ? 4.9 : 7.1, face = f.face; if (w) f.face = won ? 1 : -1; f.hp = 100; f.draw = f.x = x; f.sup = lerp(f.sup, won ? 1 : 0, cl(dt * 4)); f.power = won ? .95 : .05; const p = (won ? S.win : S.sad).slice(); if (won && !w) p[4] = 150; p[1] += Math.sin(clock * 5) * 2; poseBody(f, p, x, 0); f.g.visible = true; f.shield.visible = false; f.aura.visible = true; f.auraU.a.value = f.power; f.auraU.c.value.copy(hot(won ? '#ffc21a' : f.color, 1.4)); f.aura.position.set(X(x), 2.6, -.25); f.aura.scale.set(1.15, 1.1, 1); f.aura.rotation.y = Math.atan2(camera.position.x - X(x), camera.position.z); if (won && Math.random() < dt * 14) f.zap = .08; f.zap = (f.zap || 0) - dt; if (f.zap > 0) bolt(V3(X(x), 1.8, 0), 1.2); if (!won && t > land) wedge(V3(X(x) - 1.3, .25, .5), .6, .4); f.face = face })
+    SIDES.forEach(s => { const f = F[s], won = !w || w === s, x = w ? won ? 6 : 8.7 : s === 'a' ? 4.9 : 7.1, face = f.face; if (w) f.face = won ? 1 : -1; f.hp = 100; f.draw = f.x = x; f.sup = lerp(f.sup, won ? 1 : 0, cl(dt * 4)); f.power = won ? .95 : .05; const p = (won ? S.win : S.sad).slice(); if (won && !w) p[4] = 150; p[1] += Math.sin(clock * 5) * 2; poseBody(f, p, x, 0); f.g.visible = true; f.shield.visible = false; f.aura.visible = true; f.auraU.a.value = f.power; f.auraU.c.value.copy(hot(won ? '#ffc21a' : f.color, 1.4)); f.aura.position.set(X(x), 2.6, -.25); f.aura.scale.set(1.15, 1.1, 1); f.aura.rotation.y = Math.atan2(camera.position.x - X(x), camera.position.z); if (won && Math.random() < dt * 14) f.zap = .08; f.zap = (f.zap || 0) - dt; if (f.zap > 0) bolt(V3(X(x), 1.8, 0), 1.2); if (!won && t > land) wedge(V3(X(x) - 1.3, .25, .5), .6, .4); f.face = face })
     if (t > land && !boomed) { boomed = true; const p = V3(0, 6, 0); burst(p, 280, [GOLD, '#ff9f1c', '#fff'], 20, { life: 1.8 }); orb(p, GOLD, 10, 1); ring(p, '#fff', 14, { life: 1 }); ring(p, GOLD, 18, { flat: true, life: 1.2 }); debris(V3(), 50, 11); if (!calm) { shake = 1.1; flash = .9 } cheer = 3; sound.play('smash'); sound.play('win'); sound.play('cheer') }
     if (t > land && !calm && !paused && Math.random() < dt * 40) spark(V3(rnd(12, -12), 11, rnd(3, -5)), V3(rnd(1, -1), -2, 0), [GOLD, '#ff9f1c', (F[w || 'a']).color][Math.random() * 3 | 0], .4, 4, -.6, .3)
     if (t > land) cheer = Math.max(cheer, .8)
@@ -360,12 +365,13 @@ export function arena(mid, get) {
     dist = Math.max(9.4, (gap + 7) / (2 * half * asp)); wantL.set(mx, look, 0)
     if (phase === 'intro') { k = 5; const s = t < .95 ? 'a' : t < 1.9 ? 'b' : null; if (s && ri === 0 || s && bubbles.some(b => b.s === s)) { const f = F[s]; if (!cued['i' + s]) { cued['i' + s] = 1; camP.set(at(s) + f.face * 5.2, 1.4, 4.4); camL.set(at(s), 2.5, 0) } wantP.set(at(s) + f.face * 4.2, 1.9, 4.6); wantL.set(at(s), 2.45, 0); return go(dt, 1.2) } if (!s && !cued.wide) { cued.wide = 1; camP.set(mx + 7, 7, dist * .9) } }
     else if (phase === 'beat') {
-      const fo = SIDES.find(s => F[s].ev?.move === 'fondue')
-      if (shot === 9 && fo) { const f = F[fo]; if (t < HIT - .03) { if (!cued.fc) { cued.fc = 1; camP.set(at(fo) + f.face * 4.4, .9, 3.6) } wantP.set(at(fo) + f.face * 3, 1.6, 4 * Math.max(1, 1.2 / asp)); wantL.set(at(fo) + f.face * .2, 1.9, 0); return go(dt, 2) } if (!cued.fw) { cued.fw = 1; camP.set(at(fo) - f.face * 5, 3.6, dist * .75) } ang = -f.face * .42; k = 2.4 }
+      const both = clash(), fo = SIDES.find(s => F[s].ev?.move === 'fondue')
+      if (both) { high = 1.5; dist *= t < HIT ? .82 : 1; ang = Math.sin(t * 3) * .3; k = 4 }
+      else if (shot === 9 && fo) { const f = F[fo]; if (t < HIT - .03) { if (!cued.fc) { cued.fc = 1; camP.set(at(fo) + f.face * 4.4, .9, 3.6) } wantP.set(at(fo) + f.face * 3, 1.6, 4 * Math.max(1, 1.2 / asp)); wantL.set(at(fo) + f.face * .2, 1.9, 0); return go(dt, 2) } if (!cued.fw) { cued.fw = 1; camP.set(at(fo) - f.face * 5, 3.6, dist * .75) } ang = -f.face * .42; k = 2.4 }
       else { ang += [0, .3, -.3, .14, -.14][shot]; if (shot > 2) high = 1.2; if (hitDone && Math.max(F.a.ev?.dmg || 0, F.b.ev?.dmg || 0) >= 18) { dist *= .84; k = 6 } }
       if (M.rounds[ri].ko && bi === M.rounds[ri].beats.length - 1 && hitDone) { ang += (t - HIT) * 1.1; high = 1.5; dist *= .9 }
     } else if (phase === 'outro') { const w = M.rounds[ri].winner; if (w) { wantL.x = lerp(mx, at(w), .55); dist = Math.max(8.6, dist * .84); high = 1.5; ang = F[w].face * .3 + t * .05 } }
-    else if (phase === 'end') { dist = Math.max(15, 8 / (half * asp)); high = 2.4; ang = Math.sin(clock * .2) * .3; wantL.set(M.winner ? .8 : 0, 4.2, 0); k = 1.6 }
+    else if (phase === 'end') { dist = Math.max(15, 6.2 / (half * asp)); high = 2.4; ang = Math.sin(clock * .2) * .3; wantL.set(M.winner ? .8 : 0, 4.2, 0); k = 1.6 }
     else { ang = clock * .1 % TAU > Math.PI ? .5 : -.5; ang = Math.sin(clock * .12) * .6; dist = 17; high = 4.5; k = 1; wantL.set(0, 2.6, 0) }
     wantP.set(wantL.x + Math.sin(ang) * dist, high, Math.cos(ang) * dist); go(dt, k)
   }
@@ -384,7 +390,7 @@ export function arena(mid, get) {
     if (worldI() === 5 && !calm && Math.random() < dt * 14) spark(V3(rnd(14, -14), 0, rnd(4, -7)), V3(rnd(.6, -.6), rnd(2, .8), 0), '#ff7a1a', .16, 3, 0, 0)
   }
   function hud() {
-    const show = phase === 'intro' || phase === 'beat' || phase === 'outro'; $('hud').hidden = !show; if (show) {
+    const show = phase === 'intro' || phase === 'beat' || phase === 'outro'; $('hud').hidden = !show; $('msg').classList.toggle('low', phase === 'end' || phase === 'outro'); if (show) {
       const r = M.rounds[ri], prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
       for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); $('ki' + s).classList.toggle('max', f.st >= 9); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 9 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
         const l = $('m' + s), name = phase === 'beat' && f.ev ? NAMES[f.ev.move] : ''; if (l.textContent !== name) l.textContent = name; place(l, V3(X(f.draw), -.35, .8), s === 'a' ? -50 : -50); const b = bubbles.find(q => q.s === s), u = $('u' + s), on = phase === 'intro' && b; u.hidden = !on; if (on) { if (u.textContent !== b.text) u.textContent = b.text; place(u, V3(X(f.draw), 4.7, 0), -50) } }
@@ -393,7 +399,10 @@ export function arena(mid, get) {
     } else if (phase === 'missing') line('No such fight', 'This match does not exist.'); else if (!M) { if (renderer) line('Loading', 'Warming up the fondue') }
     else if (phase === 'wait') M.b ? line(`Round ${M.round}: decks are cooking`, SIDES.map(s => `${M[s].name}: ${M[s].ready ? 'locked in' : 'choosing cards'}`).join(' · ')) : line('Waiting for a rival', `${M.a.name} is warming up`)
     if (!show) for (const s of SIDES) { $('u' + s).hidden = true; $('m' + s).textContent = '' }
-    const z = cl(stage.clientWidth / 1100, .55, 1.1); for (const p of pops) { const k = p.l / p.life, grow = 1 + cl(k - .84) * 5; p.el.style.fontSize = p.size * z + 'px'; p.el.style.opacity = cl(k * 3); place(p.el, p.p, -50, `rotate(${p.rot}deg) scale(${grow})`) }
+    const z = cl(stage.clientWidth / 1100, .46, 1.1), W = stage.clientWidth, H = stage.clientHeight, roof = $('hud').hidden ? 10 : $('hud').offsetHeight + 4, taken = []; for (const p of pops) { const k = p.l / p.life, grow = 1 + cl(k - .84) * 5; p.el.style.fontSize = p.size * z + 'px'; p.el.style.opacity = cl(k * 3); const w = p.el.offsetWidth, h = p.el.offsetHeight; pv.copy(p.p).project(camera)
+      const x = cl((pv.x * .5 + .5) * W, w / 2 + 4, Math.max(w / 2 + 4, W - w / 2 - 4)); let y = cl((-pv.y * .5 + .5) * H, roof + h / 2, H - 26)
+      for (const q of [...taken, ...taken, ...taken]) if (Math.abs(x - q.x) < (w + q.w) / 2 && Math.abs(y - q.y) < (h + q.h) / 2) y = q.y + (h + q.h) / 2 + 2
+      taken.push({ x, y, w, h }); p.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${p.rot}deg) scale(${grow})` }
   }
   const pv = V3(); function place(el, p, off, extra = '') { pv.copy(p).project(camera); const w = stage.clientWidth, h = stage.clientHeight, half = el.offsetWidth / 2 + 4; el.style.transform = `translate(${cl((pv.x * .5 + .5) * w, half, Math.max(half, w - half))}px,${cl((-pv.y * .5 + .5) * h, h * .2, h - 26)}px) translate(${off}%,-50%) ${extra}` }
   function step(dt) {
