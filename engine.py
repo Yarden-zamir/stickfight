@@ -7,6 +7,7 @@ WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
 WALL_SPLAT = 5
 NIBBLE = 18
+PATIENCE, BOO = 3, 8  # the crowd allows this many passive beats in a row, then throws cheese for this much damage
 WASTED_REGEN = 0      # stamina regained on a beat where a parry catches nothing
 STALE = 0.75
 
@@ -113,6 +114,7 @@ class Fighter:
         self.hp, self.st = HP, START_ST
         self.last, self.streak = "none", 0
         self.cool, self.stunned, self.immune, self.used, self.total = {}, False, 0, {}, 0
+        self.passive = 0
 
     def wall(self):
         return self.x if self.face > 0 else ARENA - self.x
@@ -245,6 +247,13 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                     ev[i]["splat"] = True
         for i in (0, 1):
             me = f[i]
+            if ev[i]["result"] in ("hit", "blocked", "parried", "dodged", "stuffed", "parry"):
+                me.passive = 0  # an attack that reached the opponent, or a parry that worked
+            elif mv[i] != "stunned":
+                me.passive += 1
+                if me.passive > PATIENCE:
+                    hurt[i] += BOO
+                    ev[i]["boo"] = BOO
             me.hp -= hurt[i]
             me.total += ev[i]["dmg"]
             if mv[i] == "nibble":
@@ -270,6 +279,6 @@ def rules():
     return dict(
         goal="Win the Big Cheese: hold more cheese wedges than your opponent after 6 rounds.",
         rounds=ROUNDS, beats_per_round=BEATS, cards_per_round=CARDS_PER_ROUND, max_conditions=MAX_CONDS,
-        wedges_by_round=WEDGES, ko_bonus=KO_BONUS, wall_splat=WALL_SPLAT,
+        wedges_by_round=WEDGES, ko_bonus=KO_BONUS, wall_splat=WALL_SPLAT, patience=PATIENCE, boo=BOO,
         start=dict(hp=HP, stamina=START_ST, max_stamina=MAX_ST, regen_per_beat=REGEN, distance=4, arena=ARENA + 1),
         moves=MOVES, fields=FIELDS, operators=["==", "!=", "<", "<=", ">", ">=", "in"])
