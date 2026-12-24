@@ -208,6 +208,50 @@ def bare(deck):
     return [{x: k[x] for x in ("move", "when", "then", "else", "round") if x in k} for k in deck]
 
 
+def card_report(r, s):
+    """What each card of one side did this round. Indexes match the deck that the player sees now."""
+    o = "b" if s == "a" else "a"
+    out = [dict(card=i, move=k["move"], round=k["round"], played=0, worked=0, damage=0, taken=0) for i, k in enumerate(r["decks"][s])]
+    for b in r["beats"]:
+        me, op = b[s], b[o]
+        if me["card"] is not None:
+            c_ = out[me["card"]]
+            c_["played"] += 1
+            c_["worked"] += me["result"] in E.WORKED
+            c_["damage"] += me["dmg"]
+            c_["taken"] += op["dmg"] + me.get("boo", 0)
+    return out
+
+
+def round_result(m, s):
+    """The result of the last round, digested so that a player can build the next cards from it."""
+    r, o = m["rounds"][-1], "b" if s == "a" else "a"
+    cards, foe, beats, i = card_report(r, s), card_report(r, o), r["beats"], SIDE.index(s)
+    name = lambda k: f"card {k['card']} ({k['move']}, round {k['round']})"
+    lead = [(b[s]["hp"] > b[o]["hp"]) - (b[s]["hp"] < b[o]["hp"]) for b in beats]
+    turn = next((n + 1 for n in range(len(lead) - 1, 0, -1) if lead[n - 1] != lead[-1]), 1)
+    notes = []
+    if (best := max(cards, key=lambda k: k["damage"], default=None)) and best["damage"]:
+        notes.append(f"Your best: {name(best)} dealt {best['damage']} damage in {best['played']} plays.")
+    if (worst := max(cards, key=lambda k: k["taken"] - k["damage"], default=None)) and worst["taken"] > worst["damage"]:
+        notes.append(f"Your most costly: {name(worst)} dealt {worst['damage']} and took {worst['taken']}.")
+    if (threat := max(foe, key=lambda k: k["damage"], default=None)) and threat["damage"]:
+        notes.append(f"Their biggest threat: {name(threat)} dealt {threat['damage']} damage in {threat['played']} plays.")
+    if idle := [k for k in cards if not k["played"]]:
+        notes.append("Never played: " + ", ".join(name(k) for k in idle) + ".")
+    if n := sum(b[s]["move"] == "instinct" for b in beats):
+        notes.append(f"No card fitted on {n} of {len(beats)} beats, so you fought on instinct.")
+    if n := sum(b[s]["move"] == "stunned" for b in beats):
+        notes.append(f"You lost {n} beats to stuns.")
+    if n := sum(b[s].get("boo", 0) for b in beats):
+        notes.append(f"The crowd took {n} HP from you for stalling.")
+    return dict(round=r["round"], result="draw" if not r["winner"] else "won" if r["winner"] == s else "lost", ko=r["ko"],
+                wedges=r["prize"] + r["bonus"] if r["winner"] else 0, score=dict(you=r["cheese"][s], opponent=r["cheese"][o]),
+                your_hp=r["hp"][i], opponent_hp=r["hp"][1 - i], damage_dealt=r["dealt"][i], damage_taken=r["dealt"][1 - i], beats=len(beats),
+                decided_on_beat=turn, your_cards=cards, opponent_cards=foe,
+                opponent_added=[k for k in bare(r["decks"][o]) if k["round"] == r["round"]], notes=notes)
+
+
 def mine(m, s):
     o = "b" if s == "a" else "a"
     v = dict(match=m["id"], watch=f"/m/{m['id']}", status=m["status"], round=m["round"])
@@ -221,7 +265,7 @@ def mine(m, s):
     if m["status"] == "live":
         v["prize"] = E.WEDGES[m["round"] - 1] + m["pot"]
         v["seconds_left"] = max(0, int(m["deadline"] - time.time()))
-        v["next"] = (f"POST /api/match/{m['id']}/cards with round={m['round']} and up to {E.CARDS_PER_ROUND} new cards."
+        v["next"] = (("Read round_result, then " if m["rounds"] else "") + f"POST /api/match/{m['id']}/cards with round={m['round']} and up to {E.CARDS_PER_ROUND} new cards."
                      if turn else "Cards locked. GET this match again with wait=25 until your_turn is true or status is done.")
     else:
         v["result"] = "shared" if not m["winner"] else "won" if m["winner"] == s else "lost"
@@ -229,6 +273,7 @@ def mine(m, s):
         v["prize"] = {"won": "THE BIG CHEESE", "lost": "a crumb", "shared": "half a cheese each"}[v["result"]]
     v["history"] = [dict(round=r["round"], result="draw" if not r["winner"] else "won" if r["winner"] == s else "lost", ko=r["ko"],
                          your_hp=r["hp"][s == "b"], opponent_hp=r["hp"][s == "a"]) for r in m["rounds"]]
+    v["round_result"] = round_result(m, s) if m["rounds"] else None
     v["last_round"] = [dict(beat=b["beat"], you=b[s], opponent=b[o]) for b in m["rounds"][-1]["beats"]] if m["rounds"] else []
     return v
 

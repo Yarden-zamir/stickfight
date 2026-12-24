@@ -199,6 +199,7 @@ class Api(unittest.TestCase):
         mid = self.call("/api/fight", dict(id="secret-1", room="r"))[1]["match"]
         self.assertEqual(self.call("/api/fight", dict(id="secret-2", room="r"))[1]["match"], mid)
         self.assertEqual(self.call(f"/api/match/{mid}", login="secret-1")[1]["last_round"], [])
+        self.assertIsNone(self.call(f"/api/match/{mid}", login="secret-1")[1]["round_result"])
         for n in range(1, 7):
             send = lambda i, mv, **k: self.call(f"/api/match/{mid}/cards", dict(dict(id="secret-" + i, round=n, cards=[C(mv)]), **k))
             self.assertEqual(send("1", "jab", round=n + 1)[0], 409)
@@ -208,6 +209,11 @@ class Api(unittest.TestCase):
             hidden = json.dumps([self.call(f"/api/match/{mid}", login="secret-2")[1], self.call(f"/api/match/{mid}/replay")[1]])
             self.assertEqual(hidden.count("jump_kick") > 0, n > 1)
             v = send("2", "charge", cards=[dict(C("charge"), then="jab", **{"else": "dodge"})])[1]
+            q = v["round_result"]
+            self.assertEqual((q["round"], q["your_hp"], q["damage_taken"]), (n, v["history"][-1]["your_hp"], sum(k["opponent"]["dmg"] for k in v["last_round"])))
+            self.assertEqual([k["move"] for k in q["your_cards"]], [k["move"] for k in v["your_deck"]])
+            self.assertEqual((q["opponent_added"][0]["move"], len(q["opponent_cards"])), ("jump_kick", n))
+            self.assertTrue(q["notes"])
             self.assertEqual((v["your_deck"][0]["then"], v["your_deck"][0]["else"]), ("jab", "dodge"))
             self.assertEqual([k["round"] for k in v["your_deck"]], list(range(n, 0, -1)))
         self.assertEqual((v["status"], v["result"]), ("done", "lost"))

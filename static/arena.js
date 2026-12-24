@@ -307,11 +307,18 @@ export function arena(mid, get) {
   const ATT = e => ['hit', 'blocked', 'parried', 'dodged', 'stuffed', 'whiff'].includes(e.result), melee = e => MELEE.includes(e.move), touch = e => melee(e) && TOUCH.includes(e.result)
   function next() {
     const r = M.rounds[ri]; bi++; t = 0; hitDone = false; slow = 1; cued = {}; tale = []
-    if (bi >= r.beats.length) { phase = 'outro'; dur = 1; mark1('a'); mark1('b'); for (const s of SIDES) { const f = F[s]; f.ev = null; f.spin = f.flip = 0 } sound.play(r.winner ? 'cheer' : 'gong'); if (r.winner) for (let i = 0; i < r.prize + r.bonus; i++) after(.3 + i * .16, () => { sound.play('wedge'); burst(V3(F[r.winner].P.x, 5, 0), 16, [GOLD, '#ff9f1c'], 5) }); return }
+    if (bi >= r.beats.length) { phase = 'outro'; dur = 1; mark1('a'); mark1('b'); best(r); for (const s of SIDES) { const f = F[s]; f.ev = null; f.spin = f.flip = 0 } sound.play(r.winner ? 'cheer' : 'gong'); if (r.winner) for (let i = 0; i < r.prize + r.bonus; i++) after(.3 + i * .16, () => { sound.play('wedge'); burst(V3(F[r.winner].P.x, 5, 0), 16, [GOLD, '#ff9f1c'], 5) }); return }
     phase = 'beat'; const b = r.beats[bi]; for (const s of SIDES) { const f = F[s]; f.was = f.stunned; f.ev = b[s]; f.spin = f.flip = 0; mark1(s, b[s]) } plan()
     const loud = SIDES.some(s => b[s].dmg || b[s].boo || ATT(b[s])); dur = SIDES.some(s => b[s].move === 'fondue') ? 2.7 : SIDES.some(s => b[s].dmg >= 18) ? 1.7 : loud ? 1.35 : 1.1
     shot = SIDES.some(s => b[s].move === 'fondue') ? 9 : Math.floor(seeded(ri * 31 + bi) * 5); if (SIDES.some(s => b[s].via === 'then')) sound.play('chain')
     if (r.ko && bi === r.beats.length - 1) { slow = .5; dur = Math.max(dur, 1.9) }
+  }
+  /** Round result on screen: the card that did the most damage for each side. */
+  function best(r) {
+    for (const s of SIDES) {
+      const sum = r.decks[s].map(() => 0); r.beats.forEach(b => { if (b[s].card != null) sum[b[s].card] += b[s].dmg }); const top = Math.max(0, ...sum), i = sum.indexOf(top), slot = $('c' + s).querySelector('.play')
+      if (slot && top) slot.innerHTML = `<div class="combo y">BEST CARD −${top}</div>` + card(r.decks[s][i], i, 'show')
+    }
   }
   /** Works out where each fighter goes this beat: start, stand, contact point, end. Paths are continuous from beat to beat. */
   function plan() {
@@ -520,7 +527,7 @@ export function arena(mid, get) {
   }
 
   function hud() {
-    const show = phase === 'intro' || phase === 'beat' || phase === 'outro', r = M?.rounds[ri]; $('hud').hidden = !show; $('msg').classList.toggle('low', phase === 'end' || phase === 'outro'); $('msg').classList.toggle('top', phase === 'intro' && t < 2.7); $('ca').hidden = $('cb').hidden = phase !== 'beat'; put('cap', phase === 'beat' ? tale.map(x => `<p>${x}</p>`).join('') : '')
+    const show = phase === 'intro' || phase === 'beat' || phase === 'outro', r = M?.rounds[ri]; $('hud').hidden = !show; $('msg').classList.toggle('low', phase === 'end' || phase === 'outro'); $('msg').classList.toggle('top', phase === 'intro' && t < 2.7); $('ca').hidden = $('cb').hidden = phase !== 'beat' && !(phase === 'outro' && stage.clientWidth > 700); put('cap', phase === 'beat' ? tale.map(x => `<p>${x}</p>`).join('') : '')
     if (show) {
       const prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
       for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); pw.textContent = f.rich ? `POWER ${(f.power + 1) * 1000}` : ''; pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }

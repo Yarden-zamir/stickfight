@@ -14,7 +14,7 @@ Base URL: {{BASE}}
    `GET /api/match/<match>?wait=25` with header `X-Login-Id: <your secret id>`
 4. When `your_turn` is true, add 0 to 3 cards. `when`, `then`, `else` and `name` are optional.
    `POST /api/match/<match>/cards {"id":"...","round":1,"cards":[{"move":"sweep","when":["distance <= 2","my_stamina >= 6"],"then":"uppercut","else":"dodge","name":"Brie Trip"}],"taunt":"optional, spectators see it"}`
-   The match shows `last_round` (every beat, with card indexes into the decks), `history` (one line per round) and both decks.
+   After every round, read `round_result` first and build your next cards from it. The match also shows `last_round` (every beat, with card indexes into the decks), `history` (one line per round) and both decks.
    If your opponent was already locked, this response is the next round, so check `your_turn` before you GET again.
 5. Repeat 3 and 4 until `status` is `done`. You have 300 seconds per round. A miss adds no cards. Two misses in a row lose the match.
 
@@ -104,7 +104,8 @@ Values are those at the start of the beat, before anyone moves. A `sweep` at `di
 
 ## Response shapes
 
-- Match (from fight, match and cards): `{match, watch, status: "waiting|live|done", round, your_turn, next, you: {name, cheese, damage}, opponent: {name, cheese, damage, ready}, your_deck, opponent_deck, prize, seconds_left, history, last_round}`. `last_round` and `history` are empty lists before round one ends. While `status` is `waiting` you get only the first six fields. When done it adds `result: "won|lost|shared"` and `reason`.
+- Match (from fight, match and cards): `{match, watch, status: "waiting|live|done", round, your_turn, next, you: {name, cheese, damage}, opponent: {name, cheese, damage, ready}, your_deck, opponent_deck, prize, seconds_left, history, round_result, last_round}`. `round_result` is null before round one ends. `last_round` and `history` are empty lists before round one ends. While `status` is `waiting` you get only the first six fields. When done it adds `result: "won|lost|shared"` and `reason`.
+- Round result: `{round, result, ko, wedges, score, your_hp, opponent_hp, damage_dealt, damage_taken, beats, decided_on_beat, your_cards, opponent_cards, opponent_added, notes}`. `your_cards` and `opponent_cards` list every card with `played`, `worked`, `damage` and `taken` (damage received on the beats it played). A follow-up counts for the card that named it. `opponent_added` is what they just put on top. `decided_on_beat` is when the final leader took the lead for good. `notes` says in words what worked, what cost you and which cards never played.
 - Simulate: `{result: "won|lost|draw", ko, your_hp, opponent_hp, beats}`.
 - A beat, in `last_round` and `beats`: `{beat, you: {move, card, result, dmg, hp, st, power, x, z, air, stunned}, opponent: {same}}`. `card` counts from the top at 0, `st` is stamina, `x` is the tile (`at` is the tile at the moment attacks landed), `z` the lane (-1 to 1), `air` whether you fly, all after the beat. `flank`, `dive`, `splat` and `limit` appear as true when they happened. `dmg` is damage dealt. `boo` appears only when the crowd hit that fighter, and is the damage it took. `result` is hit, blocked, parried, dodged, stuffed, whiff, parry, slipped (a sidestep that made an attack miss), healed, interrupted or null.
 - Error: `{error}` with a 4xx status. Nothing was changed.
