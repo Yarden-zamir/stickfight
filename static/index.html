@@ -216,6 +216,8 @@ function arena(){
  function fighters(dt){for(const s of['a','b']){const f=F[s];let x=f.x
    if(phase=='beat'){const e=f.ev,o=F[s=='a'?'b':'a'].ev,k=t<.42?ease(t/.4):1;
     if(f.mid==null||t<dt*2)f.mid=midx(s);x=lerp(f.px,f.mid,k);if(t>=.42)x=lerp(f.mid,e.x,ease((t-.42)/.25))
+    const o2=F[s=='a'?'b':'a'],melee=['jab','kick','jump_kick','uppercut','sweep','grab'].includes(e.move)&&['hit','blocked','parried'].includes(e.result)
+    if(melee&&t>.3&&t<.75){const reach=e.move=='kick'||e.move=='jump_kick'||e.move=='sweep'?1.15:.85,gap=Math.abs((o2.mid??o2.x)-f.mid)-reach,q=t<.42?ease((t-.3)/.1):1-ease((t-.5)/.25);const both=['jab','kick','jump_kick','uppercut','sweep','grab'].includes(o2.ev.move)&&['hit','blocked','parried'].includes(o2.ev.result);if(gap>0)x+=f.face*gap*q*(both?.5:1)}
     f.draw=x}
    else f.draw=x
    const p=pose(f,s);if(phase=='beat'&&!calm&&!paused&&f.ev&&(f.ev.move in S)&&t>.3&&t<.5&&f.ev.move!='idle')ghosts.push({f,p,x:X(x),l:.45})
