@@ -271,7 +271,7 @@ export function arena(mid, get) {
   const card = (c, i, cls = '') => `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" title="${esc(tips[c.move] || '')}"><header><b>${title(c.move)}</b><i>${costs[c.move] ?? ''}</i></header>${art(c.move)}<div class="if">${c.when?.length ? c.when.map(w => `<span>${human(w)}</span>`).join('') : '<span class="any">always</span>'}</div>${c.then ? `<div class="ch y">✓ ${title(c.then)}</div>` : ''}${c.else ? `<div class="ch n">✗ ${title(c.else)}</div>` : ''}<footer>${c.name ? esc(c.name) : ''}<u>R${c.round}</u></footer></div>`
 
   /* ---------- playback ---------- */
-  let M = null, ri = 0, bi = -1, t = 0, dur = 1.3, phase = 'wait', speed = 1, paused = false, last = 0, clock = 0, stop = 0, slow = 1, hitDone = false, cued = {}, tips = {}, costs = {}, shot = 0, boomed = false, tale = []
+  let M = null, ri = 0, bi = -1, t = 0, dur = 1.3, phase = 'wait', speed = 1, turns = false, skip = false, held = false, paused = false, last = 0, clock = 0, stop = 0, slow = 1, hitDone = false, cued = {}, tips = {}, costs = {}, shot = 0, boomed = false, tale = []
   let shake = 0, flash = 0, inv = 0, punch = 0, dark = 0, lines = 0, cheer = 0, bubbles = [], pops = [], timers = []
   const camP = V3(0, 4, 16), camL = V3(0, 2, 0), wantP = V3(), wantL = V3()
   get('/api/rules').then(r => { for (const k in r.moves) { tips[k] = r.moves[k].text; costs[k] = r.moves[k].cost } if (M && M.rounds[ri] && phase !== 'wait') decks(M.rounds[ri]) }).catch(() => { })
@@ -293,7 +293,7 @@ export function arena(mid, get) {
   const mark = () => document.querySelectorAll('#jump button').forEach(b => b.classList.toggle('on', phase === 'end' ? b.dataset.i === 'end' : phase !== 'wait' && +b.dataset.i === ri))
   function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, nod: 0, nodV: 0, reach: 0, sup: 0, yaw: s === 'a' ? 0 : Math.PI }); f.P.set(X(x), 0, 0); f.jolt.set(0, 0, 0); f.joltV.set(0, 0, 0); f.q = [...S.idle, 0]; f.v.fill(0); f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
   function begin(i) {
-    ri = i; bi = -1; t = 0; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
+    ri = i; bi = -1; t = 0; skip = held = false; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
     for (const s of SIDES) { reset(s, s === 'a' ? 4 : 8); Object.assign(F[s], { hp: 100, st: 4, power: r.beats[0]?.[s].power == null ? 0 : i, rich: r.beats[0]?.[s].power != null }); if (r.taunts[s]) bubbles.push({ s, text: r.taunts[s] }) }
     decks(r); mark(); sound.music(paused ? 0 : i + 1); sound.play('gong')
   }
@@ -306,7 +306,7 @@ export function arena(mid, get) {
   }
   const ATT = e => ['hit', 'blocked', 'parried', 'dodged', 'stuffed', 'whiff'].includes(e.result), melee = e => MELEE.includes(e.move), touch = e => melee(e) && TOUCH.includes(e.result)
   function next() {
-    const r = M.rounds[ri]; bi++; t = 0; hitDone = false; slow = 1; cued = {}; tale = []
+    const r = M.rounds[ri]; bi++; t = 0; skip = held = false; hitDone = false; slow = 1; cued = {}; tale = []
     if (bi >= r.beats.length) { phase = 'outro'; dur = 1; mark1('a'); mark1('b'); best(r); for (const s of SIDES) { const f = F[s]; f.ev = null; f.spin = f.flip = 0 } sound.play(r.winner ? 'cheer' : 'gong'); if (r.winner) for (let i = 0; i < r.prize + r.bonus; i++) after(.3 + i * .16, () => { sound.play('wedge'); burst(V3(F[r.winner].P.x, 5, 0), 16, [GOLD, '#ff9f1c'], 5) }); return }
     phase = 'beat'; const b = r.beats[bi]; for (const s of SIDES) { const f = F[s]; f.was = f.stunned; f.ev = b[s]; f.spin = f.flip = 0; mark1(s, b[s]) } plan()
     const loud = SIDES.some(s => b[s].dmg || b[s].boo || ATT(b[s])); dur = SIDES.some(s => b[s].move === 'fondue') ? 2.7 : SIDES.some(s => b[s].dmg >= 18) ? 1.7 : loud ? 1.35 : 1.1
@@ -527,7 +527,7 @@ export function arena(mid, get) {
   }
 
   function hud() {
-    const show = phase === 'intro' || phase === 'beat' || phase === 'outro', r = M?.rounds[ri]; $('hud').hidden = !show; $('msg').classList.toggle('low', phase === 'end' || phase === 'outro'); $('msg').classList.toggle('top', phase === 'intro' && t < 2.7); $('ca').hidden = $('cb').hidden = phase !== 'beat' && !(phase === 'outro' && stage.clientWidth > 700); put('cap', phase === 'beat' ? tale.map(x => `<p>${x}</p>`).join('') : '')
+    $('nx').classList.toggle('go', held); const show = phase === 'intro' || phase === 'beat' || phase === 'outro', r = M?.rounds[ri]; $('hud').hidden = !show; $('msg').classList.toggle('low', phase === 'end' || phase === 'outro'); $('msg').classList.toggle('top', phase === 'intro' && t < 2.7); $('ca').hidden = $('cb').hidden = phase !== 'beat' && !(phase === 'outro' && stage.clientWidth > 700); put('cap', phase === 'beat' ? tale.map(x => `<p>${x}</p>`).join('') : '')
     if (show) {
       const prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
       for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); pw.textContent = f.rich ? `POWER ${(f.power + 1) * 1000}` : ''; pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
@@ -548,7 +548,8 @@ export function arena(mid, get) {
   const pv = V3(); function place(el, p, off) { pv.copy(p).project(camera); const w = stage.clientWidth, h = stage.clientHeight, half = el.offsetWidth / 2 + 4; el.style.transform = `translate(${cl((pv.x * .5 + .5) * w, half, Math.max(half, w - half))}px,${cl((-pv.y * .5 + .5) * h, h * .2, h - 34 - ($('cap').offsetHeight || 0))}px) translate(${off}%,-50%)` }
   function step(dt) {
     clock += dt; clockU.value = clock; const real = dt; if (stop > 0) { stop -= dt; dt *= .06 }
-    if (phase === 'intro' || phase === 'beat' || phase === 'outro' || phase === 'end') t += dt * (phase === 'beat' ? slow / dur : 1); if (phase === 'beat' && slow < 1 && hitDone) slow = Math.min(1, slow + dt * .5)
+    if (phase === 'intro' || phase === 'beat' || phase === 'outro' || phase === 'end') t += dt * (phase === 'beat' ? slow / dur : 1); const end = phase === 'beat' ? 1 : phase === 'outro' ? 3.21 : 0; held = turns && !skip && end > 0 && t >= end; if (held) t = end - .001 // Turn by turn: hold the last pose until the viewer asks for more.
+    if (phase === 'beat' && slow < 1 && hitDone) slow = Math.min(1, slow + dt * .5)
     if (phase === 'intro') { cue('deal2', 1.35, () => sound.play('wedge')); cue('fight', 2.7, () => { sound.play('fight'); punch = calm ? 0 : .8 }); if (t > 3.4) { line(''); next() } }
     else if (phase === 'beat') { if (!hitDone && t >= HIT) impact(); if (t >= 1) { for (const s of SIDES) F[s].P.copy(F[s].to); next() } }
     else if (phase === 'outro' && t > 3.2) { if (ri + 1 < M.rounds.length) begin(ri + 1); else if (M.status === 'done') ending(); else { phase = 'wait'; ri++; mark(); sound.music(0) } }
@@ -573,7 +574,12 @@ export function arena(mid, get) {
 
   /* ---------- controls ---------- */
   const pause = v => { paused = v; $('pp').textContent = v ? 'Play' : 'Pause'; if (v) { sound.aura(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') sound.music(ri + 1) }
-  $('pp').onclick = () => pause(!paused); $('spd').onclick = () => { speed = speed === 1 ? 2 : speed === 2 ? 4 : speed === 4 ? .5 : 1; $('spd').textContent = speed + 'x' }
+  $('pp').onclick = () => pause(!paused); const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } }
+  const setSpeed = v => { speed = v; keep('speed', v); $('spd').querySelectorAll('button').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }) }
+  const setTurns = v => { turns = v; skip = false; keep('turns', v ? 1 : 0); $('tbt').classList.toggle('on', v); $('tbt').setAttribute('aria-pressed', v); $('nx').hidden = !v }
+  const nextTurn = () => { if (paused) pause(false); skip = true } // Asked early: this turn finishes and the next one follows.
+  $('spd').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v) }; $('tbt').onclick = () => setTurns(!turns); $('nx').onclick = nextTurn
+  setSpeed([.5, 1, 2, 4].includes(+keep('speed')) ? +keep('speed') : 1); setTurns(keep('turns') === '1')
   $('jump').onclick = e => { const b = e.target.closest('button'); if (!b) return; line(''); b.dataset.i === 'end' ? ending() : begin(+b.dataset.i); pause(false) }
   const label = () => { const live = sound.on && sound.running; $('snd').textContent = sound.on ? live ? 'Sound on' : 'Tap for sound' : 'Sound off'; $('snd').classList.toggle('on', live); $('tap').hidden = !sound.on || live }
   $('snd').onclick = async e => { e.stopPropagation(); await sound.set(sound.running ? false : true); label() }
@@ -582,6 +588,8 @@ export function arena(mid, get) {
   addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey) return
     if (e.target.closest?.('button,a,input')) { if (e.code === 'Space') return }
+    if (e.code === 'KeyT') return setTurns(!turns)
+    if (turns && !paused && (e.code === 'Space' || e.code === 'ArrowRight')) { e.preventDefault(); return nextTurn() }
     if (e.code === 'Space') { e.preventDefault(); return pause(!paused) }
     const d = { ArrowRight: 1, ArrowLeft: -1 }[e.code]; if (!d || !M || !M.rounds[ri] || phase === 'end' || phase === 'wait') return; e.preventDefault(); pause(true); seek(ri, cl(bi + d, 0, M.rounds[ri].beats.length - 1), .47)
   })
@@ -591,6 +599,6 @@ export function arena(mid, get) {
     if (b) for (const s of SIDES) { const f = F[s], q = beats[b - 1][s]; reset(s, q.x); Object.assign(f, { hp: q.hp, st: q.st, power: q.power ?? 0, z: q.z || 0, fly: !!q.air, stunned: q.stunned, limit: beats.slice(0, b).some(k => k[s].limit) }); f.P.set(X(q.x), q.air ? FLY : 0, (q.z || 0) * LZ); f.q = [...(q.stunned ? S.down : q.air ? S.hover : S.idle), 0] }
     bi = b - 1; next(); view(1); let n = 0; while (t < to && bi === b && n++ < 600) step(1 / 60); hud(); draw()
   }
-  window.__arena = { seek, pause, step, draw, joints: s => { const o = {}; for (const k in F[s].j) o[k] = world(F[s], k).toArray(); return o }, state: () => ({ phase, ri, bi, t, quality, bloom: bloom?.enabled, beats: M?.rounds[ri]?.beats.length }), info: () => renderer?.info.render }
+  window.__arena = { seek, pause, step, draw, joints: s => { const o = {}; for (const k in F[s].j) o[k] = world(F[s], k).toArray(); return o }, state: () => ({ held, speed, turns, phase, ri, bi, t, quality, bloom: bloom?.enabled, beats: M?.rounds[ri]?.beats.length }), info: () => renderer?.info.render }
   setScene(0); resize(); poll(); requestAnimationFrame(frame)
 }
