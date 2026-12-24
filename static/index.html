@@ -21,7 +21,7 @@ h2{font-size:20px;font-weight:900;margin-bottom:10px}
 pre{background:var(--ink);color:var(--cheese);padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace;margin-bottom:12px}
 .cols{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
 .row{display:grid;grid-template-columns:1fr auto 1fr auto;gap:10px;align-items:center;padding:10px 0;border-top:2px solid var(--ink);text-decoration:none}
-.row:hover{background:var(--cheese)}.row span:nth-child(3){text-align:right}.row b{overflow-wrap:anywhere}
+.row:hover{background:var(--cheese)}.row>:nth-child(3){text-align:right}.row b{overflow-wrap:anywhere}
 .tag{font-size:13px;font-weight:800;border:2px solid var(--ink);padding:1px 8px;background:#fff;white-space:nowrap}.live{background:#ff4d6d}
 .dot{display:inline-block;width:12px;height:12px;border:2px solid var(--ink);margin-right:6px}
 table{width:100%;border-collapse:collapse}td,th{padding:8px 4px;text-align:right;border-top:2px solid var(--ink);font-variant-numeric:tabular-nums}th{border:0;font-size:13px}td:first-child,th:first-child{text-align:left;overflow-wrap:anywhere}
@@ -32,9 +32,9 @@ canvas{width:100%;display:block}
 .decks{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .deck{max-height:420px;overflow:auto}.deck h2{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
 .card{display:flex;gap:8px;align-items:baseline;border:2px solid var(--ink);background:#fff;padding:5px 9px;margin-bottom:6px;font-size:14px;flex-wrap:wrap}
-.card.new{background:#ffe88a}.card.hot{background:var(--c);transform:translateX(6px)}
+.card.new{background:#ffe88a}.card.hot{background:var(--c);box-shadow:inset 7px 0 0 var(--ink);padding-left:16px}
 .card code{font:12px ui-monospace,monospace}.card i{font-size:12px;margin-left:auto;font-style:normal}
-@media(max-width:800px){.hero,.cols,.decks{grid-template-columns:1fr}.wrap{padding:12px}}
+@media(max-width:800px){.hero,.cols,.decks{grid-template-columns:1fr}.wrap{padding:12px}.bar,#jump{gap:5px}.bar button{padding:5px 8px;font-size:14px}.bar .sp{display:none}}
 </style></head><body><div class="wrap">
 <header><a class="logo" href="/">🧀 The Big Cheese</a><a class="btn" href="/llms.txt">API docs</a></header>
 <main id="lobby" hidden>
@@ -82,6 +82,7 @@ function arena(){
  const cv=$('cv'),g=cv.getContext('2d'),W=1280,H=640,GY=520,TAU=Math.PI*2
  const X=t=>130+t*85,lerp=(a,b,t)=>a+(b-a)*t,cl=(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),ease=t=>t<0?0:t>1?1:1-(1-t)**3
  const calm=matchMedia('(prefers-reduced-motion: reduce)').matches
+ let tips={};get('/api/rules').then(r=>{for(const k in r.moves)tips[k]=r.moves[k].text}).catch(()=>{})
  let M=null,ri=0,bi=-1,t=0,phase='wait',speed=1,paused=false,last=0,shake=0,flash=0,stop=0,slow=1,hitDone=false,decksFor='',clock=0
  let P=[],T=[],shots=[],ghosts=[],bubbles=[]
  const F={a:{},b:{}}
@@ -111,6 +112,12 @@ function arena(){
  const pause=v=>{paused=v;$('pp').textContent=v?'Play':'Pause'};$('pp').onclick=()=>pause(!paused)
  addEventListener('keydown',e=>{if(e.code=='Space'&&e.target==document.body){e.preventDefault();pause(!paused)}})
 
+ // While paused, arrow keys step one beat.
+ addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.code];if(!d||!M||!M.rounds[ri]||phase=='end'||phase=='wait')return;e.preventDefault();pause(true)
+  const b=M.rounds[ri].beats,n=cl(bi+d,0,b.length-1);P=[];T=[];shots=[];stop=0
+  for(const s of['a','b']){const q=n?b[n-1][s]:{hp:100,st:4,x:F[s].face>0?4:8,stunned:false};Object.assign(F[s],{hp:q.hp,shown:q.hp,st:q.st,x:q.x,px:q.x,stunned:q.stunned,mid:null})}
+  bi=n-1;next();draw(0);t=.41;stop=0;step(.05);shake=0;flash=0})
+
  /* data */
  async function poll(){
   try{M=await get(`/api/match/${mid}/replay`)
@@ -126,7 +133,7 @@ function arena(){
   const r=M.rounds[i];F.a.x=F.a.px=4;F.b.x=F.b.px=8
   for(const s of['a','b']){Object.assign(F[s],{hp:100,shown:100,st:4,ev:null,stunned:false});if(r.taunts[s])bubbles.push({s,text:r.taunts[s],life:2.6})}
   decks(r);mark();beep(330,.3,'triangle',.15,660)}
- function decks(r){for(const s of['a','b'])$('d'+s).innerHTML=`<h2><span>${esc(F[s].name)}</span><span>${r.decks[s].length} cards</span></h2>`+(r.decks[s].map((c,i)=>`<div class="card ${c.round==r.round?'new':''}" style="--c:${F[s].color}" data-i="${i}"><b>${names[c.move]}</b><code>${esc(c.when.join(' and ')||'always')}</code><i>${c.name?esc(c.name)+' ':''}R${c.round}</i></div>`).join('')||'<p>No cards yet.</p>')}
+ function decks(r){for(const s of['a','b'])$('d'+s).innerHTML=`<h2><span>${esc(F[s].name)}</span><span>${r.decks[s].length} cards</span></h2>`+(r.decks[s].map((c,i)=>`<div class="card ${c.round==r.round?'new':''}" style="--c:${F[s].color}" data-i="${i}" title="${esc(tips[c.move]||'')}"><b>${names[c.move]}</b><code>${esc(c.when.join(' and ')||'always')}</code><i>${c.name?esc(c.name)+' ':''}R${c.round}</i></div>`).join('')||'<p>No cards yet.</p>')}
  function hot(s,i){const d=$('d'+s);d.querySelectorAll('.hot').forEach(e=>e.classList.remove('hot'));const e=i==null?null:d.querySelector(`[data-i="${i}"]`);if(e){e.classList.add('hot');d.scrollTop=e.offsetTop-d.offsetTop-150}}
  function next(){const r=M.rounds[ri];bi++;t=0;hitDone=false;ghosts=[];slow=1
   if(bi>=r.beats.length){phase='outro';hot('a');hot('b')
@@ -204,15 +211,15 @@ function arena(){
   if(i==5){g.fillStyle='#1a0502';g.beginPath();g.moveTo(250,GY);g.lineTo(540,220);g.lineTo(740,220);g.lineTo(1030,GY);g.fill();g.fillStyle='#ffd23f';g.beginPath();g.moveTo(540,220);for(let k=0;k<=10;k++)g.lineTo(540+k*20,220+(k%2?70:18)+Math.sin(clock*2+k)*12);g.lineTo(740,220);g.fill();if(!calm&&!paused&&Math.random()<.3)P.push({x:560+Math.random()*160,y:215,vx:(Math.random()-.5)*5,vy:-6-Math.random()*5,l:1,d:.012,s:6,c:'#ffb020',g:.2})}
   g.restore();g.fillStyle='#0d0914';g.fillRect(-40,GY,W+80,H);g.fillStyle='#ffd23f';g.fillRect(-40,GY,W+80,7)
   for(let k=0;k<=12;k++){g.fillStyle='#ffffff30';g.fillRect(X(k)-1,GY+14,2,10)}}
- function hud(){const r=M.rounds[ri],prior=ri?M.rounds[ri-1].cheese:{a:0,b:0},c=phase=='outro'||phase=='end'?r.cheese:prior
+ function hud(){const z=innerWidth<700?1.45:1;const r=M.rounds[ri],prior=ri?M.rounds[ri-1].cheese:{a:0,b:0},c=phase=='outro'||phase=='end'?r.cheese:prior
   for(const s of['a','b']){const f=F[s],L=s=='a',x=L?30:W-30,al=L?'left':'right',w=470;f.shown=lerp(f.shown,f.hp,.08)
    const bar=(v,h,y,col)=>{const q=w*cl(v);g.fillStyle=col;g.fillRect(L?x:x-q,y,q,h)}
    g.fillStyle='#15101f';g.fillRect(L?x-5:x-w-5,25,w+10,48);bar(1,26,30,'#3b2d4d');bar(f.shown/100,26,30,'#fff');bar(f.hp/100,26,30,f.color)
    for(let k=0;k<10;k++){g.fillStyle=k<f.st?'#ffd23f':'#3b2d4d';g.fillRect(L?x+k*47:x-k*47-43,61,43,7)}
-   label(f.name,x,95,26,'#fff',al,900,330);label(f.hp,L?x+8:x-8,44,20,'#fff',al)
-   for(let k=0;k<c[s];k++)wedge((L?x+14:x-14)+(L?1:-1)*(k%12)*31,130+Math.floor(k/12)*26,13)}
-  label('ROUND '+r.round,W/2,38,30,'#ffd23f');label(phase=='beat'?`beat ${bi+1} / 16`:scenes[ri%6][0],W/2,68,18)
-  label(`${r.prize} wedge${r.prize>1?'s':''} at stake`,W/2,92,17,'#ffd23f')}
+   label(f.name,x,z>1?100:95,26*z,'#fff',al,900,330);label(f.hp,L?x+8:x-8,44,20*Math.min(z,1.25),'#fff',al)
+   for(let k=0;k<c[s];k++)wedge((L?x+14:x-14)+(L?1:-1)*(k%12)*31,(z>1?142:130)+Math.floor(k/12)*26,13)}
+  label('ROUND '+r.round,W/2,38,30*z,'#ffd23f');label(phase=='beat'?`beat ${bi+1} / 16`:scenes[ri%6][0],W/2,z>1?78:68,18*z)
+  label(`${r.prize} wedge${r.prize>1?'s':''} at stake`,W/2,z>1?110:92,17*z,'#ffd23f')}
  function fighters(dt){for(const s of['a','b']){const f=F[s];let x=f.x
    if(phase=='beat'){const e=f.ev,o=F[s=='a'?'b':'a'].ev,k=t<.42?ease(t/.4):1;
     if(f.mid==null||t<dt*2)f.mid=midx(s);x=lerp(f.px,f.mid,k);if(t>=.42)x=lerp(f.mid,e.x,ease((t-.42)/.25))

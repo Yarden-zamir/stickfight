@@ -14,19 +14,19 @@ STALE = 0.75
 MOVES = {
     "jab":          dict(cost=1, kind="strike", dmg=7, range=2, speed=5, push=0, text="Fastest attack. Stuffs every slower unarmored attack. Catches dodges."),
     "sweep":        dict(cost=3, kind="strike", dmg=8, range=2, speed=4, push=0, stun=True, text="Low kick that knocks down: target loses its next beat. Goes under parry, catches dodges. Whiffs on airborne."),
-    "kick":         dict(cost=2, kind="strike", dmg=11, range=3, speed=3, push=1, text="Longer reach than a jab, pushes 1."),
-    "jump_kick":    dict(cost=3, kind="strike", dmg=14, range=2, speed=3, push=1, leap=3, air=True, text="Leaps up to 3 forward, then hits. Airborne: immune to sweep, grab and cheese_throw. Loses to uppercut."),
+    "kick":         dict(cost=2, kind="strike", dmg=13, range=3, speed=3, push=1, text="Longer reach than a jab, pushes 1."),
+    "jump_kick":    dict(cost=3, kind="strike", dmg=14, range=2, speed=3, push=0, leap=3, air=True, text="Leaps up to 3 forward, then hits. Airborne: immune to sweep, grab and cheese_throw. Loses to uppercut."),
     "uppercut":     dict(cost=4, kind="strike", dmg=20, range=2, speed=1, push=2, armor=True, text="Slow but armored: cannot be stuffed. Beats jump_kick outright for 1.5x damage."),
     "grab":         dict(cost=2, kind="grab", dmg=14, range=2, speed=2, push=3, text="Ignores block and parry. Gets stuffed by jab, sweep, kick and jump_kick. Slams into walls well."),
     "cheese_throw": dict(cost=2, kind="throw", dmg=8, range=12, speed=2, push=0, text="Projectile, any range. Parry sends it back."),
-    "fondue":       dict(cost=8, kind="ult", dmg=38, range=5, speed=0, push=3, uses=1, text="Ultimate. Once per round. Block halves it, dodge avoids it, parry does not work. Any connecting faster attack stuffs it."),
+    "fondue":       dict(cost=6, kind="ult", dmg=38, range=5, speed=0, push=3, uses=1, text="Ultimate. Once per round. Block halves it, dodge avoids it, parry does not work. Any connecting faster attack stuffs it."),
     "block":        dict(cost=1, kind="guard", text="Strikes and cheese_throw deal 20%, fondue 50%, with no push or stun. +2 stamina if it blocks something. Loses to grab."),
     "parry":        dict(cost=2, kind="guard", text="Negates jab, kick, jump_kick, uppercut: attacker takes 14 and is stunned next beat. Reflects cheese_throw. Loses to grab, sweep and fondue. If it catches nothing, you regain no stamina this beat."),
-    "dodge":        dict(cost=1, kind="guard", step=-1, text="Steps back 1 and avoids everything except jab and sweep."),
+    "dodge":        dict(cost=1, kind="guard", step=-1, text="Steps back 1 first, then avoids everything except a jab or sweep that still reaches."),
     "dash":         dict(cost=1, kind="move", step=3, text="Move up to 3 forward."),
     "retreat":      dict(cost=1, kind="move", step=-2, text="Move up to 2 back."),
     "rest":         dict(cost=0, kind="exposed", text="+3 stamina on top of regeneration. Takes 1.5x damage this beat."),
-    "nibble":       dict(cost=3, kind="exposed", uses=2, text=f"Eat cheese: heal {NIBBLE}. Twice per round. Takes 1.5x damage, and any damage cancels the heal."),
+    "nibble":       dict(cost=3, kind="snack", uses=2, text=f"Eat cheese: heal {NIBBLE}. Twice per round. Any damage this beat cancels the heal."),
 }
 ATTACK = {"strike", "grab", "throw", "ult"}
 NUM = {"beat", "round", "distance", "my_hp", "opp_hp", "hp_lead", "my_stamina", "opp_stamina", "my_wall", "opp_wall"}

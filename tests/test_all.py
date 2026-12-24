@@ -62,6 +62,33 @@ class Api(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.load(e)
 
+    def test_leftover_bytes_do_not_become_a_request(self):
+        import socket
+        with socket.create_connection(("127.0.0.1", self.srv.server_port)) as s:
+            inner = b"GET /api/rules HTTP/1.1\r\nHost: x\r\n\r\n"
+            s.sendall(b"GET /api/none HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n" % len(inner) + inner)
+            s.settimeout(3)
+            got = b""
+            try:
+                while part := s.recv(65536):
+                    got += part
+            except ConnectionResetError:
+                pass
+        self.assertEqual(got.count(b"HTTP/1.0 "), 1)
+        self.assertNotIn(b"wedges_by_round", got)
+
+    def test_limits_and_color(self):
+        S.LOGINS.clear()
+        codes = [self.call("/api/login", dict(id=f"flood-{i}", name=f"Flood {i}", color="#000000"))[0] for i in range(61)]
+        self.assertEqual((codes[59], codes[60]), (200, 429))
+        self.assertEqual(S.PLAYERS["flood-0"]["color"], S.visible("#000000"))
+        self.assertNotEqual(S.visible("#000000"), "#000000")
+        rooms = [self.call("/api/fight", dict(id=f"flood-{i}", room=f"flood{i}"))[0] for i in range(21)]
+        self.assertEqual((rooms[19], rooms[20]), (200, 429))
+        for i in range(20):
+            self.call(f"/api/match/{self.call('/api/fight', dict(id=f'flood-{i}', room=f'flood{i}'))[1]['match']}/forfeit", dict(id=f"flood-{i}"))
+        S.LOGINS.clear()
+
     def test_full_match(self):
         for i in "12":
             self.assertEqual(self.call("/api/login", dict(id="secret-" + i, name="P " + i))[0], 200)

@@ -1,5 +1,5 @@
 """The Big Cheese server. Standard library only: python3 server.py [port]"""
-import json, os, random, re, secrets, sys, threading, time
+import colorsys, json, os, random, re, secrets, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -12,6 +12,8 @@ TURN = int(os.environ.get("CHEESE_TURN_SECONDS", 300))
 MAX_BODY, MAX_WAIT, MAX_LIVE, MAX_PLAYERS, MAX_POLLS = 64_000, 25, 300, 20_000, 200
 LOCK = threading.Condition()
 POLLS = threading.BoundedSemaphore(MAX_POLLS)
+PER_IP = dict(logins=60, matches=20, polls=20)  # logins count per hour, the others at the same time
+LOGINS, POLLING = {}, {}  # ip -> recent login times, ip -> open polls
 PLAYERS, MATCHES = {}, {}  # login id -> player, match id -> match. A login id never leaves the server.
 SIDE = ("a", "b")
 
@@ -67,7 +69,7 @@ def house_cards(m, side):
         return HOUSE[m["house_style"]][n - 1]
     mine, foe = m[side]["deck"], m["b" if side == "a" else "a"]["deck"]
     best, score = [], -1e9
-    for _ in range(60):
+    for _ in range(15):
         new = [c(random.choice(list(E.MOVES)), *random.sample(POOL, random.choice([0, 1, 1, 2]))) for _ in range(3)]
         r = E.run_round(new + mine, foe, n)
         s = r["hp"][0] - r["hp"][1] + random.random() * 40
@@ -143,17 +145,35 @@ def play(m):
     LOCK.notify_all()
 
 
+def prune(now):
+    """Forget logins that never fought, so the roster cannot fill up."""
+    seen = {m[s]["login"] for m in MATCHES.values() for s in SIDE if m[s]}
+    old = [k for k, p in PLAYERS.items() if k not in seen and now - p["created"] > 86400]
+    for k in old:
+        del PLAYERS[k]
+    if old:
+        save(DATA / "players.json", PLAYERS)
+    for ip in [ip for ip, ts in LOGINS.items() if now - ts[-1] > 3600]:
+        del LOGINS[ip]
+
+
 def clock():
+    pruned = 0
     while True:
         time.sleep(1)
+        now = time.time()
         with LOCK:
-            now = time.time()
-            for m in list(MATCHES.values()):
+            todo = list(MATCHES.values())
+            if now - pruned > 3600:
+                prune(now)
+                pruned = now
+        for m in todo:  # one lock hold per match, so requests get through in between
+            with LOCK:
                 try:
                     if m["status"] == "live" and now > m["deadline"]:
                         play(m)
                     elif m["status"] == "waiting" and now - m["a"]["seen"] > 900:
-                        del MATCHES[m["id"]]
+                        MATCHES.pop(m["id"], None)
                 except Exception as e:  # one broken match must not stop the clock for the others
                     print("clock", m["id"], repr(e), file=sys.stderr, flush=True)
                     finish(m, None, "server error")
@@ -230,7 +250,15 @@ def seat_of(m, login):
     raise Err(403, "you are not in this match")
 
 
-def do_login(b):
+def visible(color):
+    """Keep any requested hue, but light and strong enough to read on the dark stage."""
+    r, g, b = (int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+    h, l, s = colorsys.rgb_to_hls(r, g, b)
+    r, g, b = colorsys.hls_to_rgb(h, min(0.75, max(0.55, l)), max(0.55, s))
+    return "#" + "".join(f"{round(x * 255):02x}" for x in (r, g, b))
+
+
+def do_login(b, ip):
     login, name = b.get("id"), b.get("name")
     if not isinstance(login, str) or not re.fullmatch(r"[\w.:-]{6,80}", login):
         raise Err(400, "id must be 6 to 80 characters: letters, digits, _ . : -")
@@ -247,12 +275,17 @@ def do_login(b):
     color = b.get("color")
     if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
         color = random.choice(["#ff4d6d", "#3ec6ff", "#7cf25a", "#c77dff", "#ff9f1c", "#2ee6c5", "#ff70d9"])
+    recent = [t for t in LOGINS.get(ip, []) if time.time() - t < 3600]
+    if len(recent) >= PER_IP["logins"]:
+        raise Err(429, "too many new logins from your address, try again later")
+    LOGINS[ip] = recent + [time.time()]
+    color = visible(color)
     PLAYERS[login] = dict(login=login, name=name, color=color, created=time.time())
     save(DATA / "players.json", PLAYERS)
     return dict(name=name, returning=False, next="POST /api/fight")
 
 
-def do_fight(b):
+def do_fight(b, ip):
     p, room, vs = player(b.get("id")), b.get("room"), b.get("vs")
     if room is not None and (not isinstance(room, str) or not re.fullmatch(r"[\w-]{1,40}", room)):
         raise Err(400, "room must be 1 to 40 characters: letters, digits, _ -")
@@ -265,19 +298,30 @@ def do_fight(b):
         del MATCHES[m["id"]]  # still waiting, and the player asked for something else
     if sum(x["status"] != "done" for x in MATCHES.values()) >= MAX_LIVE:
         raise Err(503, "every ring is busy, try again soon")
+    mine_open = sum(x["status"] != "done" and x.get("ip") == ip for x in MATCHES.values())
     if vs:
+        cap(mine_open)
         m = new_match(p)
+        m["ip"] = ip
         m.update(house=True, house_style=random.randrange(len(HOUSE)))
         m["b"] = seat(dict(login="", name="House Rat", color="#ffd23f"))
     else:
         m = next((x for x in MATCHES.values() if x["status"] == "waiting" and x["room"] == room), None)
         if not m:
-            return mine(new_match(p, room), "a")
+            cap(mine_open)
+            m = new_match(p, room)
+            m["ip"] = ip
+            return mine(m, "a")
         m["b"] = seat(p)
     start(m)
     save_match(m)
     LOCK.notify_all()
     return mine(m, seat_of(m, p["login"]))
+
+
+def cap(open_matches):
+    if open_matches >= PER_IP["matches"]:
+        raise Err(429, "too many open matches from your address, finish or forfeit one")
 
 
 def get_match(mid):
@@ -339,11 +383,15 @@ def docs(host):
     base = ("http://" if local else "https://") + host if re.fullmatch(r"[\w.:-]{1,120}", host or "") else ""
     moves = "\n".join(f"- `{k}` ({v['cost']} stamina" + (f", {v['dmg']} dmg, range {v['range']}, speed {v['speed']}" if "dmg" in v else "") + f"): {v['text']}" for k, v in E.MOVES.items())
     fields = "\n".join(f"- `{k}`: {v}" for k, v in E.FIELDS.items())
-    return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields)
+    return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields).replace("{{PUSH}}", ", ".join(f"{k} {v['push']}" for k, v in E.MOVES.items() if v.get("push")))
 
 
 class H(BaseHTTPRequestHandler):
-    protocol_version, timeout, server_version = "HTTP/1.1", 40, "BigCheese"
+    # HTTP/1.0 means one request per connection. Unread body bytes can then never become the start of someone else's request.
+    protocol_version, timeout, server_version = "HTTP/1.0", 40, "BigCheese"
+
+    def ip(self):
+        return self.headers.get("CF-Connecting-IP") or self.client_address[0]
 
     def log_message(self, *a):
         pass  # paths can hold login ids
@@ -410,20 +458,26 @@ class H(BaseHTTPRequestHandler):
             s = seat_of(m, player(login)["login"])
             m[s]["seen"] = time.time()
             idle = lambda: m["status"] == "waiting" or (m["status"] == "live" and m[s]["pending"])
-            if wait and idle() and POLLS.acquire(blocking=False):
+            if wait and idle() and POLLING.get(self.ip(), 0) < PER_IP["polls"] and POLLS.acquire(blocking=False):
+                ip = self.ip()
+                POLLING[ip] = POLLING.get(ip, 0) + 1
                 try:
                     end = time.time() + wait
                     while idle() and (left := end - time.time()) > 0:
                         LOCK.wait(left)
                 finally:
                     POLLS.release()
+                    POLLING[ip] -= 1
+                    if not POLLING[ip]:
+                        del POLLING[ip]
                 m[s]["seen"] = time.time()
             return mine(m, s)
 
     def post(self):
         n = self.headers.get("Content-Length", "0")
-        if not n.isdigit() or int(n) > MAX_BODY:
-            self.close_connection = True
+        if self.headers.get("Transfer-Encoding"):
+            raise Err(411, "send Content-Length, not a chunked body")
+        if not re.fullmatch(r"[0-9]{1,7}", n) or int(n) > MAX_BODY:
             raise Err(413, "body too large")
         try:
             b = json.loads(self.rfile.read(int(n)) or b"{}")
@@ -437,9 +491,9 @@ class H(BaseHTTPRequestHandler):
             return do_simulate(b)
         with LOCK:
             if path == "/api/login":
-                return do_login(b)
+                return do_login(b, self.ip())
             if path == "/api/fight":
-                return do_fight(b)
+                return do_fight(b, self.ip())
             g = re.fullmatch(r"/api/match/(\w+)/(cards|forfeit)", path)
             if g:
                 return (do_cards if g[2] == "cards" else do_forfeit)(g[1], b)
