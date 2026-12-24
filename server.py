@@ -328,7 +328,7 @@ def do_simulate(b):
     mine_, opp, rnd = E.clean_cards(clean(b.get("my_deck")), full), E.clean_cards(clean(b.get("opponent_deck")), full), b.get("round", 1)
     if type(rnd) is not int or not 1 <= rnd <= E.ROUNDS:
         raise Err(400, "round must be 1 to 6")
-    r = E.run_round(mine_, opp, rnd)
+    r = E.run_round(mine_, opp, rnd, explain=True)
     return dict(result="draw" if not r["winner"] else "won" if r["winner"] == "a" else "lost", ko=r["ko"], your_hp=r["hp"][0], opponent_hp=r["hp"][1],
                 beats=[dict(beat=x["beat"], you=x["a"], opponent=x["b"]) for x in r["beats"]])
 

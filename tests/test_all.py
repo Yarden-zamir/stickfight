@@ -34,6 +34,13 @@ class Engine(unittest.TestCase):
                 self.assertTrue(0 <= k["a"]["x"] < k["b"]["x"] <= E.ARENA)
                 self.assertTrue(all(0 <= k[s]["st"] <= 10 and 0 <= k[s]["hp"] <= 100 for s in "ab"))
 
+    def test_no_guard_loop(self):
+        r = E.run_round([C("parry"), C("parry"), C("block"), C("dodge")], [C("parry"), C("parry")])
+        for x, y in zip(r["beats"], r["beats"][1:]):
+            for s in "ab":
+                self.assertFalse(all(E.MOVES.get(k[s]["move"], {}).get("kind") == "guard" for k in (x, y)))
+        self.assertLess(r["beats"][0]["a"]["st"], E.START_ST)
+
     def test_bad_cards(self):
         for bad in ([C("nuke")], [C("jab", "hp < 3")], [C("jab", "distance < x")], [C("jab")] * 4, "x", [{"move": ["jab"]}], [C("jab", 5)], [C("jab", "my_last > jab")]):
             with self.assertRaises(E.BadCard):

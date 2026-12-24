@@ -6,6 +6,8 @@ CARDS_PER_ROUND, MAX_CONDS, ARENA = 3, 3, 12
 WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
 WALL_SPLAT = 5
+NIBBLE = 18
+WASTED_REGEN = 0      # stamina regained on a beat where a parry catches nothing
 STALE = 0.75
 
 # kind: strike | grab | throw | ult (attacks), guard, move, exposed
@@ -19,12 +21,12 @@ MOVES = {
     "cheese_throw": dict(cost=2, kind="throw", dmg=8, range=12, speed=2, push=0, text="Projectile, any range. Parry sends it back."),
     "fondue":       dict(cost=8, kind="ult", dmg=38, range=5, speed=0, push=3, uses=1, text="Ultimate. Once per round. Block halves it, dodge avoids it, parry does not work. Any connecting faster attack stuffs it."),
     "block":        dict(cost=1, kind="guard", text="Strikes and cheese_throw deal 20%, fondue 50%, with no push or stun. +2 stamina if it blocks something. Loses to grab."),
-    "parry":        dict(cost=2, kind="guard", text="Negates jab, kick, jump_kick, uppercut: attacker takes 14 and is stunned next beat. Reflects cheese_throw. Loses to grab, sweep and fondue."),
+    "parry":        dict(cost=2, kind="guard", text="Negates jab, kick, jump_kick, uppercut: attacker takes 14 and is stunned next beat. Reflects cheese_throw. Loses to grab, sweep and fondue. If it catches nothing, you regain no stamina this beat."),
     "dodge":        dict(cost=1, kind="guard", step=-1, text="Steps back 1 and avoids everything except jab and sweep."),
     "dash":         dict(cost=1, kind="move", step=3, text="Move up to 3 forward."),
     "retreat":      dict(cost=1, kind="move", step=-2, text="Move up to 2 back."),
     "rest":         dict(cost=0, kind="exposed", text="+3 stamina on top of regeneration. Takes 1.5x damage this beat."),
-    "nibble":       dict(cost=3, kind="exposed", uses=2, text="Eat cheese: heal 14. Twice per round. Takes 1.5x damage, and any damage cancels the heal."),
+    "nibble":       dict(cost=3, kind="exposed", uses=2, text=f"Eat cheese: heal {NIBBLE}. Twice per round. Takes 1.5x damage, and any damage cancels the heal."),
 }
 ATTACK = {"strike", "grab", "throw", "ult"}
 NUM = {"beat", "round", "distance", "my_hp", "opp_hp", "hp_lead", "my_stamina", "opp_stamina", "my_wall", "opp_wall"}
@@ -116,6 +118,8 @@ class Fighter:
         return self.x if self.face > 0 else ARENA - self.x
 
     def choose(self, opp, beat, rnd):
+        """Returns (move, card index). Leaves the reason for every higher card it passed over in self.skipped."""
+        self.skipped = []
         if self.stunned:
             return "stunned", None
         env = dict(beat=beat, round=rnd, distance=abs(self.x - opp.x), my_hp=self.hp, opp_hp=opp.hp,
@@ -123,11 +127,15 @@ class Fighter:
                    opp_wall=opp.wall(), my_last=self.last, opp_last=opp.last, opp_stunned=opp.stunned)
         for i, c in enumerate(self.deck):  # index 0 is the top of the deck
             m = MOVES[c["move"]]
-            if self.cool.get(i) == beat - 1 or m["cost"] > self.st or self.used.get(c["move"], 0) >= m.get("uses", 99):
-                continue
-            if all(holds(k, env) for k in self.conds[i]):
+            failed = next((w for w, k in zip(c["when"], self.conds[i]) if not holds(k, env)), None)
+            why = (f"false: {failed}" if failed else "played last beat" if self.cool.get(i) == beat - 1
+                   else "guarded last beat" if m["kind"] == "guard" and MOVES.get(self.last, {}).get("kind") == "guard"
+                   else f"needs {m['cost']} stamina, had {self.st}" if m["cost"] > self.st
+                   else "no uses left" if self.used.get(c["move"], 0) >= m.get("uses", 99) else None)
+            if why is None:
                 self.cool[i] = beat
                 return c["move"], i
+            self.skipped.append(dict(card=i, move=c["move"], why=why))
         return "idle", None
 
 
@@ -163,7 +171,7 @@ def land(att, df, move, dmove):
     return "hit", 1.5 if d.get("kind") == "exposed" else 1
 
 
-def run_round(deck_a, deck_b, rnd=1):
+def run_round(deck_a, deck_b, rnd=1, explain=False):
     """Fight one round. Decks are top-first lists. Returns {start, beats, winner, ko, hp, dealt}."""
     f = [Fighter(deck_a, 4, 1), Fighter(deck_b, 8, -1)]
     beats = []
@@ -171,6 +179,9 @@ def run_round(deck_a, deck_b, rnd=1):
         picks = [f[0].choose(f[1], beat, rnd), f[1].choose(f[0], beat, rnd)]
         mv = [p[0] for p in picks]
         ev = [dict(move=p[0], card=p[1], result=None, dmg=0) for p in picks]
+        if explain:
+            for i in (0, 1):
+                ev[i]["skipped"] = f[i].skipped
         for i in (0, 1):
             me, m = f[i], MOVES.get(mv[i])
             me.streak = me.streak + 1 if mv[i] == me.last else 0
@@ -239,9 +250,9 @@ def run_round(deck_a, deck_b, rnd=1):
             if mv[i] == "nibble":
                 ev[i]["result"] = "interrupted" if hurt[i] else "healed"
                 if not hurt[i]:
-                    me.hp = min(HP, me.hp + 14)
+                    me.hp = min(HP, me.hp + NIBBLE)
             me.hp = max(0, me.hp)
-            me.st = min(MAX_ST, me.st + REGEN + (3 if mv[i] == "rest" else 0))
+            me.st = min(MAX_ST, me.st + (WASTED_REGEN if mv[i] == "parry" and ev[i]["result"] != "parry" else REGEN) + (3 if mv[i] == "rest" else 0))
             me.last = mv[i]
             was = me.stunned
             me.stunned = stun[i] and not was and me.immune == 0

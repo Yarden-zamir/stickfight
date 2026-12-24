@@ -154,7 +154,7 @@ function arena(){
    else if(res=='dodged')text(at(op),GY-200,'DODGE','#bfffd5',28)
    else if(res=='stuffed')text(at(me),GY-215,'STUFFED','#ff9f1c',28)
    else if(res=='whiff')text(at(me)+me.face*60,GY-190,'miss','#ffffff99',22)
-   else if(res=='healed'){text(at(me),GY-200,'+14 NOM','#7cf25a',38);burst(at(me),GY-140,20,['#ffd23f','#7cf25a'],4,-.05);beep(500,.2,'sine',.2,900)}
+   else if(res=='healed'){text(at(me),GY-200,'NOM +'+(e.hp-me.hp),'#7cf25a',38);burst(at(me),GY-140,20,['#ffd23f','#7cf25a'],4,-.05);beep(500,.2,'sine',.2,900)}
    else if(res=='interrupted')text(at(me),GY-220,'SNACK RUINED','#ff4d6d',26)
    if(e.splat){text(cl(at(me),130,W-130),GY-260,'WALL SPLAT','#ff4d6d',36);burst(at(me)-me.face*30,GY-110,40,['#ffd23f','#fff'],12);shake=Math.max(shake,18)}
   }
