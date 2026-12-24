@@ -179,17 +179,21 @@ class Fighter:
                 else "no free lane" if move == "sidestep" and self.side(opp) is None
                 else "already flying" if move == "fly" and self.air else None)
 
+    def view(self, opp, beat, rnd):
+        """Everything a condition can look at."""
+        return dict(beat=beat, round=rnd, distance=abs(self.x - opp.x), my_hp=self.hp, opp_hp=opp.hp,
+                    hp_lead=self.hp - opp.hp, my_stamina=self.st, opp_stamina=opp.st, my_wall=self.wall(),
+                    opp_wall=opp.wall(), my_last=self.last, opp_last=opp.last, opp_stunned=opp.stunned,
+                    lane_gap=abs(self.z - opp.z), my_air=self.air, opp_air=opp.air, my_power=self.power, opp_power=opp.power,
+                    my_result=self.result, opp_result=opp.result, opp_repeats=0 if opp.last == "none" else opp.streak + 1)
+
     def choose(self, opp, beat, rnd):
         """Returns (move, card index). Leaves the reason for every higher card it passed over in self.skipped."""
         self.skipped = []
         if self.stunned:
             self.follow = None
             return "stunned", None
-        env = dict(beat=beat, round=rnd, distance=abs(self.x - opp.x), my_hp=self.hp, opp_hp=opp.hp,
-                   hp_lead=self.hp - opp.hp, my_stamina=self.st, opp_stamina=opp.st, my_wall=self.wall(),
-                   opp_wall=opp.wall(), my_last=self.last, opp_last=opp.last, opp_stunned=opp.stunned,
-                   lane_gap=abs(self.z - opp.z), my_air=self.air, opp_air=opp.air, my_power=self.power, opp_power=opp.power,
-                   my_result=self.result, opp_result=opp.result, opp_repeats=0 if opp.last == "none" else opp.streak + 1)
+        env = self.view(opp, beat, rnd)
         if self.follow:
             move, i, via = self.follow
             why = self.cannot(move, opp)
@@ -246,13 +250,15 @@ def land(att, df, move, dmove):
 
 def run_round(deck_a, deck_b, rnd=1, explain=False):
     """Fight one round. Decks are top-first lists. Returns {start, beats, winner, ko, hp, dealt}."""
-    f = [Fighter(deck_a, 4, 1, rnd), Fighter(deck_b, 8, -1, rnd)]
+    f = [getattr(d, "fighter", Fighter)(d, x, face, rnd) for d, x, face in ((deck_a, 4, 1), (deck_b, 8, -1))]  # a grid.Board brings its own
     beats = []
     for beat in range(1, BEATS + 1):
         picks = [f[0].choose(f[1], beat, rnd), f[1].choose(f[0], beat, rnd)]
         mv = [p[0] for p in picks]
         ev = [dict(move=p[0], card=p[1], result=None, dmg=0) for p in picks]
         for i in (0, 1):
+            if hasattr(f[i], "path"):
+                ev[i]["path"] = f[i].path
             if f[i].follow:
                 ev[i]["via"] = f[i].follow[2]
             if explain:
