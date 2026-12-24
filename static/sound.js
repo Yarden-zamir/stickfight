@@ -1,6 +1,9 @@
 // Every sound is synthesised here. No samples, no downloads.
+// Browsers that block site data throw on any storage access. Then sound just starts on.
+const saved = v => { try { return v ? localStorage.setItem('sound', v) : localStorage.getItem('sound') } catch { return null } }
+
 export function createSound() {
-  let ac, out, wet, noise, hum, on = localStorage.getItem('sound') !== 'off', beat = 0, nextAt = 0, tune = null; const heard = {}
+  let ac, out, wet, noise, hum, on = saved() !== 'off', beat = 0, nextAt = 0, tune = null; const heard = {}
   const now = () => ac.currentTime, live = () => on && ac && ac.state === 'running'
 
   function boot() {
@@ -77,7 +80,7 @@ export function createSound() {
     names: Object.keys(bank),
     get on() { return on }, get running() { return !!live() },
     async unlock() { if (!on) return; boot(); await ac.resume() },
-    async set(v) { on = v; localStorage.setItem('sound', v ? 'on' : 'off'); if (v) { boot(); await ac.resume() } if (out) out.gain.setTargetAtTime(v ? .8 : 0, now(), .03) },
+    async set(v) { on = v; saved(v ? 'on' : 'off'); if (v) { boot(); await ac.resume() } if (out) out.gain.setTargetAtTime(v ? .8 : 0, now(), .03) },
     play(name, arg) { // Two fighters often trigger the same sound on the same beat: once is enough.
       if (!live() || now() - (heard[name] ?? -1) < .06) return; heard[name] = now(); bank[name](arg) },
     /** 0 is silence, 1 is both fighters at full power. */

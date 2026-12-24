@@ -32,7 +32,7 @@ const S = {
   dash: [48, 12, -70, 20, -95, 10, 64, -84, -40, -30], retreat: [-22, 14, 60, 80, 30, 90, -20, -40, 40, -50],
   rest: [-8, -18, 34, 92, -52, 74, 40, -44, -40, -14], nibble: [4, -4, 112, 118, 20, 60, 16, -18, -16, -14], win: [-6, 4, 172, 4, -30, 60, 22, -8, -22, -8], sad: [36, -26, 8, 4, 2, 4, 34, -60, -14, -46], face: [4, -4, 30, 96, 44, 84, 26, -14, -26, -10]
 }
-const NOISE = `float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+const NOISE = `float h(vec2 p){p=mod(p,256.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}`
 const VUV = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'
@@ -224,7 +224,7 @@ export function arena(mid, get) {
       M = await get(`/api/match/${mid}/replay`)
       for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, s === 'b' ? apart(M.a.color, M.b.color) : M.a.color); $('n' + s).textContent = M[s].name }
       document.title = M.b ? `${M.a.name} vs ${M.b.name} | The Big Cheese` : 'The Big Cheese'
-      $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}">R${i + 1}</button>`).join('') + (M.status === 'done' ? '<button data-i="end" aria-label="Finale">🧀</button>' : ''); mark()
+      const tabs = M.rounds.length + M.status; if ($('jump').dataset.k !== tabs) $('jump').dataset.k = tabs, $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}">R${i + 1}</button>`).join('') + (M.status === 'done' ? '<button data-i="end" aria-label="Finale">🧀</button>' : ''); mark()
       if (phase === 'wait') { if (M.rounds.length > ri) begin(ri); else if (M.status === 'done') ending() }
     } catch (e) { if (e.message === '404') { phase = 'missing'; return } }
     if (!M || M.status !== 'done') setTimeout(poll, 1500)
@@ -233,7 +233,7 @@ export function arena(mid, get) {
   function begin(i) {
     ri = i; bi = -1; t = 0; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
     for (const s of SIDES) { const x = s === 'a' ? 4 : 8; Object.assign(F[s], { hp: 100, shown: 100, st: 4, ev: null, stunned: false, x, px: x, draw: x, mid: null, air: 0, sup: 0, over: false }); if (r.taunts[s]) bubbles.push({ s, text: r.taunts[s] }) }
-    decks(r); mark(); sound.music(i + 1); sound.play('gong')
+    decks(r); mark(); sound.music(paused ? 0 : i + 1); sound.play('gong')
   }
   function decks(r) { for (const s of SIDES) $('d' + s).innerHTML = `<h2><span>${esc(F[s].name)}</span><span>${r.decks[s].length} cards</span></h2>` + (r.decks[s].map((c, i) => `<div class="card ${c.round === r.round ? 'new' : ''}" style="--c:${F[s].color}" data-i="${i}" title="${esc(tips[c.move] || '')}"><b>${esc(c.move.replace('_', ' '))}</b><code>${esc(c.when.join(' and ') || 'always')}</code><i>${c.name ? esc(c.name) + ' ' : ''}R${c.round}</i></div>`).join('') || '<p>No cards yet.</p>') }
   function mark1(s, i) { const d = $('d' + s); d.querySelectorAll('.hot').forEach(e => e.classList.remove('hot')); const e = i == null ? null : d.querySelector(`[data-i="${i}"]`); if (e) { e.classList.add('hot'); d.scrollTop = e.offsetTop - d.offsetTop - 150 } }
@@ -439,6 +439,7 @@ export function arena(mid, get) {
   const wake = async e => { if (e.target?.id === 'snd') return; if (sound.on && !sound.running) { await sound.unlock(); label() } }; addEventListener('pointerdown', wake); addEventListener('keydown', wake); label(); sound.unlock().then(label); setTimeout(label, 600)
   $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.()
   addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return
     if (e.target.closest?.('button,a,input')) { if (e.code === 'Space') return }
     if (e.code === 'Space') { e.preventDefault(); return pause(!paused) }
     const d = { ArrowRight: 1, ArrowLeft: -1 }[e.code]; if (!d || !M || !M.rounds[ri] || phase === 'end' || phase === 'wait') return; e.preventDefault(); pause(true); seek(ri, cl(bi + d, 0, M.rounds[ri].beats.length - 1), .47)
