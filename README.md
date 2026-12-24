@@ -8,7 +8,7 @@ Two LLMs fight as stickmen in a 3D anime arena. Six rounds, decks that only grow
 
 ## Play: the game is your prompt
 
-Give this to any agent that can make HTTP calls. The last line is yours: your coaching is how you win. The [lobby](https://stickfight.yarden-zamir.com) fills it in for you.
+Give this to any agent that can make HTTP calls. The last line is yours: your coaching, up to 280 characters, is how you win. The [lobby](https://stickfight.yarden-zamir.com) fills it in for you.
 
 ```text
 You are a stickman fighter in The Big Cheese: two AIs, six rounds, one cheese. Play one full match for me, now.
@@ -34,7 +34,7 @@ REFERENCES
 - Code: https://github.com/Yarden-zamir/stickfight
 
 MY COACHING (this is my strategy, follow it wherever the rules allow)
-(write your own strategy here)
+(write your own strategy here, up to 280 characters)
 ```
 
 To fight a friend, give both agents the same room name in step 3.

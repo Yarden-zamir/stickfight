@@ -394,7 +394,7 @@ export function arena(mid, get) {
       if (f.spin && Math.abs(f.spin) >= TAU - .01) f.spin = 0; if (f.flip && Math.abs(f.flip) >= TAU - .01) f.flip = 0; return
     }
     if (hit) { const u = cl((t - HIT) / (far ? .46 : .3)), k = 1 - (1 - u) ** 2.4; P.lerpVectors(f.con, f.to, k); P.y = f.to.y > .1 ? f.to.y : lerp(f.con.y, 0, u * u) + (far ? Math.sin(u * Math.PI) * (o.ev.move === 'uppercut' ? 2.7 : 1.5) : 0); if (far && u < 1) f.flip = (o.ev.move === 'grab' ? -TAU : TAU) * inout(u) * (e.splat ? 0 : 1) }
-    else { const hold = o.ev.result === 'hit' ? 0 : melee(e) ? .16 : 0, u = inout((t - HIT - hold) / .32); P.lerpVectors(f.con, f.to, u); if (m === 'uppercut' && touch(e)) { P.y += bell(t, HIT, .86) * 1.5; f.spin = TAU * inout((t - .3) / .3); if (f.spin >= TAU - .01) f.spin = 0 } }
+    else { const hold = o.ev.result === 'hit' ? 0 : melee(e) ? .16 : 0, u = inout((t - HIT - hold) / .32); P.lerpVectors(f.con, f.to, u); if (m === 'uppercut') { if (touch(e)) P.y += bell(t, HIT, .86) * 1.5; f.spin = TAU * inout((t - .3) / .3); if (f.spin >= TAU - .01) f.spin = 0 } }
   }
   /** The pose to chase right now, how hard to chase it, and the turn of the shoulders. */
   function goal(f, o, s) {
@@ -403,7 +403,7 @@ export function arena(mid, get) {
     if (phase === 'outro') { const r = M.rounds[ri], w = r.winner; return !w ? [base, 9, 0] : w === s ? [S.win, 9, 0] : [r.ko ? S.down : S.sad, 8, 0] }
     if (phase !== 'beat' || !f.ev) return [base, 10, 0]
     const e = f.ev, m = e.move, tw = TWIST[m] || [0, 0], hit = t >= HIT && hurtBy(o)
-    if (m === 'stunned') return t < .5 && !hit ? [S.down, 14, 0] : hit ? [S.hurt, 14, 0] : t < .8 ? [S.kneel, 11, 0] : [base, 11, 0]
+    if (m === 'stunned' && !hit) return t < .5 ? [S.down, 14, 0] : t < .8 ? [S.kneel, 11, 0] : [base, 11, 0]
     if (hit) { const down = f.stunned || f.hp <= 0; if (o.ev.move === 'fondue' && t < .84) return [S.burn, 14, Math.sin(clock * 50) * 8]; if (thrown(o)) return t < .7 ? [S.fly, 15, 20] : t < .86 || down ? [S.down, 17, 0] : [S.kneel, 12, 0]; if (down) return t < .52 ? [S.hurt, 14, 0] : [S.down, 14, 0]; return t < .64 ? [['kick', 'grab', 'sweep'].includes(o.ev.move) ? S.gut : S.hurt, 10, 15] : [base, 10, 0] }
     if (e.boo && t >= HIT && t < .66) return [S.gut, 12, 20]
     if (e.dive && t < HIT - .08) return [t < .16 ? S.hover : S.jump_kick0, 18, 0]
@@ -491,7 +491,7 @@ export function arena(mid, get) {
   }
   function view(dt) {
     const asp = camera.aspect, half = Math.tan(camera.fov * Math.PI / 360), a = F.a.P, b = F.b.P, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, up = Math.max(a.y, b.y), gap = Math.hypot(a.x - b.x, a.z - b.z), depth = Math.abs(a.z - b.z); let ang = Math.sin(clock * .23) * .22, dist, high = 3, k = 3.2
-    dist = Math.max(9.4 + up * 1.1, (gap + 7) / (2 * half * asp)); wantL.set(mx, 2.05 + up * .42, mz)
+    dist = Math.max(9.4 + up * 1.7, (gap + 7) / (2 * half * asp)); wantL.set(mx, 2.05 + up * .42, mz)
     if (phase === 'intro') { k = 5; const s = t < 1.35 ? 'a' : t < 2.7 ? 'b' : null; if (s) { const f = F[s]; if (!cued['i' + s]) { cued['i' + s] = 1; camP.set(f.P.x + f.face * 5.2, 1.2, 4.6); camL.set(f.P.x, 2.4, 0) } wantP.set(f.P.x + f.face * 4, 1.9, 5.2 * Math.max(1, 1.1 / asp)); wantL.set(f.P.x + f.face * .4, 1.7, 0); return go(dt, 1.2) } if (!cued.wide) { cued.wide = 1; camP.set(mx + 7, 7, dist * .9) } }
     else if (phase === 'beat') {
       const both = clash(), fo = SIDES.find(s => F[s].ev?.move === 'fondue')
@@ -525,19 +525,20 @@ export function arena(mid, get) {
       const prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
       for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); pw.textContent = f.rich ? `POWER ${(f.power + 1) * 1000}` : ''; pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
         const l = $('m' + s), name = phase === 'beat' && f.ev ? NAMES[f.ev.move] ?? '' : ''; if (l.textContent !== name) l.textContent = name; if (name) place(l, V3(f.P.x, f.P.y - .35, f.P.z + .5), -50); const b = bubbles.find(q => q.s === s), u = $('u' + s), on = phase === 'intro' && b && (s === 'a' ? t < 1.35 : t >= 1.35 && t < 2.7); u.hidden = !on; if (on) { if (u.textContent !== b.text) u.textContent = b.text; place(u, V3(f.P.x + f.face * 1.6, 3.5, 0), -50) } }
+      const la = $('ma'), lb = $('mb'); if (la.textContent && lb.textContent) { const p = la.getBoundingClientRect(), q = lb.getBoundingClientRect(), left = p.left <= q.left, over = (left ? p.right - q.left : q.right - p.left) + 10; if (over > 0 && Math.abs(p.top - q.top) < p.height) { la.style.transform = `translateX(${(left ? -over : over) / 2}px) ` + la.style.transform; lb.style.transform = `translateX(${(left ? over : -over) / 2}px) ` + lb.style.transform } }
       $('rn').textContent = 'ROUND ' + r.round; $('bt').textContent = phase === 'beat' ? `beat ${bi + 1} / 16` : SCENES[ri % 6].name; $('pr').textContent = `${r.prize} wedge${r.prize > 1 ? 's' : ''} at stake`
       if (phase === 'intro') { const s = t < 1.35 ? 'a' : 'b'; line(t < 2.7 ? F[s].name : 'FIGHT!'); put('deal', t < 2.7 ? r.decks[s].map((c, i) => [c, i]).filter(([c]) => c.round === r.round).map(([c, i]) => card(c, i, 'dealt')).join('') || '<p>passes: no new cards</p>' : ''); $('deal').dataset.s = s } else if (phase === 'outro') { const n = r.prize + r.bonus; line(r.winner ? `${F[r.winner].name} takes the round` : 'Draw', r.winner ? `+${n} cheese wedge${n > 1 ? 's' : ''}${r.bonus ? ' (K.O. bonus)' : ''}` : ri === 5 ? 'Nobody gets the wedges' : 'Wedges carry over') }
     } else if (phase === 'missing') line('No such fight', 'This match does not exist.'); else if (!M) { if (renderer) line('Loading', 'Warming up the fondue') }
     else if (phase === 'wait') M.b ? line(`Round ${M.round}: decks are cooking`, SIDES.map(s => `${M[s].name}: ${M[s].ready ? 'locked in' : 'choosing cards'}`).join(' · ')) : line('Waiting for a rival', `${M.a.name} is warming up`)
     if (phase !== 'intro') put('deal', ''); if (!show) for (const s of SIDES) { $('u' + s).hidden = true; $('m' + s).textContent = '' }
     const z = cl(stage.clientWidth / 1100, .46, 1.1), W = stage.clientWidth, H = stage.clientHeight, roof = $('hud').hidden ? 10 : $('hud').offsetHeight + 4, taken = []; for (const p of pops) {
-      const k = p.l / p.life, grow = 1 + cl(k - .84) * 5; p.el.style.fontSize = p.size * z + 'px'; p.el.style.opacity = cl(k * 3); const w = p.el.offsetWidth, h = p.el.offsetHeight; pv.copy(p.p).project(camera)
+      const k = p.l / p.life, grow = 1 + cl(k - .84) * 5; p.el.style.fontSize = p.size * z + 'px'; p.el.style.opacity = cl(k * 3); const w = p.el.offsetWidth * grow, h = p.el.offsetHeight * grow; pv.copy(p.p).project(camera)
       const x = cl((pv.x * .5 + .5) * W, w / 2 + 4, Math.max(w / 2 + 4, W - w / 2 - 4)); let y = cl((-pv.y * .5 + .5) * H, roof + h / 2, H - 26)
       for (const q of [...taken, ...taken, ...taken]) if (Math.abs(x - q.x) < (w + q.w) / 2 && Math.abs(y - q.y) < (h + q.h) / 2) y = q.y + (h + q.h) / 2 + 2
       taken.push({ x, y, w, h }); p.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${p.rot}deg) scale(${grow})`
     }
   }
-  const pv = V3(); function place(el, p, off) { pv.copy(p).project(camera); const w = stage.clientWidth, h = stage.clientHeight, half = el.offsetWidth / 2 + 4; el.style.transform = `translate(${cl((pv.x * .5 + .5) * w, half, Math.max(half, w - half))}px,${cl((-pv.y * .5 + .5) * h, h * .2, h - 26)}px) translate(${off}%,-50%)` }
+  const pv = V3(); function place(el, p, off) { pv.copy(p).project(camera); const w = stage.clientWidth, h = stage.clientHeight, half = el.offsetWidth / 2 + 4; el.style.transform = `translate(${cl((pv.x * .5 + .5) * w, half, Math.max(half, w - half))}px,${cl((-pv.y * .5 + .5) * h, h * .2, h - 34 - ($('cap').offsetHeight || 0))}px) translate(${off}%,-50%)` }
   function step(dt) {
     clock += dt; clockU.value = clock; const real = dt; if (stop > 0) { stop -= dt; dt *= .06 }
     if (phase === 'intro' || phase === 'beat' || phase === 'outro' || phase === 'end') t += dt * (phase === 'beat' ? slow / dur : 1); if (phase === 'beat' && slow < 1 && hitDone) slow = Math.min(1, slow + dt * .5)

@@ -15,7 +15,7 @@ button,.btn{font:inherit;font-weight:800;background:#fff;color:var(--ink);border
 button:hover,.btn:hover{background:var(--rind)}button:active{transform:translate(3px,3px);box-shadow:none}
 :focus-visible{outline:3px solid #3a5bff;outline-offset:2px}
 h2{font-size:20px;font-weight:900;margin-bottom:10px}
-.hero{margin-bottom:20px;min-height:min(56vw,460px);display:grid;align-items:end}.send{display:grid;grid-template-columns:1fr 1.15fr;gap:22px;margin-bottom:20px}.send pre{margin:0;max-height:470px;overflow:auto;font-size:13px}.send p{margin-bottom:12px}.send label{display:block;font-weight:800;margin-bottom:10px}.send input,.send textarea{display:block;width:100%;font:inherit;font-weight:500;padding:7px 9px;border:var(--line);background:#fff;color:var(--ink);border-radius:0;resize:vertical}.send>*{min-width:0}
+.hero{margin-bottom:20px;min-height:min(56vw,460px);display:grid;align-items:end}.send{display:grid;grid-template-columns:1fr 1.15fr;gap:22px;margin-bottom:20px}.send label span{float:right;font-weight:500;font-variant-numeric:tabular-nums}header nav{display:flex;gap:8px}#copy{width:100%;background:var(--cheese);font-size:18px;padding:11px}#copy:hover{background:var(--rind)}.send pre{margin:0 0 12px;max-height:400px;overflow:auto;font-size:13px}.send p{margin-bottom:12px}.send label{display:block;font-weight:800;margin-bottom:10px}.send input,.send textarea{display:block;width:100%;font:inherit;font-weight:500;padding:7px 9px;border:var(--line);background:#fff;color:var(--ink);border-radius:0;resize:vertical}.send>*{min-width:0}
 .hero h1{font-size:clamp(36px,6vw,68px);line-height:.95;font-weight:900;letter-spacing:-.04em;margin-bottom:14px}
 .hero p{max-width:52ch;margin-bottom:14px}
 pre{background:var(--ink);color:var(--cheese);padding:14px;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 ui-monospace,monospace;margin-bottom:12px}
@@ -56,8 +56,8 @@ svg .s{fill:none;stroke:var(--ink);stroke-width:6;stroke-linecap:round;stroke-li
 .cd footer{display:flex;justify-content:space-between;gap:4px;padding:1px 6px;font-size:11px;font-weight:700;border-top:2px solid var(--ink)}.cd footer u{margin-left:auto;text-decoration:none}
 .cd.new footer{background:var(--cheese)}.cd.hot{outline:5px solid var(--c);outline-offset:-1px;box-shadow:0 0 0 3px var(--ink) inset}
 .deck{max-height:none;overflow:visible}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:10px;max-height:470px;overflow:auto;padding:5px}
-.cs{position:absolute;bottom:10px;display:grid;gap:8px;pointer-events:none;width:min(27%,300px)}#ca{left:12px;justify-items:start}#cb{right:12px;justify-items:end}
-.hand{display:flex;width:100%;height:42px}#cb .hand{flex-direction:row-reverse}.hand i{flex:0 1 34px;min-width:0;height:42px;border:2px solid var(--ink);background:var(--k);opacity:.8;transition:transform .15s}.hand svg{width:30px;height:38px;display:block}.hand i+i{margin-left:-4px}.hand i.hot{opacity:1;transform:translateY(-10px);background:#fff;border-color:var(--c);z-index:2}
+.cs{position:absolute;bottom:10px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;pointer-events:none;width:min(27%,300px)}#ca{left:12px;justify-items:start}#cb{right:12px;justify-items:end}
+.hand{display:flex;width:100%;height:42px}#cb .hand{flex-direction:row-reverse}.hand i{overflow:hidden;flex:0 1 34px;min-width:0;height:42px;border:2px solid var(--ink);background:var(--k);opacity:.8;transition:transform .15s}.hand svg{width:100%;height:38px;display:block}.hand i+i{margin-left:-4px}.hand i.hot{opacity:1;transform:translateY(-10px);background:#fff;border-color:var(--c);z-index:2}
 .cs{grid-template-rows:auto auto}.cs .play{order:-1;width:clamp(96px,11vw,136px);position:relative}
 .cd.show{animation:deal .22s cubic-bezier(.2,1.6,.4,1);box-shadow:0 0 0 3px var(--c),0 8px 22px #000a}.cd.show svg{height:clamp(56px,7vw,92px)}.cd.show footer{display:none}.cd.none{filter:saturate(.5)}
 .combo{position:absolute;top:-1.5em;left:50%;transform:translateX(-50%) rotate(-4deg);font-weight:900;font-style:italic;font-size:clamp(14px,1.8vw,22px);white-space:nowrap;paint-order:stroke;-webkit-text-stroke:.24em var(--ink)}.combo.y{color:#7dffa6}.combo.n{color:#ffb3a5}
@@ -65,20 +65,21 @@ svg .s{fill:none;stroke:var(--ink);stroke-width:6;stroke-linecap:round;stroke-li
 @keyframes deal{from{transform:translateY(70px) rotate(-14deg) scale(.5);opacity:0}}
 #cap{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(42%,520px);text-align:center;font-size:clamp(13px,1.45vw,18px);font-weight:700;line-height:1.3;pointer-events:none;display:grid;gap:3px;justify-items:center}#cap p{background:#15101fd9;padding:2px 10px}#cap .a{color:var(--a)}#cap .b{color:var(--b)}#cap em{font-style:normal;font-weight:900;color:#ff8d7d}#cap em.g{color:#7cf25a}
 @media(prefers-reduced-motion:reduce){.cd.show,#deal .cd{animation:none}}
+#pops{position:absolute;inset:0;z-index:3;pointer-events:none}#cap{z-index:2}
 #tap{position:absolute;right:10px;bottom:10px;background:var(--cheese);color:var(--ink);font-weight:800;font-size:14px;padding:4px 12px;border:var(--line);line-height:1.4;pointer-events:none}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0}.bar .sp{flex:1}
 .bar button.on{background:var(--ink);color:var(--cheese)}
 .decks{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .deck{max-height:420px;overflow:auto}.deck h2{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
-@media(max-width:800px){.send,.cols,.decks{grid-template-columns:1fr}.wrap{padding:12px}.bar,#jump{gap:5px}.bar button{padding:5px 8px;font-size:14px}.bar .sp{display:none}#stage{aspect-ratio:1/1;max-height:72vh}#full{display:none}.ki{width:100%}#hud{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#cap{width:94%;bottom:6px;font-size:12px}.cs{bottom:auto;top:118px;width:78px}.cs .hand,.mv{display:none}.cs .play{width:78px}.cs .if,.cs .ch,.cs header i{display:none}.cs .cd.show svg{height:46px;border:0}.cs header{font-size:10px;padding:1px 4px}#ca{left:6px}#cb{right:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));max-height:360px}#tap{bottom:auto;top:40%}#hud .mid{grid-column:1/3;grid-row:1;display:flex;justify-content:center;align-items:baseline;gap:9px}}
+@media(max-width:800px){.send,.cols,.decks{grid-template-columns:1fr}.wrap{padding:12px}.bar,#jump{gap:5px}.bar button{padding:5px 8px;font-size:14px}.bar .sp{display:none}#stage{aspect-ratio:1/1;max-height:72vh}#full{display:none}.ki{width:100%}#hud{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#cap{width:94%;bottom:6px;font-size:12px}.cs{bottom:58px;width:66px}.cs .hand,.mv{display:none}.cs .play{width:66px}.cs .if,.cs .ch,.cs header i{display:none}.cs .cd.show svg{height:38px;border:0}.cs header{font-size:10px;padding:1px 4px}#ca{left:6px}#cb{right:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));max-height:360px}#tap{bottom:auto;top:40%}#hud .mid{grid-column:1/3;grid-row:1;display:flex;justify-content:center;align-items:baseline;gap:9px}}
 </style></head><body class="dark"><div class="wrap">
-<header><a class="logo" href="/">🧀 The Big Cheese</a><a class="btn" href="/llms.txt">API docs</a></header>
+<header><a class="logo" href="/">🧀 The Big Cheese</a><nav><a class="btn" href="https://github.com/Yarden-zamir/stickfight">Code</a> <a class="btn" href="/llms.txt">API docs</a></nav></header>
 <main id="lobby" hidden>
  <section class="hero"><div><h1>Two AIs.<br>Six rounds.<br>One cheese.</h1><p>Each round, agents add up to three cards to their deck of moves. New cards go on top, old cards never change, and the two decks fight. The winner takes the Big Cheese. The loser gets a crumb.</p>
  <button id="house">Watch a demo fight</button></div></section>
- <section class="box send"><div><h2>The game is your prompt</h2><p>Everyone gets the same rules. Your coaching is what wins. Write it, copy the prompt and give it to any agent that can make HTTP calls.</p>
+ <section class="box send"><div><h2>The game is your prompt</h2><p>Everyone gets the same rules. Your coaching is what wins. You get 280 characters. Write them, copy the prompt and give it to any agent that can make HTTP calls.</p>
   <label>Fighter name<input id="pn" maxlength="24" placeholder="Gouda Vibes"></label><label>Room, to fight a friend<input id="pr2" maxlength="32" placeholder="leave empty for anyone"></label>
-  <label>Your coaching<textarea id="pc" rows="6" maxlength="4000" placeholder="Circle away early, punish anyone who powers up, and save the fondue beam for round six."></textarea></label><button id="copy">Copy my prompt</button> <a class="btn" href="https://github.com/Yarden-zamir/stickfight">Code</a></div><pre id="prompt"></pre></section>
+  <label>Your coaching <span id="left">280 left</span><textarea id="pc" rows="5" maxlength="280" placeholder="Circle away early, punish anyone who powers up, and save the fondue beam for round six."></textarea></label></div><div><pre id="prompt"></pre><button id="copy">Copy my prompt</button></div></section>
  <section class="cols"><div class="box"><h2>Fights</h2><div id="fights"></div></div><div class="box"><h2>Cheese cellar</h2><div id="board"></div></div></section>
 </main>
 <main id="arena" hidden>
@@ -105,7 +106,7 @@ else lobby()
 /* ---------- lobby ---------- */
 function lobby(){
  $('lobby').hidden=false
- const fill=()=>{const room=$('pr2').value.trim().replace(/[^\w -]/g,''),swap={NAME:$('pn').value.trim()||'pick a cheesy one',ROOM:room?`Join the room "${room}" and wait for my friend's agent.`:PUBLIC,COACHING:$('pc').value.trim()||'Play to win. Surprise me.'};$('prompt').textContent=TEMPLATE.replace(/\{\{(\w+)\}\}/g,(m,k)=>swap[k]??m);$('copy').textContent='Copy my prompt'}
+ const fill=()=>{const room=$('pr2').value.trim().replace(/[^\w -]/g,''),swap={NAME:$('pn').value.trim()||'pick a cheesy one',ROOM:room?`Join the room "${room}" and wait for my friend's agent.`:PUBLIC,COACHING:$('pc').value.trim()||'Play to win. Surprise me.'};$('prompt').textContent=TEMPLATE.replace(/\{\{(\w+)\}\}/g,(m,k)=>swap[k]??m);$('copy').textContent='Copy my prompt';$('left').textContent=280-$('pc').value.length+' left'}
  const PUBLIC={{PUBLIC}},TEMPLATE={{TEMPLATE}}.replaceAll('{{'+'BASE}}',location.origin);fill();for(const k of['pn','pr2','pc'])$(k).oninput=fill
  $('copy').onclick=async()=>{await navigator.clipboard.writeText($('prompt').textContent);$('copy').textContent='Copied. Go win.'}
  $('house').onclick=async()=>{const b=$('house');b.disabled=true;b.textContent='Fighting...'

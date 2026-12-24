@@ -11,13 +11,13 @@ PATIENCE, BOO = 2, 8  # the crowd allows this many passive beats in a row, then 
 WASTED_REGEN = 0      # stamina regained on a beat where a parry catches nothing
 STALE = 0.75
 MAX_POWER, POWER_HIT = 9, 0.07  # every power level adds 7% damage; a round starts at power round - 1
-LIMIT_HP, LIMIT_POWER, LIMIT_ST = 35, 3, 4  # limit break: once per round, when hurt to this HP or less
+LIMIT_HP, LIMIT_POWER, LIMIT_ST = 40, 3, 4  # limit break: once per round, when hurt to this HP or less
 MAX_HIT = 60           # no single attack takes more than this
 LANE = 1               # lanes run from -LANE to LANE, both fighters start in the middle one
-FLANK, DIVE_HIT = 1.3, 1.35  # damage from the side, and out of a dive
+FLANK, DIVE_HIT = 1.2, 1.35  # damage from the side, and out of a dive
 DIVE = 2               # tiles a flying fighter covers when it attacks someone on the ground
 MELEE = {"instinct", "jab", "sweep", "kick", "jump_kick", "uppercut", "grab"}
-TRACKS = {"dash", "jump_kick"}  # these line up with the opponent's lane
+TRACKS = {"dash", "jump_kick", "instinct"}  # these line up with the opponent's lane
 
 # kind: strike | grab | throw | ult (attacks), guard, move, exposed
 MOVES = {
@@ -37,7 +37,7 @@ MOVES = {
     "fly":          dict(cost=1, kind="move", text="Take off before attacks land, too fast for a jump_kick to catch. Once you are up, from the ground only uppercut, jump_kick, cheese_throw and fondue reach you. You stay up until you dive, get hit or are stunned, and regain 1 stamina less per beat."),
     "charge":       dict(cost=0, kind="exposed", text="Power up: +1 power for the rest of the round and +3 stamina on top of regeneration. Takes 1.5x damage this beat."),
     "nibble":       dict(cost=3, kind="snack", uses=2, step=-1, text=f"Flip 1 back and eat magic cheese: heal {NIBBLE}. Twice per round. Any damage this beat cancels the heal."),
-    "instinct":     dict(cost=0, kind="strike", dmg=5, range=2, speed=1, push=0, step=2, auto=True, text="Not a card. When no card fits, the fighter rushes up to 2 forward and swings."),
+    "instinct":     dict(cost=0, kind="strike", dmg=5, range=2, speed=1, push=0, step=2, auto=True, text="Not a card. When no card fits, the fighter rushes up to 2 forward into the opponent's lane and swings."),
 }
 ATTACK = {"strike", "grab", "throw", "ult"}
 NUM = {"beat", "round", "distance", "my_hp", "opp_hp", "hp_lead", "my_stamina", "opp_stamina", "my_wall", "opp_wall", "lane_gap", "my_power", "opp_power", "opp_repeats"}
@@ -268,12 +268,13 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
         # Movement happens together. If both advance, they meet in the middle.
         steps = [MOVES.get(x, {}).get("step", 0) for x in mv]
         gap = abs(f[0].x - f[1].x)
-        for i in (0, 1):  # Nobody swings at thin air from afar: a melee attack out of range lunges one tile.
-            if mv[i] in MELEE and not steps[i] and gap > MOVES[mv[i]]["range"]:
-                steps[i] = 1
         for i in (0, 1):
             if steps[i] < 0:
                 shift(f[i], f[1 - i], steps[i])
+        for i in (0, 1):  # Nobody swings at thin air from afar: a melee attack out of range lunges one tile. Jab and sweep also follow a dodge.
+            far = max(gap, abs(f[0].x - f[1].x)) if mv[i] in ("jab", "sweep") else gap
+            if mv[i] in MELEE and not steps[i] and far > MOVES[mv[i]]["range"]:
+                steps[i] = 1
         # Sidesteps and take-offs, then dashes and leaps line up with where the opponent went.
         old = [me.z for me in f]
         side = [f[i].side(f[1 - i]) if mv[i] == "sidestep" else f[i].z for i in (0, 1)]

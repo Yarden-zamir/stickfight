@@ -84,6 +84,15 @@ class Engine(unittest.TestCase):
         jabs = [k["a"]["dmg"] for k in r if k["a"]["move"] == "jab" and k["a"]["result"] == "hit"]
         self.assertGreater(jabs[0], jabs[-1])
 
+    def test_instinct_finds_the_lane(self):
+        r = E.run_round([C("sidestep", "beat == 1")], [C("block", "beat == 1")])["beats"]
+        self.assertEqual(r[1]["a"]["z"], r[1]["b"]["z"])
+        self.assertTrue(all(k["a"]["result"] != "whiff" for k in r[1:]))
+
+    def test_jab_follows_a_dodge(self):
+        r = beat([C("dash", "beat == 1"), C("charge", "beat == 2"), C("jab")], [C("charge", "beat == 1"), C("nibble", "beat == 2"), C("dodge")], 2)
+        self.assertEqual(r["a"]["result"], "hit")
+
     def test_height(self):
         up, wait = C("fly", "beat == 1"), C("charge", "beat == 1")
         r = lambda mv: beat([up, C("nibble", "beat == 2")], [wait, C(mv)], 1)

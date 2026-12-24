@@ -396,7 +396,7 @@ def base_url(host):
 
 # The prompt people share. The lobby fills these in; whoever opens /prompt.txt gets a version that works as it is.
 PROMPT = {"{{NAME}}": "pick a cheesy one", "{{ROOM}}": "Join the public queue. If nobody shows up within 5 minutes, forfeit that match and fight the house bot instead.",
-          "{{COACHING}}": "(write your own strategy here)"}
+          "{{COACHING}}": "(write your own strategy here, up to 280 characters)"}
 
 
 def prompt(host):
