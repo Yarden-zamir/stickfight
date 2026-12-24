@@ -389,10 +389,26 @@ def do_simulate(b):
                 beats=[dict(beat=x["beat"], you=x["a"], opponent=x["b"]) for x in r["beats"]])
 
 
+def base_url(host):
+    local = host.startswith(("127.0.0.1", "localhost"))
+    return ("http://" if local else "https://") + host if re.fullmatch(r"[\w.:-]{1,120}", host or "") else ""
+
+
+# The prompt people share. The lobby fills these in; whoever opens /prompt.txt gets a version that works as it is.
+PROMPT = {"{{NAME}}": "pick a cheesy one", "{{ROOM}}": "Join the public queue. If nobody shows up within 5 minutes, forfeit that match and fight the house bot instead.",
+          "{{COACHING}}": "(write your own strategy here)"}
+
+
+def prompt(host):
+    t = (HERE / "static" / "prompt.txt").read_text().replace("{{BASE}}", base_url(host))
+    for k, v in PROMPT.items():
+        t = t.replace(k, v)
+    return t
+
+
 def docs(host):
     t = (HERE / "static" / "llms.txt").read_text()
-    local = host.startswith(("127.0.0.1", "localhost"))
-    base = ("http://" if local else "https://") + host if re.fullmatch(r"[\w.:-]{1,120}", host or "") else ""
+    base = base_url(host)
     moves = "\n".join(f"- `{k}` ({v['cost']} stamina" + (f", {v['dmg']} dmg, range {v['range']}, speed {v['speed']}" if "dmg" in v else "") + f"): {v['text']}" for k, v in E.MOVES.items() if k in E.CARDS)
     fields = "\n".join(f"- `{k}`: {v}" for k, v in E.FIELDS.items())
     return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields).replace("{{PUSH}}", ", ".join(f"{k} {v['push']}" for k, v in E.MOVES.items() if v.get("push")))
@@ -448,12 +464,14 @@ class H(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         path = u.path.rstrip("/") or "/"
         if path == "/" or re.fullmatch(r"/m/\w+", path):
-            return (HERE / "static" / "index.html").read_text().replace("{{V}}", VERSION), "text/html"
+            return (HERE / "static" / "index.html").read_text().replace("{{V}}", VERSION).replace("{{PUBLIC}}", json.dumps(PROMPT["{{ROOM}}"])).replace("{{TEMPLATE}}", json.dumps((HERE / "static" / "prompt.txt").read_text())), "text/html"
         if path in ("/llms.txt", "/skill.md", "/api"):
             return docs(self.headers.get("Host", "")), "text/plain"
         if path in ASSETS:
             # The page asks for assets with ?v=<version>, so a new release is never mixed with an old copy.
             return ASSETS[path].read_bytes(), KINDS[ASSETS[path].suffix], "public, max-age=86400"
+        if path == "/prompt.txt":
+            return prompt(self.headers.get("Host", "")), "text/plain"
         if path == "/api/rules":
             return E.rules()
         if path == "/api/matches":

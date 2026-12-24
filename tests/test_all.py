@@ -164,6 +164,14 @@ class Api(unittest.TestCase):
         S.load()
         self.assertEqual((S.MATCHES[mid]["status"], S.MATCHES[mid]["winner"]), ("done", None))
 
+    def test_shared_prompt(self):
+        with urllib.request.urlopen(self.url + "/prompt.txt") as f:
+            text = f.read().decode()
+        self.assertIn(self.url + "/llms.txt", text)
+        self.assertNotIn("{{", text)
+        # The README shows the same prompt, with the public address.
+        self.assertIn(S.prompt("stickfight.yarden-zamir.com").strip(), (Path(S.HERE) / "README.md").read_text())
+
     def test_limits_and_color(self):
         S.LOGINS.clear()
         codes = [self.call("/api/login", dict(id=f"flood-{i}", name=f"Flood {i}", color="#000000"))[0] for i in range(61)]
