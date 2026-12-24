@@ -7,6 +7,5 @@ export default defineApps({
     port: 8788,
     restart: "always",
     hostname: "stickfight",
-    suggest: { room: "Public apps" },
   }),
 });
