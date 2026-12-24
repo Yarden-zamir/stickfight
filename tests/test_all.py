@@ -10,8 +10,8 @@ beat = lambda a, b, n=0: E.run_round(a, b)["beats"][n]
 
 class Engine(unittest.TestCase):
     def test_triangle(self):
-        close = [C("dash", "beat == 1")]
-        vs = lambda a, b: beat([C(a, "beat == 3")] + close, [C(b, "beat == 3")], 2)
+        close = [C("dash", "beat == 1"), C("charge", "beat == 2")]
+        vs = lambda a, b: beat([C(a, "beat == 3")] + close, [C(b, "beat == 3"), C("charge"), C("nibble", "beat == 2")], 2)
         self.assertEqual(vs("jab", "grab")["b"]["result"], "stuffed")
         self.assertEqual(vs("grab", "block")["a"]["result"], "hit")
         self.assertEqual(vs("kick", "block")["a"]["result"], "blocked")
@@ -19,13 +19,13 @@ class Engine(unittest.TestCase):
         self.assertTrue(vs("jab", "parry")["a"]["stunned"])
         self.assertEqual(vs("sweep", "parry")["a"]["result"], "hit")
         self.assertEqual(vs("jab", "uppercut")["b"]["result"], "hit")
-        self.assertEqual(vs("jump_kick", "uppercut")["b"]["dmg"], 30)
-        self.assertEqual(vs("uppercut", "dodge")["a"]["result"], "dodged")
+        self.assertEqual(vs("jump_kick", "uppercut")["b"]["dmg"], 32)  # 20 x 1.5, plus one power level from the charge
+        self.assertEqual(vs("kick", "dodge")["a"]["result"], "dodged")
 
     def test_symmetry_and_bounds(self):
         import random
         random.seed(1)
-        rc = lambda: C(random.choice(list(E.MOVES)), *random.sample(S.POOL, random.choice([0, 1, 2])))
+        rc = lambda: C(random.choice(E.CARDS), *random.sample(S.POOL, random.choice([0, 1, 2])))
         for _ in range(1500):
             a, b = [rc() for _ in range(9)], [rc() for _ in range(9)]
             x, y = E.run_round(a, b), E.run_round(b, a)
@@ -42,24 +42,70 @@ class Engine(unittest.TestCase):
         self.assertLess(r["beats"][0]["a"]["st"], E.START_ST)
 
     def test_crowd_punishes_stalling(self):
-        r = E.run_round([], [])["beats"]
-        self.assertEqual([k["a"].get("boo", 0) for k in r[:5]], [0, 0, 0, E.BOO, E.BOO])
-        self.assertEqual(r[4]["a"]["hp"], E.HP - 2 * E.BOO)
+        r = E.run_round([C("block"), C("charge"), C("charge")], [C("block"), C("charge"), C("charge")])["beats"]
+        self.assertEqual([k["a"].get("boo", 0) for k in r[:4]], [0, 0, E.BOO, E.BOO])
+        self.assertEqual(r[3]["a"]["hp"], E.HP - 2 * E.BOO)
         # A blocked attack still counts as fighting, the blocker is the one who stalls.
-        r = E.run_round([C("cheese_throw"), C("cheese_throw"), C("rest")], [C("block"), C("rest")])["beats"]
+        r = E.run_round([C("cheese_throw", "beat in 1,3"), C("jab")], [C("block"), C("charge")])["beats"]
         self.assertFalse(any("boo" in k["a"] for k in r[:4]))
-        self.assertIn("boo", r[3]["b"])
         # The crowd spoils a snack.
-        r = beat([C("nibble", "beat == 4")], [], 3)["a"]
+        r = beat([C("nibble", "beat == 3"), C("charge"), C("dodge")], [C("charge"), C("dodge")], 2)["a"]
         self.assertEqual((r["result"], r["boo"]), ("interrupted", E.BOO))
 
-    def test_no_retreat_into_wall(self):
-        r = E.run_round([C("retreat"), C("retreat")], [], explain=True)["beats"]
-        self.assertEqual([(k["a"]["move"], k["a"]["x"]) for k in r[:3]], [("retreat", 2), ("retreat", 0), ("idle", 0)])
-        self.assertIn("back to the wall", [s["why"] for s in r[2]["a"]["skipped"]])
+    def test_nobody_stands_still(self):
+        r = E.run_round([], [])["beats"]
+        self.assertEqual({k[s]["move"] for k in r for s in "ab"}, {"instinct"})
+        self.assertEqual((r[0]["a"]["result"], r[0]["a"]["dmg"]), ("hit", 5))
+        with self.assertRaises(E.BadCard):
+            E.clean_cards([C("instinct")])
+
+    def test_lanes(self):
+        side, wait = C("sidestep", "beat == 1"), C("charge", "beat == 1")
+        first = lambda mv: beat([side], [C(mv)])
+        self.assertEqual(first("cheese_throw")["a"]["result"], "slipped")
+        self.assertEqual((first("cheese_throw")["a"]["z"], beat([wait], [side])["b"]["z"]), (1, -1))
+        self.assertEqual(first("kick")["b"]["result"], "hit")
+        self.assertEqual((first("jump_kick")["b"]["result"], first("jump_kick")["b"]["z"]), ("hit", 1))
+        for guard in ("block", "parry"):  # Guards only face forward.
+            r = beat([side, C("kick")], [wait, C(guard)], 1)["a"]
+            self.assertEqual((r["result"], r["flank"], r["dmg"]), ("hit", True, round(13 * E.FLANK)))
+        r = beat([side, C("dash")], [side, C("dash")], 1)  # Both line up: they meet in the middle.
+        self.assertEqual((r["a"]["z"], r["b"]["z"]), (0, 0))
+
+    def test_height(self):
+        up, wait = C("fly", "beat == 1"), C("charge", "beat == 1")
+        r = lambda mv: beat([up, C("nibble", "beat == 2")], [wait, C(mv)], 1)
+        self.assertEqual([r(m)["b"]["result"] for m in ("jab", "sweep", "kick", "grab")], ["whiff"] * 4)
+        self.assertEqual([r(m)["b"]["result"] for m in ("jump_kick", "cheese_throw", "fondue")], ["hit"] * 3)
+        self.assertFalse(r("jump_kick")["a"]["air"])
+        d = beat([up, C("uppercut")], [wait, C("charge"), C("charge")], 1)["a"]
+        self.assertEqual((d["result"], d["dive"], d["air"]), ("hit", True, False))
+
+    def test_power_scales(self):
+        hit = lambda n: E.run_round([C("cheese_throw")], [C("sidestep", "beat > 1"), C("dodge", "beat > 1"), C("grab")], n)["beats"][0]["a"]
+        self.assertEqual((hit(1)["dmg"], hit(6)["dmg"], hit(6)["power"]), (10, round(10 * (1 + 5 * E.POWER_HIT)), 5))
+        r = E.run_round([C("jab"), C("jab"), C("kick")], [C("charge"), C("charge")], 6)["beats"]
+        self.assertEqual(sum(bool(k["b"].get("limit")) for k in r), 1)
+        self.assertTrue(all(0 <= k[s]["power"] <= 9 and k[s]["dmg"] <= E.MAX_HIT + E.WALL_SPLAT for k in r for s in "ab"))
+
+    def test_chains(self):
+        combo = [dict(C("sweep", "beat == 1"), then="uppercut", **{"else": "dodge"}), C("charge")]
+        r = E.run_round(combo, [C("charge"), C("charge")], explain=True)["beats"]
+        self.assertEqual((r[0]["a"]["result"], r[1]["a"]["move"], r[1]["a"]["via"], r[1]["a"]["card"]), ("whiff", "dodge", "else", 0))
+        hit = E.run_round([dict(C("cheese_throw"), then="jab")], [C("charge"), C("charge")])["beats"]
+        self.assertEqual((hit[0]["a"]["result"], hit[1]["a"]["move"], hit[1]["a"]["via"]), ("hit", "jab", "then"))
+        # A chain is one step long: the follow-up does not chain again.
+        r = E.run_round([dict(C("charge"), then="charge")], [C("sidestep"), C("charge"), C("charge")])["beats"]
+        self.assertEqual([b["a"].get("via") for b in r[:3]], [None, "then", None])
+
+    def test_conditions(self):
+        env = dict(distance=3, my_hp=40, opp_hp=60, opp_air=True, my_result="hit", opp_repeats=2)
+        for text, want in {"distance <= 2 or opp_air == true": True, "my_hp < opp_hp": True, "my_hp >= opp_hp": False,
+                           "my_result in hit,parry": True, "opp_repeats >= 3 or distance == 4": False}.items():
+            self.assertEqual(E.holds(E.parse_cond(text), env), want, text)
 
     def test_bad_cards(self):
-        for bad in ([C("nuke")], [C("jab", "hp < 3")], [C("jab", "distance < x")], [C("jab")] * 4, "x", [{"move": ["jab"]}], [C("jab", 5)], [C("jab", "my_last > jab")]):
+        for bad in ([C("nuke")], [C("jab", "hp < 3")], [C("jab", "distance < x")], [C("jab")] * 4, "x", [{"move": ["jab"]}], [C("jab", 5)], [C("jab", "my_last > jab")], [dict(C("jab"), then="nuke")], [C("jab", "distance < 2 or")], [C("jab", "my_result == nice")], [C("jab", "my_hp < opp_air")]):
             with self.assertRaises(E.BadCard):
                 E.clean_cards(bad)
 
@@ -120,7 +166,7 @@ class Api(unittest.TestCase):
             self.assertEqual(send("1", "jab")[0], 409)
             hidden = json.dumps([self.call(f"/api/match/{mid}", login="secret-2")[1], self.call(f"/api/match/{mid}/replay")[1]])
             self.assertEqual(hidden.count("jump_kick") > 0, n > 1)
-            v = send("2", "rest")[1]
+            v = send("2", "charge")[1]
             self.assertEqual([k["round"] for k in v["your_deck"]], list(range(n, 0, -1)))
         self.assertEqual((v["status"], v["result"]), ("done", "lost"))
         self.assertEqual(self.call(f"/api/match/{mid}", login="secret-1")[1]["prize"], "THE BIG CHEESE")

@@ -49,20 +49,22 @@ def load():
 
 
 # ---------- house bot ----------
-def c(move, *when):
-    return dict(move=move, when=list(when))
+def c(move, *when, **chain):
+    return dict(move=move, when=list(when), **chain)
 
 
 HOUSE = [
     [[c("jab", "distance <= 2"), c("kick", "distance <= 3"), c("dash", "distance > 3")],
-     [c("uppercut", "opp_stunned == true"), c("sweep", "distance <= 2", "my_stamina >= 6"), c("rest", "my_stamina <= 2", "distance > 3")]],
+     [c("uppercut", "opp_stunned == true"), c("sweep", "distance <= 2", "my_stamina >= 6", then="uppercut"), c("charge", "my_stamina <= 2", "distance > 3")]],
     [[c("parry", "distance <= 2", "opp_last in jab,kick,jump_kick"), c("jump_kick", "distance > 2"), c("jab", "distance <= 2")],
-     [c("fondue", "opp_last in rest,idle,block"), c("nibble", "my_hp <= 60", "distance > 3"), c("cheese_throw", "distance > 4")]],
-    [[c("cheese_throw", "distance > 3"), c("uppercut", "distance <= 2"), c("kick")],
-     [c("grab", "opp_last in block,parry"), c("dodge", "opp_last == jump_kick"), c("retreat", "distance <= 2", "my_wall > 2")]],
+     [c("fondue", "opp_last in charge,nibble,instinct"), c("nibble", "my_hp <= 60", "distance > 3"), c("cheese_throw", "distance > 4")]],
+    [[c("fly", "distance > 3", "my_stamina >= 4", then="kick", **{"else": "dodge"}), c("sidestep", "distance <= 2", then="kick"), c("grab")],
+     [c("grab", "opp_last in block,parry"), c("dodge", "opp_last == jump_kick"), c("sidestep", "opp_last in jab,uppercut,grab")]],
 ]
 POOL = ["distance <= 2", "distance > 2", "distance <= 3", "distance > 4", "opp_stunned == true", "opp_last in block,parry",
-        "opp_last in jab,kick", "opp_last == rest", "my_hp < 50", "my_stamina >= 8", "beat >= 8", "opp_stamina < 3", "my_wall <= 1"]
+        "opp_last in jab,kick", "opp_last == charge", "my_power >= 3", "opp_result == whiff", "my_result == hit", "opp_repeats >= 2", "my_hp < opp_hp",
+        "distance <= 2 or opp_air == true", "my_stamina > opp_stamina", "opp_result == parry or opp_result == blocked", "my_hp < 50", "my_stamina >= 8", "beat >= 8", "opp_stamina < 3", "my_wall <= 1",
+        "lane_gap == 0", "lane_gap == 1", "lane_gap > 0", "opp_air == true", "my_air == true"]
 
 
 def house_cards(m, side):
@@ -73,7 +75,8 @@ def house_cards(m, side):
     mine, foe = m[side]["deck"], m["b" if side == "a" else "a"]["deck"]
     best, score = [], -1e9
     for _ in range(15):
-        new = [c(random.choice(list(E.MOVES)), *random.sample(POOL, random.choice([0, 1, 1, 2]))) for _ in range(3)]
+        new = [c(random.choice(E.CARDS), *random.sample(POOL, random.choice([0, 1, 1, 2])),
+                 **{k: random.choice(E.CARDS) for k in ("then", "else") if random.random() < .35}) for _ in range(3)]
         r = E.run_round(new + mine, foe, n)
         s = r["hp"][0] - r["hp"][1] + random.random() * 40
         if s > score:
@@ -383,7 +386,7 @@ def docs(host):
     t = (HERE / "static" / "llms.txt").read_text()
     local = host.startswith(("127.0.0.1", "localhost"))
     base = ("http://" if local else "https://") + host if re.fullmatch(r"[\w.:-]{1,120}", host or "") else ""
-    moves = "\n".join(f"- `{k}` ({v['cost']} stamina" + (f", {v['dmg']} dmg, range {v['range']}, speed {v['speed']}" if "dmg" in v else "") + f"): {v['text']}" for k, v in E.MOVES.items())
+    moves = "\n".join(f"- `{k}` ({v['cost']} stamina" + (f", {v['dmg']} dmg, range {v['range']}, speed {v['speed']}" if "dmg" in v else "") + f"): {v['text']}" for k, v in E.MOVES.items() if k in E.CARDS)
     fields = "\n".join(f"- `{k}`: {v}" for k, v in E.FIELDS.items())
     return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields).replace("{{PUSH}}", ", ".join(f"{k} {v['push']}" for k, v in E.MOVES.items() if v.get("push")))
 

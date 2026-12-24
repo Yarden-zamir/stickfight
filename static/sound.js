@@ -54,6 +54,7 @@ export function createSound() {
     gong() { [98, 147.3, 233, 311, 466].forEach((f, i) => tone(f, f * .985, 2.2 - i * .3, { v: .24 / (i + 1), echo: true })); hiss(2400, 500, .3, { v: .12 }) },
     fight() { tone(130, 40, .5, { v: .8, echo: true }); [220, 330, 440].forEach(f => tone(f, f, .35, { type: 'sawtooth', v: .1, lp: 2600, echo: true })) },
     ko() { tone(60, 18, 1.8, { v: 1, echo: true }); hiss(3000, 60, 1.8, { type: 'lowpass', v: .8, echo: true }); tone(1600, 60, 1.1, { type: 'sawtooth', v: .1, echo: true }) },
+    chain() { [523, 784, 1175].forEach((f, i) => tone(f, f * 1.02, .12, { type: 'square', v: .07, at: i * .05, echo: true })) },
     wedge() { tone(880, 1760, .12, { type: 'triangle', v: .16, echo: true }) },
     win() { [[523, 0], [523, .13], [523, .26], [698, .39], [622, .72], [698, .9], [1046, 1.1]].forEach(([f, t]) => { tone(f, f, t > 1 ? 1.2 : .22, { type: 'sawtooth', v: .13, at: t, lp: 3000, echo: true }); tone(f / 2, f / 2, t > 1 ? 1.2 : .22, { type: 'square', v: .07, at: t, lp: 1500 }) }) },
     dragon() { tone(70, 160, 1.5, { type: 'sawtooth', v: .35, a: .4, lp: 700, echo: true }); tone(74, 52, 1.8, { type: 'sawtooth', v: .3, a: .3, lp: 500, echo: true }); hiss(240, 700, 1.6, { v: .3, a: .4, q: 2, echo: true }) },
