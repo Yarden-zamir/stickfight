@@ -1,16 +1,18 @@
 // A match is a list of signed moves. This file turns the list into the state of the match. docs/protocol.md has the
 // table of every state and move. Everything in a row was written by a stranger.
 import { KO_BONUS, ROUNDS, VERSION, WEDGES, cleanCards, runRound } from '../engine/index.js'
+import { canon, isSmall } from './canon.js'
 import { cleanColor, cleanName, cleanTaunt } from './clean.js'
 import { sha256 } from './sha256.js'
-import { canon, isKey, signatureCheck } from './signing.js'
+import { isKey, signatureCheck } from './signing.js'
 
 export { cleanColor, cleanName, cleanTaunt, isName } from './clean.js'
 export { sha256 } from './sha256.js'
-export { canon, createIdentity, sign } from './signing.js'
+export { canon } from './canon.js'
+export { createIdentity, sign } from './signing.js'
 
 export const TURN = 300_000 // to seal cards
-export const REVEAL = 120_000 // to show them
+export const REVEAL = 300_000 // to show them. Long enough for a phone that fell asleep
 export const WAIT = 300_000 // an open match waits this long for a rival
 export const STALE = 900_000 // a live match without a move is over
 const MAX_MISSED = 2 // passes in a row that lose the match
@@ -35,11 +37,11 @@ export const sealHash = ({ match, seat, round, cards, taunt, salt }) =>
 
 // ---------- who sits where ----------
 
-/** Usable rows, oldest first. */
+/** Usable rows, oldest first. Nothing after this has to fear deep or huge data. */
 function ordered(rows) {
   if (!Array.isArray(rows)) return []
   return rows
-    .filter(row => isObject(row) && Number.isFinite(row.createdAt) && isObject(row.data))
+    .filter(row => isObject(row) && Number.isFinite(row.createdAt) && isObject(row.data) && isSmall(row.data))
     .sort((x, y) => x.createdAt - y.createdAt)
 }
 
@@ -168,8 +170,15 @@ const MOVES = {
   },
 
   show(state, { data, createdAt }) {
-    const player = turnOf(state, data, 'show')
-    if (!player || !opens(data, player.seal)) return
+    const player = turnOf(state, data, state.phase)
+    const hash = player && hashOf(data)
+    if (!hash) return
+    if (state.phase === 'seal' && state[other(data.seat)].seal) {
+      // The rival can change nothing any more, so this seat needs no seal of its own: it seals and shows in one move.
+      player.seal = hash
+      enter(state, 'show', createdAt)
+    }
+    if (state.phase !== 'show' || player.seal !== hash) return
     player.shown = { cards: legalCards(data.cards, state.round), taunt: cleanTaunt(data.taunt) }
     state.last = createdAt
     if (didPart(state, state[other(data.seat)])) fight(state, createdAt)
@@ -199,15 +208,15 @@ const MOVES = {
 
 /** The player of this move, if the match waits for exactly this from them. */
 function turnOf(state, { seat, round }, phase) {
-  if (state.phase !== phase || round !== state.round || !SEATS.includes(seat)) return null
+  if (state.status !== 'live' || state.phase !== phase || round !== state.round || !SEATS.includes(seat)) return null
   return didPart(state, state[seat]) ? null : state[seat]
 }
 
-function opens(data, seal) {
+function hashOf(data) {
   try {
-    return sealHash(data) === seal
+    return sealHash(data)
   } catch {
-    return false // nested too deep to be cards
+    return null // nested too deep to be cards
   }
 }
 

@@ -76,7 +76,7 @@ kitshn deploy        # builds first
 
 For a site of your own, change `hostname` in `kitshn.recipe.ts` and the address in `tools/site.mjs`. Give `everyone` the level `view`, so that visitors can play without an account.
 
-The list holds 10,000 moves, and a match takes 26. Make room now and then, and always before you change the rules:
+The list holds 10,000 moves, and a match takes about 20. Make room now and then, and always before you change the rules:
 
 ```sh
 npm run archive                                # writes finished matches to archive/

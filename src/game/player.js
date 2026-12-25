@@ -1,6 +1,7 @@
 // The one way to take part, for people and for agents. Every step can be interrupted and repeated: what a move needs
 // is in the store before the move is posted, and a move that arrives twice counts once.
-import { VERSION, cleanCards } from '../engine/index.js'
+import { BadCard, VERSION, cleanCards } from '../engine/index.js'
+import { isSmall } from './canon.js'
 import { cleanTaunt, createIdentity, isName, cleanColor, replay, roomId, sealHash, sign, verify } from './protocol.js'
 import { createBell, follow, missing } from './watch.js'
 
@@ -9,6 +10,7 @@ const CURRENT = 'current'
 const SETTLE = 60 // two new tabs may both make an identity. After this pause, both use the one that was saved last
 const JOIN_MARGIN = 10_000 // a match that is about to expire is not worth joining
 const LATE_MARGIN = 500 // the clock of the site is only estimated
+const SHOW_MARGIN = 15_000 // so close to the deadline, a show could come after a `late` and reveal cards for nothing
 const MAX_OWED = 3 // moves without a decision in one go: late, show, and one to spare
 const other = seat => (seat === 'a' ? 'b' : 'a')
 
@@ -40,6 +42,7 @@ export function checkFighter({ name, color }) {
 
 /** Cards as they are sealed. They may carry the `round` that the engine gave them. Throws BadCard. */
 export function cardsToSeal(cards, round) {
+  if (!isSmall(cards)) throw new BadCard('these cards are too long or nested too deep')
   const plain = Array.isArray(cards) ? cards.map(withoutRound) : cards
   return cleanCards(plain, round).map(withoutRound)
 }
@@ -202,31 +205,43 @@ export function createPlayer({ ledger, store }) {
 
   // ---------- playing ----------
 
-  async function seal(id, cards, taunt, expected) {
+  /**
+   * Commits to cards. Whoever is first seals them. If the seal of the rival is already in the ledger, they are shown at
+   * once: then there is nothing left to come back for.
+   */
+  async function commit(id, cards, taunt, expected) {
     const me = await store.get(seatKey(id))
     const match = await read(id)
     const seat = seatIn(match, me)
     if (!seat) throw new Error('you do not fight in this match')
     if (match.status !== 'live') throw new Error(`the match is ${match.status}`)
-    const { round, phase } = match
+    const { round, phase, deadline } = match
     if (expected !== undefined && expected !== round)
       throw new Error(`these cards are for round ${expected}, now is round ${round}`)
-    const sealed = { cards: cardsToSeal(cards, round), taunt: cleanTaunt(taunt) }
-    if (match.seals[seat]) return checkSame(id, round, match.seals[seat], sealed)
+    const hand = { cards: cardsToSeal(cards, round), taunt: cleanTaunt(taunt) }
+    if (match.seals[seat]) return checkSame(id, round, match.seals[seat], hand)
     if (phase !== 'seal') throw new Error('too late, this round goes on without your cards')
 
     const salt = hex(32)
-    const hash = sealHash({ match: id, seat, round, ...sealed, salt })
-    await store.set(sealKey(id, round, hash), { ...sealed, salt })
-    await post(me, { match: id, kind: 'seal', seat, round, hash })
+    const move = { match: id, seat, round, ...hand, salt }
+    const hash = sealHash(move)
+    await store.set(sealKey(id, round, hash), { ...hand, salt })
+    const rivalIsBound = match.seals[other(seat)] !== null && ledger.now() < deadline - SHOW_MARGIN
+    await post(me, rivalIsBound ? { ...move, kind: 'show' } : { match: id, kind: 'seal', seat, round, hash })
 
     const after = await read(id)
-    if (after.round !== round || after.status !== 'live') return
+    const fought = after.rounds[round - 1]
+    if (fought) {
+      const laid = fought.decks[seat].filter(card => card.round === round).map(withoutRound)
+      if (JSON.stringify(laid) !== JSON.stringify(hand.cards))
+        throw new Error('this round was fought without these cards')
+    }
+    if (fought || after.status !== 'live') return
     if (!after.seals[seat]) throw new Error('too late, this round goes on without your cards')
-    if (after.seals[seat] !== hash) await checkSame(id, round, after.seals[seat], sealed)
+    if (after.seals[seat] !== hash) await checkSame(id, round, after.seals[seat], hand)
   }
 
-  /** The first seal counts. It is fine if it holds the same cards: then an answer was lost, or another tab was faster. */
+  /** The first cards count. It is fine if it holds the same cards: then an answer was lost, or another tab was faster. */
   async function checkSame(id, round, hash, { cards, taunt }) {
     const first = await store.get(sealKey(id, round, hash))
     if (JSON.stringify([first?.cards, first?.taunt]) !== JSON.stringify([cards, taunt]))
@@ -249,7 +264,7 @@ export function createPlayer({ ledger, store }) {
     start,
     seat,
     sync,
-    lock: (id, cards, taunt = '', { round } = {}) => act(id, () => seal(id, cards, taunt, round)),
+    lock: (id, cards, taunt = '', { round } = {}) => act(id, () => commit(id, cards, taunt, round)),
     quit: id =>
       act(id, async () => {
         const me = await store.get(seatKey(id))

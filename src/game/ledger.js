@@ -8,7 +8,7 @@ const TIMEOUT = 15_000
 
 /**
  * The named query `recent`: whole matches, newest first, as many as fit in 500 rows. The recipe imports it.
- * It looks at the last 2000 rows and at no more than 60 rows of a match (an honest one has 26), so that a stranger
+ * It looks at the last 2000 rows and at no more than 60 rows of a match (an honest one has 20 to 26), so that a stranger
  * who floods one match does not push out the others. json_valid is 0 for JSON that is nested too deep for SQLite.
  */
 export const RECENT_SQL = `

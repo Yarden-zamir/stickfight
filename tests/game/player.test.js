@@ -42,7 +42,7 @@ test('six rounds between two players', async () => {
   assert.equal(m.status, 'done')
   assert.equal(m.rounds.length, 6)
   assert.equal(m.rounds[0].taunts.a, 'hi b')
-  assert.equal(site.rows.length, 26)
+  assert.equal(site.rows.length, 20)
   assert.deepEqual(await bob.sync(id), m)
 })
 
@@ -240,14 +240,109 @@ test('a rival who does not play: pass, pass, over', async () => {
 test('a rival who sees the cards and does not show loses', async () => {
   const site = createSite()
   const { ann, bob, id } = await pair(site)
-  await ann.lock(id, JAB)
   bob.store.set = async key => bob.store.entries.set(key, null) // he loses his cards
   await bob.lock(id, JAB)
-  await ann.sync(id)
+  await ann.lock(id, JAB)
+  await bob.sync(id)
   site.time += REVEAL + 5 * SECOND
   await ann.sync(id)
   const m = await ann.sync(id)
   assert.deepEqual([m.winner, m.reason], ['a', 'opponent did not show the sealed cards'])
+})
+
+test('the second to lock shows at once, and only the first has to come back', async () => {
+  const site = createSite()
+  const { ann, bob, id } = await pair(site)
+  await ann.lock(id, JAB)
+  const m = await bob.lock(id, KICK)
+  assert.deepEqual([site.moves(id, 'seal').length, site.moves(id, 'show').length], [1, 1])
+  assert.deepEqual([m.phase, m.a.ready, m.b.ready, m.round], ['show', false, true, 1])
+  await bob.lock(id, KICK) // the same again is fine
+  await assert.rejects(bob.lock(id, JAB), /already locked/)
+  assert.equal(site.rows.length, 4)
+  site.time += REVEAL - 5 * SECOND
+  const after = await ann.sync(id)
+  assert.deepEqual([after.round, after.boards.b[0].move], [2, 'kick'])
+})
+
+test('no seal but the true one of this round makes a player show', async () => {
+  const site = createSite()
+  const { ann, bob, id } = await pair(site)
+  const [a, eve] = [await ann.store.get(`seat:${id}`), await createIdentity()]
+  const seal = { match: id, kind: 'seal', seat: 'a', round: 1, hash: 'e'.repeat(64) }
+  site.append(await sign(eve, seal))
+  site.append(await sign(a, { ...seal, round: 2 }))
+  site.append(await sign(a, { ...seal, hash: 'short' }))
+  site.append(await sign(a, { ...seal, match: 'f'.repeat(16) }))
+  await bob.lock(id, JAB)
+  assert.equal(site.moves(id, 'show').length, 0)
+  assert.equal((await ann.lock(id, JAB)).phase, 'show')
+})
+
+test('close to the deadline, cards stay sealed: they could come after a late', async () => {
+  const site = createSite()
+  const { ann, bob, id } = await pair(site)
+  await ann.lock(id, JAB)
+  site.time += TURN - 5 * SECOND
+  let late
+  site.before = async ({ data }) => {
+    if (data?.kind !== 'seal' || late) return
+    late = true
+    site.time += 6 * SECOND
+    await ann.sync(id) // learns the time of the site
+    await ann.sync(id)
+  }
+  await assert.rejects(bob.lock(id, KICK), /without these cards/)
+  assert.ok(!JSON.stringify(site.rows).includes('kick'))
+})
+
+test('locks at any moment: cards are never public before the rival is bound, and both boards count', async () => {
+  const run = async n => {
+    const site = createSite()
+    const { ann, bob, id } = await pair(site)
+    if (n > 3) site.before = site.after = () => new Promise(resolve => setTimeout(resolve, Math.random() * 4))
+    const tabs = [ann, bob, newPlayer(site, ann.store), newPlayer(site, bob.store)]
+    const hands = [JAB, KICK, KICK, JAB]
+    for (let round = 1; round <= 3; round++) {
+      await Promise.allSettled(tabs.map((tab, i) => tab.lock(id, hands[i], '', { round })))
+      for (const tab of tabs) await tab.sync(id)
+    }
+    const m = await state(site, id)
+    assert.deepEqual([m.round, m.boards.a.length, m.boards.b.length], [4, 3, 3])
+    for (const show of site.rows.filter(row => row.data.kind === 'show')) {
+      const binds = ({ data, createdAt }) =>
+        createdAt < show.createdAt && data.seat !== show.data.seat && data.round === show.data.round
+      assert.ok(site.rows.some(row => ['seal', 'show'].includes(row.data.kind) && binds(row)))
+      assert.ok(
+        site.moves(id, 'seal').some(row => row.data.round === show.data.round && row.createdAt < show.createdAt),
+      )
+    }
+  }
+  await Promise.all(Array.from({ length: 30 }, (_, n) => run(n)))
+})
+
+test('two locks at the same moment are two seals', async () => {
+  const site = createSite()
+  const { ann, bob, id } = await pair(site)
+  let sealing = 0
+  let go
+  const both = new Promise(resolve => (go = resolve))
+  site.before = async ({ data }) => {
+    if (data?.kind !== 'seal') return
+    if (++sealing === 2) go()
+    await both
+  }
+  await Promise.all([ann.lock(id, JAB), bob.lock(id, KICK)])
+  await ann.sync(id)
+  assert.equal((await bob.sync(id)).round, 2)
+  assert.deepEqual([site.moves(id, 'seal').length, site.moves(id, 'show').length >= 2], [2, true])
+})
+
+test('cards that no reader could take are refused like other bad cards', async () => {
+  const site = createSite()
+  const { ann, id } = await pair(site)
+  for (const cards of [JSON.parse('['.repeat(200_000) + ']'.repeat(200_000)), [{ at: 'x'.repeat(9000) }]])
+    await assert.rejects(ann.lock(id, cards), { name: 'BadCard', message: /too long or nested/ })
 })
 
 test('quit: gives up a match, or takes a waiting one back', async () => {

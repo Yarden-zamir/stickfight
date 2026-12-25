@@ -115,12 +115,9 @@ export function createPractice({ store, random = Math.random }) {
     const yours = { cards: cardsToSeal(cards, round), taunt: cleanTaunt(taunt) }
     const theirs = { cards: cardsToSeal(houseCards(match, game.style, random), round), taunt: '' }
     const hands = { a: yours, b: theirs }
-    const seals = ['a', 'b'].map(seat => {
-      const hash = sealHash({ match: game.match, seat, round, ...hands[seat], salt: '' })
-      return { kind: 'seal', seat, round, hash }
-    })
     const shows = ['a', 'b'].map(seat => ({ kind: 'show', seat, round, ...hands[seat], salt: '' }))
-    return save(id, add(game, ...seals, ...shows))
+    const hash = sealHash({ match: game.match, ...shows[1] })
+    return save(id, add(game, { kind: 'seal', seat: 'b', round, hash }, ...shows))
   }
 
   async function quit(id) {

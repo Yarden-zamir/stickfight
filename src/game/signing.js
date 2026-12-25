@@ -1,19 +1,8 @@
 // Keys and signatures of seats: ECDSA P-256 with SHA-256, from WebCrypto.
+import { canon } from './canon.js'
+
 const CURVE = { name: 'ECDSA', namedCurve: 'P-256' }
 const ALGORITHM = { name: 'ECDSA', hash: 'SHA-256' }
-const MAX_DEPTH = 16 // honest moves are 5 deep. Deeper ones could exhaust the stack of some readers and not of others
-
-/** JSON with sorted keys and no spaces, so that everybody signs and hashes the same text. */
-export function canon(value, depth = 0) {
-  if (depth > MAX_DEPTH) throw new RangeError('too deep')
-  if (Array.isArray(value)) return `[${value.map(item => canon(item ?? null, depth + 1)).join()}]`
-  if (typeof value !== 'object' || value === null) return JSON.stringify(value)
-  const keys = Object.keys(value).filter(key => value[key] !== undefined)
-  return `{${keys
-    .sort()
-    .map(key => `${JSON.stringify(key)}:${canon(value[key], depth + 1)}`)
-    .join()}}`
-}
 
 const encode = bytes =>
   btoa(String.fromCharCode(...new Uint8Array(bytes)))

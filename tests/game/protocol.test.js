@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { before, test } from 'node:test'
 import { VERSION } from '../../src/engine/index.js'
+import { isSmall } from '../../src/game/canon.js'
 import * as protocol from '../../src/game/protocol.js'
 
 const { REVEAL, STALE, TURN, WAIT, canon, createIdentity, replay, sealHash, sha256, sign, verify } = protocol
@@ -122,6 +123,89 @@ test('nobody shows before both seals are there, and nobody opens a copied seal',
   assert.deepEqual([g.state().b.ready, g.state().round], [false, 1])
   g.late('a', 1, REVEAL + 1000)
   assert.deepEqual([g.state().status, g.state().winner], ['done', 'a'])
+})
+
+test('the second player may show without a seal, and then only the first owes something', () => {
+  const g = game().live().seal('a', 1).show('b', 1, [])
+  const { phase, a, b, since, deadline, boards, seals } = g.state()
+  assert.deepEqual([phase, a.ready, b.ready, since, deadline], ['show', false, true, g.time, g.time + REVEAL])
+  assert.deepEqual(boards, { a: [], b: [] })
+  assert.equal(seals.b, sealHash(g.hand('b', 1, [])))
+  const shownAt = g.time - T0
+  g.show('b', 1, JAB).seal('b', 1, JAB) // the first one counts
+  assert.deepEqual(g.state(), { ...g.state(), since, deadline })
+  assert.equal(g.late('b', 1, shownAt + REVEAL - 1).state().status, 'live')
+  const open = g.show('a', 1).state()
+  assert.deepEqual([open.round, open.phase, open.boards.a.length, open.boards.b.length], [2, 'seal', 1, 0])
+
+  const silent = game().live().seal('a', 1).show('b', 1)
+  silent.late('a', 1, 2 + REVEAL).late('b', 1, 3 + REVEAL)
+  assert.deepEqual([silent.state().winner, silent.state().reason], ['b', 'opponent did not show the sealed cards'])
+})
+
+test('a show without a seal does not count before the rival is bound to this round', () => {
+  const early = game().live().show('b', 1)
+  assert.deepEqual([early.state().phase, early.state().b.ready, early.state().since], ['seal', false, T0 + 1])
+  assert.equal(early.seal('a', 1).state().phase, 'seal')
+  assert.equal(early.show('b', 2).state().phase, 'seal')
+  assert.equal(early.seal('b', 1).show('b', 1).show('a', 1).state().round, 2, 'b can still play')
+  assert.equal(game().live().seal('b', 1).show('b', 1).state().phase, 'seal', 'the own seal binds nobody else')
+})
+
+test('no move of a round counts while the match waits for a rival', () => {
+  const waiting = game().open().state()
+  for (const seat of ['a', 'b'])
+    for (const kind of ['show', 'seal', 'late'])
+      assert.deepEqual(game().open()[kind](seat, 1, undefined, 0).state(), waiting)
+})
+
+test('a show after a late does not count, and does not hurt either', () => {
+  const g = game()
+    .live()
+    .seal('a', 1)
+    .late('a', 1, 1 + TURN)
+  const before = g.state()
+  g.show('b', 1)
+  assert.deepEqual(g.state(), before)
+  assert.deepEqual([g.show('a', 1).state().round, g.state().boards.b.length], [2, 0])
+  const inTime = game()
+    .live()
+    .seal('a', 1)
+    .show('b', 1, JAB, 1 + TURN)
+    .late('a', 1)
+  assert.deepEqual([inTime.state().phase, inTime.state().b.ready], ['show', true], 'the deadline alone ends nothing')
+})
+
+test('a direct show with cards that break a rule counts as no cards', () => {
+  const m = game()
+    .live()
+    .seal('a', 1)
+    .show('b', 1, [{ at: 'Z9' }])
+    .show('a', 1)
+    .state()
+  assert.deepEqual([m.round, m.boards.b], [2, []])
+})
+
+test('rows that are too deep or too big are dropped before anything reads them', async () => {
+  const deep = JSON.parse('['.repeat(200_000) + ']'.repeat(200_000))
+  const nest = depth => JSON.parse('['.repeat(depth) + ']'.repeat(depth))
+  for (const value of [deep, 'x'.repeat(8193), Array(9000).fill(0), { ['k'.repeat(9000)]: 1 }, nest(18)])
+    assert.equal(isSmall(value), false)
+  for (const value of [nest(17), 'x'.repeat(8000), null, undefined, 1, { a: [{ b: '' }] }]) assert.ok(isSmall(value))
+  const g = game().live().seal('a', 1)
+  const before = g.state()
+  for (const cards of [
+    deep,
+    [deep],
+    [{ at: deep }],
+    [{ at: 'A2', move: deep }],
+    [{ at: 'A2', if: [{ test: deep, go: 'up' }] }],
+    ['x'.repeat(1e6)],
+  ])
+    for (const kind of ['show', 'seal', 'open', 'join', 'late'])
+      g.push({ ...g.hand('b', 1), kind, key: bob.key, cards })
+  assert.deepEqual(g.state(), { ...before })
+  assert.deepEqual(await verify(g.rows), [])
 })
 
 test('the first seal counts, and only its own cards open it', () => {

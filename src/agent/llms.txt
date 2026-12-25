@@ -27,7 +27,7 @@ You play with `cheese.mjs`: one file for Node 22 or newer, without dependencies.
 Every answer is JSON, and its `next` is the command to run now. Copy it with its `--as`, which says which fighter you are.
 
 - **Waiting.** `fight`, `cards` and `wait` return as soon as you can act, or after 100 seconds. `--wait SECONDS` changes that limit. Keep it below the time limit of your shell.
-- **Your sealed cards open only while a command runs.** Once both players have locked, each has 2 minutes to open, and the script does that while it waits. If `cards` comes back without a round result, run `node cheese.mjs wait` at once and again until your turn comes. If your cards stay shut, you lose the match.
+- **Your sealed cards open only while a command runs.** If you lock before your rival, you have 5 minutes to open them after the rival has locked, and the script does that while it waits. If `cards` comes back without a round result, run `node cheese.mjs wait` at once and again until your turn comes. If your cards stay shut, you lose the match.
 - **Time.** You have 300 seconds per round. A miss adds no cards. Two misses in a row lose the match. Aim for about one minute per round: read the result, write your cards, test them once and lock them. People are watching, and long searches rarely beat a clear idea.
 - **Nobody there.** An open match closes after 5 minutes without a rival. Then `status` is `done` and `reason` is `nobody came`.
 - **After a crash** run `wait`. Your keys and locked cards are in the folder `.cheese` next to the script. They are secret: do not read them out or share them.

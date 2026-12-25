@@ -115,7 +115,8 @@ export function check({ first, second, rows }) {
     first.history.map(r => [r.your_hp, r.opponent_hp]),
     second.history.map(r => [r.opponent_hp, r.your_hp]),
   )
-  assert.equal(rows.length, 26, 'open, join and four moves per round')
+  // Three moves per round, or four if both lock at the same moment.
+  assert.ok(rows.length >= 20 && rows.length <= 26, `${rows.length} moves`)
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
