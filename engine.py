@@ -9,33 +9,33 @@ HOT_PATIENCE = 1       # the crowd wants a finish: during the meltdown it forgiv
 CARDS_PER_ROUND, MAX_CONDS, ARENA = 3, 3, 12
 WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
-COUNTER = 8           # damage of a parry
-NIBBLE = 18
+COUNTER = 7           # damage of a parry
+NIBBLE = 20
 BLOCKED = 0.2         # share of the damage that gets through a block
 PATIENCE, BOO = 3, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage. It never knocks anyone out
-STALE, STALE_MIN = 0.5, 0.25  # a move used again too soon does half the damage each time, but never less than a quarter
-CHARGE = 3             # power levels a charge adds
+HALF = 0.5             # a move used again too soon, or an attack that lands after a faster one, does half its damage
+FRESH = 3              # beats a move needs before it is at full strength again
+CHARGE = 4             # power levels a charge adds
 MAX_POWER, POWER_HIT = 9, 0.07  # every power level adds 7% damage; a round starts at power round - 1
 LIMIT_HP, LIMIT_POWER = 40, 3  # limit break: once per round, when hurt to this HP or less
 MAX_TESTS = 4          # tests in one condition
 LANE = 1               # lanes run from -LANE to LANE, both fighters start in the middle one
 DIVE = 2               # tiles a flying fighter covers when it attacks someone on the ground
 MELEE = {"scrap", "jab", "sweep", "kick", "jump_kick", "uppercut", "grab"}
-TRACKS = {"dash", "jump_kick", "scrap"}  # these line up with the opponent's lane
 
 # kind: strike | grab | throw | ult (attacks), guard, move, exposed
 # Heights decide who hits whom: an attack lands if one of the heights it hits is one the target is at and does not guard.
 # On the ground a body is low and mid, in the air it is high. A move with its own body height puts the fighter there for the beat.
 GROUND, AIR = {"low", "mid"}, {"high"}
 MOVES = {
-    "jab":          dict(kind="strike", dmg=7, range=2, speed=5, push=0, hits=["mid"], text="Fastest attack: stuffs every slower one. Also catches a dodge that is still in range."),
-    "sweep":        dict(kind="strike", dmg=8, range=2, speed=4, push=0, stun=True, hits=["low"], text="Low kick that knocks down: the target loses its next beat. Goes under parry. Also catches a dodge that is still in range."),
-    "kick":         dict(kind="strike", dmg=10, range=3, speed=3, push=1, wide=1, hits=["mid"], text="Roundhouse: also reaches one lane to the side."),
-    "jump_kick":    dict(kind="strike", dmg=12, range=2, speed=0, push=0, leap=3, body=["high"], hits=["mid", "high"], text="Leaps up to 3 forward into the opponent's lane, then hits. You are in the air for this beat, but anything faster that reaches high stuffs it."),
-    "uppercut":     dict(kind="strike", dmg=18, range=2, speed=1, push=2, armor=True, hits=["mid", "high"], text="Slow but armored: cannot be stuffed."),
-    "grab":         dict(kind="grab", dmg=18, range=2, speed=2, push=3, hits=["mid"], text="Ignores block and parry."),
-    "cheese_throw": dict(kind="throw", dmg=8, range=12, speed=1, push=0, hits=["mid", "high"], text="A volley of ki cheese across the whole ring. Parry sends it back."),
-    "fondue":       dict(kind="ult", dmg=38, range=5, speed=0, push=3, uses=1, hits=["low", "mid", "high"], text="Ultimate beam, but every faster attack that lands stuffs it. Once per round. Goes under parry."),
+    "jab":          dict(kind="strike", dmg=8, range=2, speed=5, push=0, hits=["mid"], text="The fastest attack. Also catches a dodge that is still in range."),
+    "sweep":        dict(kind="strike", dmg=8, range=2, speed=2, push=0, stun=True, hits=["low"], text="Low kick that knocks down: the target loses its next beat. Goes under parry. Also catches a dodge that is still in range."),
+    "kick":         dict(kind="strike", dmg=8, range=3, speed=3, push=1, wide=1, hits=["mid"], text="Roundhouse: also reaches one lane to the side, so it catches a sidestep."),
+    "jump_kick":    dict(kind="strike", dmg=12, range=2, speed=2, push=0, leap=3, hits=["mid", "high"], text="Leaps up to 3 forward, then hits. The way in from afar, and out of the ground at a flier."),
+    "uppercut":     dict(kind="strike", dmg=24, range=2, speed=1, push=2, hits=["mid", "high"], text="The hardest punch, and a slow one."),
+    "grab":         dict(kind="grab", dmg=10, range=2, speed=2, push=3, hits=["mid"], text="Ignores block and parry."),
+    "cheese_throw": dict(kind="throw", dmg=13, range=12, speed=1, push=0, hits=["mid", "high"], text="A volley of ki cheese across the whole ring. Parry sends it back."),
+    "fondue":       dict(kind="ult", dmg=45, range=5, speed=0, push=3, uses=1, hits=["low", "mid", "high"], text="Ultimate beam, the slowest attack. Once per round. Goes under parry."),
     "block":        dict(kind="guard", step=1, guards=["low", "mid", "high"], text="Push 1 forward behind a shield. Attacks deal 20%, with no push or stun. Loses to grab."),
     "parry":        dict(kind="guard", step=1, guards=["mid", "high"], text=f"Slide 1 forward into a counter: the attacker deals nothing, takes {COUNTER}. Loses to grab and to what comes in low."),
     "dodge":        dict(kind="guard", step=-1, text="Steps back 1 first, then avoids everything except a jab or sweep that still reaches."),
@@ -296,7 +296,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             me, m = f[i], MOVES.get(mv[i])
             me.streak = me.streak + 1 if mv[i] == me.last else 0
             before, worn = me.wear.get(mv[i], (-9, 0))
-            me.wear[mv[i]] = (beat, worn + 1 if beat - before <= 2 else 0)
+            me.wear[mv[i]] = (beat, worn + 1 if beat - before <= FRESH else 0)
             if m:
                 me.used[mv[i]] = me.used.get(mv[i], 0) + 1
         # Movement happens together. If both advance, they meet in the middle.
@@ -314,12 +314,14 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
         for i in (0, 1):
             f[i].z = side[i]
             f[i].air = f[i].air or mv[i] == "fly"
-        track = [x in TRACKS for x in mv]
-        if all(track) and f[0].z != f[1].z:
+        # Whoever attacks or dashes goes for the lane where the opponent stood, so a sidestep escapes this beat and no longer.
+        chase = [x == "dash" or MOVES.get(x, {}).get("kind") in ATTACK for x in mv]
+        if all(chase) and old[0] != old[1]:
             f[0].z = f[1].z = 0
-        elif any(track):
-            i = track.index(True)
-            f[i].z = f[1 - i].z
+        else:
+            for i in (0, 1):
+                if chase[i]:
+                    f[i].z = old[1 - i]
         dive = [f[i].air and mv[i] in MELEE and not f[1 - i].air for i in (0, 1)]
         for i in (0, 1):
             if MOVES.get(mv[i], {}).get("leap") or dive[i]:
@@ -344,12 +346,11 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
         for i in (0, 1):
             if MOVES.get(mv[i], {}).get("kind") in ATTACK:
                 res[i] = land(f[i], f[1 - i], mv[i], mv[1 - i])
+        late = None      # the slower of two attacks that both land: half the damage, no push, nobody goes down
         if all(r and r[0] == "hit" for r in res):
             s = [MOVES[x]["speed"] for x in mv]
             if s[0] != s[1]:
-                slow = 0 if s[0] < s[1] else 1
-                if not MOVES[mv[slow]].get("armor"):
-                    res[slow] = ("stuffed", 0)
+                late = 0 if s[0] < s[1] else 1
         for i in (0, 1):  # Would this attack have landed without the sidestep?
             if mv[i] == "sidestep" and res[1 - i] and res[1 - i][0] == "whiff":
                 f[i].z, now = old[i], f[i].z
@@ -363,11 +364,11 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             o, m = 1 - i, MOVES[mv[i]]
             ev[i]["result"] = res[i][0]
             if res[i][0] in ("hit", "blocked"):
-                by = dict(power=1 + POWER_HIT * f[i].power, wear=max(STALE_MIN, STALE ** f[i].wear[mv[i]][1]), heat=hot, guard=res[i][1])
+                by = dict(power=1 + POWER_HIT * f[i].power, wear=HALF if f[i].wear[mv[i]][1] else 1, late=HALF if i == late else 1, heat=hot, guard=res[i][1])
                 d = calc(ev[i], m["dmg"], by)
                 hurt[o] += d
                 ev[i]["dmg"] += d
-                if res[i][0] == "hit":
+                if res[i][0] == "hit" and i != late:
                     if f[0].z != f[1].z:
                         ev[i]["flank"] = True
                     push[o] = m["push"]
@@ -377,6 +378,10 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 hurt[i] += back
                 ev[o]["dmg"] += back
                 ev[o]["result"] = "parry"
+        if late is not None and hurt[late] >= f[late].hp:      # knocked out before it could land
+            hurt[1 - late] -= ev[late]["dmg"]
+            ev[late].update(dmg=0, result="stuffed")
+            del ev[late]["calc"]
         for i in (0, 1):
             if push[i]:
                 shift(f[i], f[1 - i], -push[i])
@@ -429,7 +434,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
 def rules():
     return dict(
         goal="Win the Big Cheese: hold more cheese wedges than your opponent after 6 rounds.",
-        version=VERSION, rounds=ROUNDS, beats_per_round=BEATS, wear=dict(factor=STALE, least=STALE_MIN), cards_per_round=CARDS_PER_ROUND, max_conditions=MAX_CONDS,
+        version=VERSION, rounds=ROUNDS, beats_per_round=BEATS, half=HALF, fresh=FRESH, cards_per_round=CARDS_PER_ROUND, max_conditions=MAX_CONDS,
         wedges_by_round=WEDGES, ko_bonus=KO_BONUS, patience=PATIENCE, boo=BOO,
         start=dict(hp=HP, distance=4, arena=ARENA + 1, lanes=2 * LANE + 1),
         power=dict(start="round - 1", max=MAX_POWER, damage_per_level=POWER_HIT, limit_break_hp=LIMIT_HP, limit_break_power=LIMIT_POWER, charge=CHARGE),
