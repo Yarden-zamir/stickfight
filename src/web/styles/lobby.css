@@ -1,0 +1,360 @@
+/* The front door */
+#lobby {
+  display: grid;
+  gap: 20px;
+}
+#resume {
+  padding: 12px 16px;
+  background: var(--cheese);
+  font-size: 18px;
+}
+.hero {
+  color: #fff;
+  border: 3px solid var(--cheese);
+  padding: clamp(18px, 3.4vw, 38px);
+  min-height: min(48vw, 370px);
+  align-content: end;
+  display: grid;
+  justify-items: start;
+  background:
+    linear-gradient(90deg, #15101fe6, #15101f80 42%, #15101f00 65%),
+    url(/hero.jpg) 60% 30% / cover #2a1838;
+}
+.hero h1 {
+  font-size: clamp(36px, 6vw, 64px);
+  line-height: 0.95;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.04em;
+  margin-bottom: 12px;
+  color: var(--cheese);
+  paint-order: stroke;
+  -webkit-text-stroke: 0.16em var(--ink);
+}
+/* Who follows an invitation wants to go in, not to read the front page */
+.invited .hero {
+  display: none;
+}
+.hero p {
+  max-width: 50ch;
+  margin-bottom: 14px;
+  text-shadow: 0 1px 4px #000;
+}
+#lobby h2 {
+  font-size: 24px;
+  font-style: italic;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.two,
+.cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+.cols {
+  grid-template-columns: 1.4fr 1fr;
+}
+#lobby label {
+  display: block;
+  font-weight: 800;
+}
+#lobby label small {
+  float: right;
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+#lobby :is(input:not([type='color']), textarea) {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-weight: 500;
+  padding: 8px 10px;
+  border: var(--line);
+  background: #fff;
+  color: var(--ink);
+  border-radius: 0;
+  resize: vertical;
+}
+#lobby p {
+  max-width: 62ch;
+}
+
+/* Your fighter */
+.me {
+  display: grid;
+  grid-template-columns: auto auto minmax(180px, 1fr) auto;
+  align-items: end;
+  gap: 8px 22px;
+}
+.me h2 {
+  margin: 0;
+  align-self: center;
+}
+#me {
+  width: 62px;
+  height: 66px;
+  background: #241a35;
+  border: var(--line);
+}
+#me path {
+  fill: none;
+  stroke: var(--h);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#me circle {
+  fill: var(--h);
+}
+#me .hd,
+#me .bd {
+  fill: #fff;
+  stroke: none;
+}
+#hue {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+#hue legend {
+  font-weight: 800;
+  padding: 0;
+}
+#sw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+#sw button,
+#own {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: var(--line);
+  background: var(--h);
+  box-shadow: none;
+  cursor: pointer;
+}
+#sw button[aria-pressed='true'],
+#own.on {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+#own::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+#own::-webkit-color-swatch {
+  border: 0;
+}
+#own:not(.on) {
+  background: conic-gradient(#ff4d6d, #ffd84a, #7cf25a, #3ec6ff, #c77dff, #ff4d6d);
+}
+#own:not(.on)::-webkit-color-swatch {
+  opacity: 0;
+}
+#own:not(.on)::-moz-color-swatch {
+  opacity: 0;
+}
+
+/* Two equal ways to play */
+.two > .box {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.two h2 {
+  margin: 0;
+}
+.ways0 {
+  display: grid;
+  gap: 12px;
+}
+.ways0 button {
+  text-align: left;
+  padding: 12px 16px;
+  line-height: 1.3;
+}
+.ways0 b {
+  display: block;
+  font-size: 20px;
+  font-weight: 900;
+  font-style: italic;
+}
+.ways0 span {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.ways0 button:disabled,
+#demo:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+#oops {
+  font-weight: 800;
+  color: #b3180f;
+}
+#oops:empty {
+  display: none;
+}
+#copy {
+  width: 100%;
+  font-size: 18px;
+  padding: 11px;
+}
+#lobby details {
+  min-width: 0;
+}
+#lobby summary {
+  font-weight: 800;
+  cursor: pointer;
+  min-height: 44px;
+  line-height: 44px;
+  width: max-content;
+}
+pre {
+  background: var(--ink);
+  color: var(--cheese);
+  padding: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    14px/1.5 ui-monospace,
+    monospace;
+}
+
+/* Fights and champions */
+.row0 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 84px;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 6px 4px;
+  border-top: 2px solid var(--ink);
+  text-decoration: none;
+  line-height: 1.25;
+}
+.row0:hover {
+  background: var(--cheese);
+}
+.row0 b {
+  overflow-wrap: anywhere;
+}
+.row0 > :nth-child(3) {
+  text-align: right;
+}
+.row0 .dot {
+  vertical-align: -1px;
+}
+.row0 b + span + b .dot {
+  margin: 0 0 0 6px;
+}
+.tag {
+  font-size: 14px;
+  font-weight: 800;
+  border: 2px solid var(--ink);
+  padding: 1px 8px;
+  background: #fff;
+  color: var(--ink);
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.tag.live {
+  background: #ff4d6d;
+}
+.tag.waiting {
+  background: var(--cheese);
+}
+#lobby table {
+  width: 100%;
+  border-collapse: collapse;
+}
+#lobby :is(td, th) {
+  padding: 10px 4px;
+  text-align: right;
+  border-top: 2px solid var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#lobby th {
+  border: 0;
+  font-size: 14px;
+  line-height: 1.2;
+  vertical-align: bottom;
+}
+#lobby :is(td, th):first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#more {
+  margin-top: 10px;
+}
+
+@media (max-width: 980px) {
+  .me {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 14px;
+  }
+  .me h2 {
+    grid-column: 1 / 3;
+  }
+  #hue {
+    grid-column: 1 / 3;
+  }
+}
+@media (max-width: 800px) {
+  #lobby {
+    gap: 14px;
+  }
+  .two,
+  .cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .hero {
+    min-height: 0;
+    padding: 16px;
+  }
+  .hero h1 {
+    font-size: 38px;
+  }
+  .hero p {
+    line-height: 1.4;
+  }
+  .row0 {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
+  .row0 .tag:last-child {
+    display: none;
+  }
+  .row0 .tag.live:last-child,
+  .row0 .tag.waiting:last-child {
+    display: block;
+    grid-column: 1 / 4;
+    justify-self: start;
+  }
+  #sw {
+    justify-content: space-between;
+    gap: 6px 0;
+  }
+  #sw button,
+  #own {
+    width: 10.2%;
+    min-width: 0;
+  }
+}
+@media (pointer: coarse) {
+  #lobby :is(button, .btn, input:not([type='color'])) {
+    min-height: 46px;
+  }
+  #sw button,
+  #own {
+    width: 44px;
+  }
+  #sw {
+    justify-content: flex-start;
+    gap: 8px;
+  }
+}

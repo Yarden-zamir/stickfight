@@ -1,0 +1,149 @@
+/* The sheet that asks what a gate should ask */
+dialog.question {
+  margin: auto;
+  width: min(620px, 100vw);
+  max-width: none;
+  max-height: min(860px, 94dvh);
+  padding: 0;
+  border: 3px solid var(--cheese);
+  background: var(--night);
+  color: #fff;
+  overflow: hidden;
+}
+dialog.question::backdrop {
+  background: #0b0712c4;
+}
+dialog.question[open] form {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(min(860px, 94dvh) - 6px);
+}
+.question .q-top {
+  flex: none;
+  margin: 0;
+  padding: 10px 14px;
+}
+.question h2 {
+  font-size: 22px;
+  color: var(--cheese);
+}
+.question h3 {
+  font-size: 16px;
+  margin-top: 4px;
+}
+.q-say {
+  flex: none;
+  padding: 10px 14px;
+  background: var(--ink);
+  line-height: 1.35;
+  font-size: 17px;
+  min-height: 66px;
+}
+.q-say .bad {
+  color: #ffa79a;
+}
+.q-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.question .chips button {
+  font-size: 15px;
+  padding: 0 11px;
+}
+.question button[aria-pressed='true'] {
+  background: var(--cheese);
+  color: var(--ink);
+  border-color: var(--cheese);
+}
+.question select,
+.question input {
+  min-height: 44px;
+  font: inherit;
+  font-weight: 700;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  min-width: 0;
+}
+.test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid #3b2d5c;
+  padding: 10px;
+}
+.test > [data-field] {
+  flex: 1 0 100%;
+}
+.test .chips {
+  flex: 1 0 100%;
+}
+.stepper {
+  display: inline-flex;
+  align-items: center;
+}
+.stepper output {
+  min-width: 84px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.question .stepper button {
+  min-width: 48px;
+  font-size: 22px;
+  padding: 0;
+}
+.question .plain {
+  background: none;
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  padding: 0 4px;
+  font-weight: 700;
+}
+.test .list span {
+  display: block;
+  font-size: 14px;
+}
+.question footer {
+  display: flex;
+  gap: 10px;
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+}
+.question footer button {
+  flex: 1;
+  min-height: 50px;
+  font-size: 17px;
+}
+.question .danger {
+  background: #b3180f;
+  border-color: #ff6a4d;
+}
+.question.small {
+  width: min(440px, calc(100vw - 24px));
+}
+.question.small h2,
+.question.small p {
+  padding: 14px 14px 0;
+}
+.question.small footer {
+  margin-top: 6px;
+}
+@media (max-width: 800px) {
+  dialog.question:not(.small) {
+    margin: auto 0 0;
+    border-width: 3px 0 0;
+  }
+}

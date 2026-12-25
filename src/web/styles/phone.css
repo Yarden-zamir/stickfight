@@ -1,0 +1,810 @@
+/* Phones: the stage fills the screen, the boards slide in over it from their fighter's side, rule cards come up from the bottom */
+.phone:has(#arena:not([hidden])) .wrap > header {
+  margin-bottom: 8px;
+}
+.phone:has(#arena:not([hidden])) .wrap > header nav {
+  display: none;
+}
+.phone:has(#arena:not([hidden])) .wrap {
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+}
+.phone #stage {
+  aspect-ratio: auto;
+  height: max(340px, calc(100dvh - 262px));
+  max-height: none;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior-x: none;
+  border-width: 2px;
+}
+.phone #stage .deck * {
+  touch-action: pan-y;
+}
+.phone #stage .deck {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  margin: 0;
+  padding: 98px 6px 6px;
+  border: 0;
+  background: linear-gradient(#15101fd0, #15101fb8 30%, #15101fc8);
+  color: #fff;
+  overflow: hidden auto;
+  touch-action: pan-y;
+  transition: transform var(--ms, 0ms) cubic-bezier(0.2, 0.9, 0.3, 1);
+  will-change: transform;
+}
+.phone #da {
+  transform: translateX(calc((var(--p, 0) - 1) * 100%));
+}
+.phone #db {
+  transform: translateX(calc((1 + var(--p, 0)) * 100%));
+}
+.phone #stage #hud {
+  z-index: 5;
+}
+.phone #stage.wing .cs,
+.phone #stage.wing #cap,
+.phone #stage.wing #deal,
+.phone #stage.wing #pops,
+.phone #stage.wing #tap,
+.phone #stage.wing .say,
+.phone #stage.wing .wd {
+  visibility: hidden;
+}
+.phone .deck h2 {
+  font-size: 14px;
+  margin-bottom: 3px;
+  line-height: 1.3;
+  align-items: baseline;
+}
+.phone .deck .could {
+  font-size: 12px;
+}
+.phone .decks {
+  display: none;
+}
+.phone .deck .scroll {
+  overflow: visible;
+}
+.phone .pipes:not(.mini) {
+  min-width: 0;
+  padding: 7px 6px 7px 51px;
+  gap: 19px 15px;
+  grid-template-rows: repeat(3, minmax(84px, auto));
+  background: #241a35a8;
+  border: 2px solid var(--c);
+}
+.phone .pipes:not(.mini) .start {
+  left: 3px;
+  width: 39px;
+  border-width: 2px;
+  font-size: 10px;
+  opacity: 0.8;
+}
+.phone .pipes:not(.mini) .start > svg {
+  height: 34px;
+}
+.phone .pile {
+  top: auto;
+  bottom: -9px;
+  right: -5px;
+}
+.phone #deal {
+  gap: 6px;
+  padding: 0 6px;
+  bottom: 10px;
+}
+.phone #deal .cd {
+  width: calc(25% - 5px);
+  min-width: 0;
+  max-width: 130px;
+}
+.phone #deal .cd > svg {
+  height: 56px;
+}
+.phone #deal .cd header {
+  padding: 2px 4px;
+  font-size: 10.5px;
+}
+.phone #deal .gn,
+.phone #deal footer u {
+  display: none;
+}
+.phone #deal .stats {
+  font-size: 12px;
+  padding: 3px 2px;
+  gap: 0 5px;
+}
+.phone #deal .st:nth-child(n + 3) {
+  display: none;
+}
+.phone #deal .br {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 0 3px;
+  padding: 3px 2px;
+}
+.phone #deal .br u {
+  width: 16px;
+  height: 16px;
+  line-height: 16px;
+  grid-area: 1/1;
+}
+.phone #deal .br s {
+  grid-area: 2/1;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1;
+}
+.phone #deal .br .cond {
+  grid-area: 1/2/3/3;
+  align-self: center;
+  font-size: 11px;
+}
+.phone #deal .ts {
+  padding: 1px 3px;
+  gap: 2px;
+  white-space: normal;
+  flex-wrap: wrap;
+}
+.phone #deal .opd .ic {
+  width: 13px;
+  height: 13px;
+}
+.phone #deal .mvi {
+  width: 20px;
+  height: 19px;
+}
+.phone #deal .mvi svg {
+  height: 18px;
+}
+.phone .pipes .cd {
+  opacity: 0.72;
+  border-width: 2px;
+}
+.phone .pipes .cd header {
+  padding: 2px 3px;
+  font-size: 9.5px;
+  border-bottom-width: 2px;
+}
+.phone .pipes .cd header i {
+  padding: 0 2px;
+  min-width: 0;
+}
+.phone .pipes .cd header i .ic {
+  display: none;
+}
+.phone .pipes .cd header b .ic {
+  margin: 0;
+}
+.phone .pipes .cd > svg {
+  height: 36px;
+}
+.phone .pipes .stats {
+  font-size: 12px;
+  padding: 2px;
+  gap: 0 5px;
+}
+.phone .pipes .cd .st:nth-child(n + 2) {
+  display: none;
+}
+.phone .pipes .cd footer {
+  font-size: 11px;
+  padding: 0 3px;
+  gap: 3px;
+}
+.phone .pipes .cd footer u {
+  display: none;
+}
+.phone .pipes .br {
+  grid-template-columns: 15px minmax(0, 1fr);
+  gap: 0 2px;
+  padding: 2px 1px;
+  align-content: center;
+}
+.phone .pipes .br u {
+  width: 15px;
+  height: 15px;
+  line-height: 15px;
+  font-size: 10px;
+}
+.phone .pipes .ts {
+  padding: 1px 2px;
+  gap: 1px;
+  font-size: 10px;
+  border-width: 1px;
+}
+.phone .pipes .ts:not(:has(.mvi)) {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.phone .pipes .with {
+  gap: 0;
+}
+.phone .pipes .mvi {
+  width: 18px;
+  height: 17px;
+}
+.phone .pipes .mvi svg {
+  height: 16px;
+}
+.phone .pipes .opd .ic {
+  width: 11px;
+  height: 11px;
+}
+.phone .pipes .and {
+  font-size: 9px;
+}
+.phone .pg circle {
+  r: 6px;
+}
+.phone .pg text {
+  font-size: 8.5px;
+  translate: 0 -1px;
+}
+.phone #views {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  background: #1d1530;
+  border: 2px solid var(--cheese);
+  border-top: 0;
+}
+.phone #views button {
+  background: none;
+  color: #cfc6e6;
+  border: 0;
+  box-shadow: none;
+  height: 38px;
+  padding: 0 10px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  border-bottom: 3px solid #0000;
+}
+.phone #views button:active {
+  transform: none;
+}
+.phone #views span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.phone #views .on {
+  color: #fff;
+  border-bottom-color: var(--cheese);
+}
+.phone #views .dot2 {
+  margin: 0;
+  border-color: #fff;
+}
+.phone #ctl {
+  border-width: 0 2px 2px;
+}
+.phone #tbt {
+  font-size: 0 !important;
+}
+.phone #ctl #tbt .ic {
+  margin: 0;
+}
+.phone #mus,
+.phone #vol,
+.phone #full,
+.phone #ctl .cap,
+.phone #ctl .sp,
+.phone .keys {
+  display: none;
+}
+.phone #ctl .row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.phone #ctl .grp:has(#jump) {
+  order: 9;
+  flex-basis: 100%;
+}
+.phone #jump {
+  display: flex;
+  width: 100%;
+}
+.phone #jump button {
+  flex: 1;
+}
+.phone #spd button:not(.on) {
+  display: none;
+}
+.phone #spd button {
+  min-width: 58px;
+  background: #2d2148;
+  color: #fff;
+  border-color: #55447d;
+}
+.phone .tip {
+  left: 0 !important;
+  right: 0;
+  top: auto !important;
+  bottom: 0;
+  width: 100%;
+  max-width: none;
+  max-height: 62dvh;
+  border-width: 3px 0 0;
+  box-shadow:
+    0 -3px 0 var(--cheese),
+    0 -14px 40px #000a;
+  padding-bottom: env(safe-area-inset-bottom);
+  font-size: 15px;
+  animation: sheet 0.2s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.phone .tip:has(~ .tip) {
+  visibility: hidden;
+}
+@keyframes sheet {
+  from {
+    transform: translateY(60%);
+  }
+}
+.phone .th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 8px 10px;
+}
+.phone .bk {
+  display: grid;
+  place-items: center;
+  margin-left: auto;
+  width: 42px;
+  height: 38px;
+  padding: 0;
+  font-size: 24px;
+  line-height: 1;
+  box-shadow: none;
+  flex: none;
+}
+.phone .tl {
+  padding: 3px 0;
+}
+.phone #log {
+  padding: 8px 10px;
+  margin: 10px 0;
+}
+.phone #logb {
+  font-size: 17px;
+  width: 100%;
+}
+.phone #logb .chev {
+  margin-left: auto;
+}
+.phone #log:not(.open) .tot {
+  display: none;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .phone:has(#arena:not([hidden])) .wrap > header {
+    display: none;
+  }
+  .phone .cs .next,
+  .phone .cs .stats,
+  .phone .cs .if {
+    display: none;
+  }
+  .phone .cs .play {
+    width: 92px;
+  }
+  .phone .cs .cd.show > svg {
+    height: 44px;
+    border: 0;
+  }
+  .phone .cs {
+    width: 23%;
+  }
+  .phone #stage {
+    height: calc(100dvh - 58px);
+    min-height: 230px;
+  }
+  .phone #views {
+    display: none;
+  }
+  .phone #track {
+    display: none;
+  }
+  .phone #ctl .row {
+    flex-wrap: nowrap;
+  }
+  .phone #ctl .grp:has(#jump) {
+    order: 0;
+    flex-basis: auto;
+  }
+  .phone #stage .deck {
+    width: 60%;
+    padding-top: 64px;
+  }
+  .phone #stage #db {
+    left: auto;
+    right: 0;
+  }
+}
+@media (max-width: 800px) {
+  nav .btn .ic {
+    display: none;
+  }
+  .lg {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 4px 8px;
+  }
+  .lg > button {
+    grid-area: 1/1/3/2;
+    width: 34px;
+    height: 100%;
+  }
+  .en.b {
+    flex-direction: row;
+    text-align: left;
+  }
+  .en.b .tgs {
+    justify-content: flex-start;
+  }
+  #log {
+    padding: 10px;
+  }
+  .send,
+  .cols,
+  .decks {
+    grid-template-columns: 1fr;
+  }
+  .wrap {
+    padding: 12px;
+  }
+  .bar,
+  #jump {
+    gap: 5px;
+  }
+  .bar button {
+    padding: 5px 8px;
+    font-size: 14px;
+  }
+  .bar .sp {
+    display: none;
+  }
+  #ctl .sp,
+  .keys,
+  #vol,
+  #full,
+  #ctl .cap {
+    display: none;
+  }
+  #ctl {
+    padding: 6px;
+  }
+  #ctl .row {
+    gap: 6px;
+  }
+  #ctl button {
+    height: 40px;
+    padding: 0 7px;
+    min-width: 31px;
+    font-size: 13px;
+  }
+  #ctl .trans button {
+    min-width: 38px;
+  }
+  #ctl #pp {
+    min-width: 46px;
+  }
+  #ctl .seg button {
+    padding: 0 5px;
+  }
+  #ctl .row {
+    justify-content: space-between;
+  }
+  #track {
+    gap: 2px;
+  }
+  #ctl #track button {
+    height: 36px;
+    border-width: 1px;
+    padding: 0;
+    min-width: 0;
+  }
+  #track u {
+    display: none;
+  }
+  #stage {
+    aspect-ratio: 1/1;
+    max-height: 72vh;
+  }
+  #full {
+    display: none;
+  }
+  .ki {
+    width: 100%;
+  }
+  #hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+  }
+  #cap {
+    width: 94%;
+    bottom: 6px;
+    font-size: 12px;
+  }
+  .cs {
+    bottom: 58px;
+  }
+  .cs .hand,
+  .mv {
+    display: none;
+  }
+  .cs {
+    width: 49% !important;
+  }
+  .cs .next {
+    font-size: 10px;
+    padding: 1px 4px;
+    line-height: 1.25;
+  }
+  .cs .play:has(.gate) {
+    width: min(100%, 150px) !important;
+  }
+  .cs .cd.gate header i {
+    display: block !important;
+  }
+  .pw {
+    font-size: 9.5px;
+  }
+  .pipes:not(.mini) {
+    min-width: 600px;
+  }
+  .cs .cd.gate.show .br {
+    font-size: 10px;
+    padding: 2px 3px;
+  }
+  .saw {
+    font-size: 9.5px;
+  }
+  .cs .play {
+    width: 66px;
+  }
+  .cs .if,
+  .cs .ch,
+  .cs .cd footer,
+  .cs header i {
+    display: none;
+  }
+  .cs .cd.show > svg {
+    height: 38px;
+    border: 0;
+  }
+  .cs header {
+    font-size: 10px;
+    padding: 1px 4px;
+  }
+  #ca {
+    left: 6px;
+  }
+  #cb {
+    right: 6px;
+  }
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+    max-height: 360px;
+  }
+  #tap {
+    bottom: auto;
+    top: 40%;
+  }
+  .decks > * {
+    min-width: 0;
+  }
+  header .btn {
+    font-size: 13px;
+    padding: 5px 9px;
+    white-space: nowrap;
+  }
+  .logo {
+    font-size: 19px;
+  }
+  #hud .mid {
+    grid-column: 1/3;
+    grid-row: 1;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 9px;
+  }
+}
+/* Touch: nothing you press is smaller than a fingertip, everything answers at once, and all of it fits on the screen */
+.phone:has(#arena:not([hidden])) .wrap {
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+}
+.phone:has(#arena:not([hidden])) .wrap > header {
+  margin: 0 0 4px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+}
+.phone #stage {
+  height: max(310px, calc(100dvh - 254px - env(safe-area-inset-bottom)));
+}
+.phone #views button {
+  height: 46px;
+  font-size: 14px;
+}
+.phone #views button:active {
+  background: #2d2148;
+}
+.phone #ctl {
+  padding: 6px 6px 7px;
+}
+.phone #ctl #track {
+  height: 46px;
+  margin: 0 0 6px;
+  gap: 2px;
+  touch-action: none;
+  cursor: grab;
+  padding: 0;
+  border: 0;
+}
+.phone #ctl #track button {
+  height: 46px;
+  pointer-events: none;
+}
+.phone #ctl #track button.aim {
+  outline: 3px solid #fff;
+  outline-offset: -1px;
+  background: #6a4fb0;
+  z-index: 2;
+}
+.phone #ctl .row {
+  gap: 6px;
+  flex-wrap: wrap;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.phone #ctl .row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.phone #ctl .row .trans {
+  flex: 3.2 1 0;
+  display: flex;
+  gap: 6px;
+}
+.phone #ctl .trans button {
+  flex: 1;
+  min-width: 0;
+}
+.phone #ctl .trans #pp {
+  flex: 1.35;
+}
+.phone #ctl .row button {
+  height: 48px;
+  min-width: 0;
+  padding: 0;
+  font-size: 15px;
+  border-radius: 8px;
+}
+.phone #ctl .row .ic {
+  width: 22px;
+  height: 22px;
+}
+.phone #ctl .grp:has(#jump) {
+  order: 9;
+  flex: 1 0 100%;
+}
+.phone #jump {
+  display: flex;
+  width: 100%;
+  gap: 5px;
+}
+.phone #jump button {
+  flex: 1;
+  margin: 0 !important;
+  height: 44px !important;
+  font-size: 16px;
+}
+.phone #ctl .grp:not(:has(#jump)) {
+  display: flex;
+}
+.phone #ctl #snd {
+  width: 100%;
+}
+.phone #ctl #spd {
+  display: flex;
+}
+.phone #ctl #spd button {
+  flex: 1;
+  width: 100%;
+}
+.phone #ctl #tbt {
+  font-size: 0 !important;
+  position: relative;
+}
+.phone #ctl .row button:active,
+.phone #logb:active,
+.phone .bk:active,
+.phone #views button:active {
+  transform: scale(0.94);
+  filter: brightness(1.35);
+}
+.phone .bk {
+  width: 48px;
+  height: 46px;
+  font-size: 28px;
+}
+.phone .tip {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+}
+.phone .th::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 4px;
+  width: 38px;
+  height: 4px;
+  margin-left: -19px;
+  border-radius: 2px;
+  background: #0005;
+}
+.phone .th {
+  padding-top: 12px;
+  touch-action: none;
+}
+.phone .tb .tl {
+  padding: 7px 2px;
+  margin: -7px -2px;
+}
+.phone .tip .ways button {
+  min-height: 32px;
+}
+.phone #logb {
+  min-height: 44px;
+}
+.phone .lg > button {
+  min-height: 44px;
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .phone:has(#arena:not([hidden])) .wrap {
+    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
+  }
+  .phone:has(#arena:not([hidden])) .wrap > header {
+    display: none;
+  }
+  .phone #stage {
+    height: calc(100dvh - 92px - env(safe-area-inset-bottom));
+    min-height: 200px;
+  }
+  .phone #ctl {
+    padding: 4px;
+  }
+  .phone #ctl #track:not([hidden]) {
+    display: grid;
+    height: 30px;
+    margin-bottom: 4px;
+  }
+  .phone #ctl #track button {
+    height: 30px;
+  }
+  .phone #ctl .row {
+    flex-wrap: nowrap;
+  }
+  .phone #ctl .row button,
+  .phone #jump button {
+    height: 46px !important;
+  }
+  .phone #ctl .grp:has(#jump) {
+    order: 0;
+    flex: 5 1 0;
+  }
+  .phone #stage .deck {
+    padding-top: 94px;
+  }
+  .phone .deck h2 {
+    display: none;
+  }
+}

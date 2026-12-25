@@ -1,0 +1,106 @@
+// What the pages share: the way to the ledger, the player of this browser, and a memory that outlives the tab.
+import { createLedger } from '../game/ledger.js'
+import { createPlayer } from '../game/player.js'
+import { createPractice } from '../game/practice.js'
+import { openSource } from '../game/source.js'
+
+/** JSON in localStorage. A browser that forbids it still plays, it only forgets when the tab closes. */
+function memory(prefix) {
+  const spare = new Map()
+  return {
+    read(key) {
+      try {
+        const text = localStorage.getItem(prefix + key)
+        if (text !== null) return JSON.parse(text)
+      } catch {}
+      return spare.has(key) ? structuredClone(spare.get(key)) : undefined
+    },
+    write(key, value) {
+      spare.set(key, structuredClone(value))
+      try {
+        localStorage.setItem(prefix + key, JSON.stringify(value))
+      } catch {}
+    },
+    drop(key) {
+      spare.delete(key)
+      try {
+        localStorage.removeItem(prefix + key)
+      } catch {}
+    },
+  }
+}
+
+const asStore = ({ read, write, drop }) => ({
+  get: async key => read(key),
+  set: async (key, value) => write(key, value),
+  delete: async key => drop(key),
+})
+
+/** What this browser remembers of its owner: name, color, drafts, fights. */
+export const mine = memory('cheese:')
+
+const fetcher = (...args) => fetch(...args)
+export const ledger = createLedger({ origin: location.origin, fetch: fetcher })
+export const player = createPlayer({ ledger, store: asStore(memory('cheese:player:')) })
+export const practice = createPractice({ store: asStore(memory('cheese:practice:')), random: Math.random })
+export const source = openSource({ ledger, player, practice, fetch: fetcher })
+
+export const isLocal = id => id.startsWith('local-')
+export const playerOf = id => (isLocal(id) ? practice : player)
+
+/** The fights of this browser, newest first: `{ id, room }`. */
+export const fights = {
+  list: () => mine.read('fights') || [],
+  add(id, room = null) {
+    mine.write('fights', [{ id, room }, ...this.list().filter(fight => fight.id !== id)].slice(0, 6))
+  },
+  room: id => fights.list().find(fight => fight.id === id)?.room ?? null,
+}
+
+const NAMES = [
+  'Gouda Vibes',
+  'Brie Larceny',
+  'Feta Attraction',
+  'Swiss Missile',
+  'Curd Mentality',
+  'Edam Good',
+  'Colby Jack Flash',
+  'Gruyere Danger',
+  'Ricotta Riot',
+  'Havarti Party',
+]
+export const COLORS = [
+  ['Tomato', '#ff4d6d'],
+  ['Cheddar', '#ff9f1c'],
+  ['Butter', '#ffd84a'],
+  ['Basil', '#7cf25a'],
+  ['Mint', '#2ee6c5'],
+  ['Sky', '#3ec6ff'],
+  ['Plum', '#c77dff'],
+  ['Ham', '#ff70d9'],
+]
+const any = list => list[Math.floor(Math.random() * list.length)]
+
+/** Name and color of this visitor. Everybody starts with a good one, so nobody has to fill in a form to play. */
+export function fighter() {
+  const saved = mine.read('fighter')
+  if (/^#[0-9a-f]{6}$/i.test(saved?.color || '') && saved.name) return saved
+  const fresh = { name: any(NAMES), color: any(COLORS)[1] }
+  mine.write('fighter', fresh)
+  return fresh
+}
+export const saveFighter = change => mine.write('fighter', { ...fighter(), ...change })
+
+/** Starts a fight and goes there. `room` is null for the bot, '' for a stranger, otherwise what a friend's link carries. */
+export async function begin(room) {
+  const { name, color } = fighter()
+  const id = room === null ? await practice.start({ name, color }) : await player.start({ name, color, room })
+  fights.add(id, room)
+  location.href = `/m/${id}`
+}
+
+export const newRoom = () => {
+  const letters = crypto.getRandomValues(new Uint8Array(8))
+  return `cheese-${Array.from(letters, n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('')}`
+}
+export const roomLink = room => `${location.origin}/?room=${encodeURIComponent(room)}`
