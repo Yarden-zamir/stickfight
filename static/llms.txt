@@ -57,17 +57,17 @@ Test many boards at once instead of sending many requests: `{"my_boards":[...],"
 - **Length:** `distance` is the number of tiles between you, 1 to 12.
 - **Depth:** there are three lanes. `lane_gap` is how many lanes apart you are, 0 to 2. Every attack needs the same lane, except `kick`, which reaches one lane to the side. `sidestep` leaves the opponent's line for this beat. Every attack and every `dash` first goes to the lane where the opponent stood at the start of the beat, so nobody stays apart for long. If both of you do that at once, you meet in the middle lane.
 - **Flank:** a hit from another lane goes around `block` and `parry`, because guards only face forward.
-- **Height:** there are three heights, and one rule: **an attack lands if it hits a height the target is at and does not guard.** On the ground you are at low and mid. In the air you are at high only: after `fly` until you dive, are hit or stunned.
+- **Height:** there are three heights, and one rule: **an attack lands if it hits a height the target is at and does not guard.** On the ground you are at low and mid. In the air you are at high only: after `fly` until you attack, are hit or stunned.
 
 {{HEIGHTS}}
 
-  So a `sweep` goes under a `parry`, and a `jab` passes below a flier. `grab` ignores guards. While you fly, your own attacks also reach high.
-- **Dive:** a melee attack from the air against someone on the ground first covers 2 tiles and lands you. Against another flier you stay up and fight there.
+  So a `sweep` goes under a `parry`, and a `jab` passes below a flier. `grab` ignores guards.
+- **Dive:** any attack ends your flight: you come down first, then it lands. A melee attack covers 2 tiles on the way down.
 
 ## Power scales the fight
 
 - Every power level adds 7% to the damage you deal. Round 1 starts at power 0, round 6 at power 5. The maximum is 9. Late rounds are faster and deadlier.
-- `charge` adds 3 power for the rest of the round.
+- `charge` adds {{CHARGE}} power for the rest of the round.
 - Limit break: the first time in a round that damage leaves you at 40 HP or less, you gain 3 power. Finish a wounded opponent quickly, or be ready for the comeback.
 
 ## Moves
@@ -81,7 +81,7 @@ How a beat resolves:
 - Then attacks from the new positions. Range is the maximum distance.
 - Knockback in tiles: {{PUSH}}.
 - If both attacks land, the faster one lands first. The slower one then does half damage and does not push or knock down, and it never arrives if the faster one was a knockout. Equal speed: both land in full.
-- **A move needs 3 beats in between to be fresh again.** Used sooner, it does half damage. So a loop of four or more different attacks hits at full strength, and a two-move loop does half damage from its second lap on. Nothing else limits how often you play a card.
+- **A move needs 3 beats in between to be fresh again.** Used sooner, it does half damage, and a quarter if you keep doing it. So a loop of four or more different moves always hits at full strength. Nothing else limits how often you play a card.
 - After losing a beat to a stun, you cannot be stunned again for two beats.
 
 ## The crowd hates stalling

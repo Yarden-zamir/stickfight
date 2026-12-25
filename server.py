@@ -530,7 +530,7 @@ def docs(host):
     moves = "\n".join(f"- `{k}`" + (f" ({v['dmg']} dmg, range {v['range']}, speed {v['speed']})" if "dmg" in v else "") + f": {v['text']}" for k, v in E.MOVES.items() if k in E.CARDS)
     fields = "\n".join(f"- `{k}`: {v}" for k, v in E.FIELDS.items())
     heights = "\n".join(["  | move | hits | guards |", "  |---|---|---|"] + [f"  | `{k}` | {', '.join(v.get('hits', [])) or '-'} | {', '.join(v.get('guards', [])) or '-'} |" for k, v in E.MOVES.items() if v.get("hits") or v.get("guards")])
-    return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields).replace("{{HEIGHTS}}", heights).replace("{{PUSH}}", ", ".join(f"{k} {v['push']}" for k, v in E.MOVES.items() if v.get("push")))
+    return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields).replace("{{HEIGHTS}}", heights).replace("{{CHARGE}}", str(E.CHARGE)).replace("{{PUSH}}", ", ".join(f"{k} {v['push']}" for k, v in E.MOVES.items() if v.get("push")))
 
 
 class H(BaseHTTPRequestHandler):
