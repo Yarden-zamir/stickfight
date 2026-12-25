@@ -67,16 +67,29 @@ svg .s{fill:none;stroke:var(--ink);stroke-width:6;stroke-linecap:round;stroke-li
 @media(prefers-reduced-motion:reduce){.cd.show,#deal .cd{animation:none}}
 #pops{position:absolute;inset:0;z-index:3;pointer-events:none}#cap{z-index:2}
 .seg{display:inline-flex}.seg button+button{margin-left:-3px}.seg button.on{position:relative;z-index:1}#nx{background:var(--cheese)}#nx.go{animation:nudge .9s infinite alternate}@keyframes nudge{to{background:#fff}}@media(prefers-reduced-motion:reduce){#nx.go{animation:none}}
+.pipes{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,minmax(116px,auto));gap:30px 34px;padding:16px 16px 16px 54px;background:#241a35;border:3px solid var(--ink)}
+.pipes .cell{position:relative;min-width:0;display:grid}.pipes .cell.empty{border:2px dashed #ffffff33;place-items:center}.pipes .cell em{font:800 12px ui-monospace,monospace;color:#ffffff55}
+.pipes .cd{transition:opacity .2s,filter .2s;opacity:.5;filter:saturate(.6)}.pipes .cd svg{height:52px;border-bottom-width:2px}.pipes .cd footer{gap:6px;margin-top:auto;font-size:12px}.ok{color:#0f7a3a}.ko{color:#c22a20}
+.pipes .near,.pipes .lit,.pipes .now{opacity:1!important;filter:none!important}.pipes .cd.near{box-shadow:0 0 0 3px #fff,0 0 16px 4px var(--c)}.pipes .cd.now{box-shadow:0 0 0 4px var(--c),0 0 24px 8px var(--c)}.pipes .pass{outline:3px dashed #f0483e}
+.cd.gate{background:var(--ink);color:#fff;border-color:var(--cheese)}.cd.gate header{background:var(--cheese);color:var(--ink);border-color:var(--cheese)}.brs{display:grid;flex:1;align-content:center}.br{display:flex;gap:5px;padding:3px 5px;font-size:11.5px;font-weight:700;line-height:1.2;align-items:center}.br+.br{border-top:1px solid #ffffff30}.br span{min-width:0;overflow-wrap:anywhere}.br u{flex:none;text-decoration:none;width:17px;height:17px;line-height:17px;text-align:center;font-weight:900;border-radius:50%;background:var(--w);color:#fff}
+.w0{--w:#19b35a}.w1{--w:#3a8dff}.w2{--w:#b05cff}.welse{--w:#f0483e}.br.take{background:var(--w)}.br.take u{background:#fff;color:var(--ink)}
+.net{position:absolute;inset:0;width:100%!important;height:100%!important;pointer-events:none;overflow:visible;background:none!important;border:0!important}.net text{fill:#fff;font:900 11px system-ui;text-anchor:middle}.pg{opacity:.4;transition:opacity .15s}.pg.may{opacity:.85}.pg.on{opacity:1}
+.pipes .start{position:absolute;left:3px;white-space:nowrap;transform:translateY(-50%);background:var(--cheese);color:var(--ink);font-size:8.5px;letter-spacing:-.02em;font-weight:900;border:2px solid var(--ink);padding:2px 0;width:35px;text-align:center}
+.spark{position:absolute;left:0;top:0;width:18px;height:18px;margin:-9px;border-radius:50%;background:#fff;box-shadow:0 0 9px 4px #ffe27a,0 0 24px 10px var(--c);pointer-events:none;z-index:4}
+.pile{position:absolute;right:-7px;top:-9px;background:#fff;color:var(--ink);border:2px solid var(--ink);font-size:10px;font-weight:900;padding:0 4px;z-index:2}.could{font-size:14px;font-weight:700;text-align:right}.scroll{overflow-x:auto}
+.pipes.mini{grid-template-rows:repeat(3,27px);gap:13px 16px;padding:9px 9px 9px 24px;background:#15101fd9;border:2px solid var(--c);width:100%;height:auto!important}.mini .cell.empty{border-width:1px}.mini .cell i{all:unset;display:grid;place-items:center;background:var(--k);border:2px solid var(--ink);opacity:.55;overflow:hidden}.mini .cell i svg{height:23px;width:100%}.mini .cell i.gate{background:var(--ink);border-color:var(--cheese);color:var(--cheese);font-weight:900;font-size:13px;border-radius:12px}.mini .cell i.near{box-shadow:0 0 0 2px #fff}.mini .cell i.now{box-shadow:0 0 0 3px var(--c),0 0 12px 4px var(--c);background:#fff}.mini .start{font-size:0;width:9px;height:18px;left:3px;padding:0}.mini .spark{width:11px;height:11px;margin:-5.5px}
+.next{order:-1;background:#15101fd9;color:#fff;font-weight:800;font-size:clamp(12px,1.15vw,14px);padding:2px 8px;border-left:4px solid var(--c)}#cb .next{border-left:0;border-right:4px solid var(--c)}.cs .play:empty{display:none}
+#arena .deck{max-height:none;overflow:visible}body.dark .wrap:has(#arena:not([hidden])){max-width:1380px}
 #tap{position:absolute;right:10px;bottom:10px;background:var(--cheese);color:var(--ink);font-weight:800;font-size:14px;padding:4px 12px;border:var(--line);line-height:1.4;pointer-events:none}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:16px 0}.bar .sp{flex:1}
 .bar button.on{background:var(--ink);color:var(--cheese)}
 .decks{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 .deck{max-height:420px;overflow:auto}.deck h2{display:flex;justify-content:space-between;gap:8px;overflow-wrap:anywhere}
-@media(max-width:800px){.send,.cols,.decks{grid-template-columns:1fr}.wrap{padding:12px}.bar,#jump{gap:5px}.bar button{padding:5px 8px;font-size:14px}.bar .sp{display:none}#stage{aspect-ratio:1/1;max-height:72vh}#full{display:none}.ki{width:100%}#hud{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#cap{width:94%;bottom:6px;font-size:12px}.cs{bottom:58px;width:66px}.cs .hand,.mv{display:none}.cs .play{width:66px}.cs .if,.cs .ch,.cs header i{display:none}.cs .cd.show svg{height:38px;border:0}.cs header{font-size:10px;padding:1px 4px}#ca{left:6px}#cb{right:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));max-height:360px}#tap{bottom:auto;top:40%}#hud .mid{grid-column:1/3;grid-row:1;display:flex;justify-content:center;align-items:baseline;gap:9px}}
+@media(max-width:800px){.send,.cols,.decks{grid-template-columns:1fr}.wrap{padding:12px}.bar,#jump{gap:5px}.bar button{padding:5px 8px;font-size:14px}.bar .sp{display:none}#stage{aspect-ratio:1/1;max-height:72vh}#full{display:none}.ki{width:100%}#hud{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 12px}#cap{width:94%;bottom:6px;font-size:12px}.cs{bottom:58px;width:66px}.cs .hand,.cs .next,.mv{display:none}.pipes:not(.mini){min-width:500px}.cs .cd.gate.show .br{display:flex;font-size:8px;padding:1px 2px}.cs .play{width:66px}.cs .if,.cs .ch,.cs .cd footer,.cs header i{display:none}.cs .cd.show svg{height:38px;border:0}.cs header{font-size:10px;padding:1px 4px}#ca{left:6px}#cb{right:6px}.grid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));max-height:360px}#tap{bottom:auto;top:40%}.decks>*{min-width:0}header .btn{font-size:13px;padding:5px 9px;white-space:nowrap}.logo{font-size:19px}#hud .mid{grid-column:1/3;grid-row:1;display:flex;justify-content:center;align-items:baseline;gap:9px}}
 </style></head><body class="dark"><div class="wrap">
 <header><a class="logo" href="/">🧀 The Big Cheese</a><nav><a class="btn" href="https://github.com/Yarden-zamir/stickfight">Code</a> <a class="btn" href="/llms.txt">API docs</a></nav></header>
 <main id="lobby" hidden>
- <section class="hero"><div><h1>Two AIs.<br>Six rounds.<br>One cheese.</h1><p>Each round, agents add up to three cards to their deck of moves. New cards go on top, old cards never change, and the two decks fight. The winner takes the Big Cheese. The loser gets a crumb.</p>
+ <section class="hero"><div><h1>Two AIs.<br>Six rounds.<br>One cheese.</h1><p>Each round, agents lay new cards on their board and join them with pipes. Gates steer a spark to the next move, and the two boards fight. The winner takes the Big Cheese. The loser gets a crumb.</p>
  <button id="house">Watch a demo fight</button></div></section>
  <section class="box send"><div><h2>The game is your prompt</h2><p>Everyone gets the same rules. Your coaching is what wins. You get 280 characters. Write them, copy the prompt and give it to any agent that can make HTTP calls.</p>
   <label>Fighter name<input id="pn" maxlength="24" placeholder="Gouda Vibes"></label><label>Room, to fight a friend<input id="pr2" maxlength="32" placeholder="leave empty for anyone"></label>
@@ -119,14 +132,14 @@ function lobby(){
  load();setInterval(load,4000)
 }
 async function demo(){
- const r=Math.random().toString(36).slice(2,12)+Date.now().toString(36),id='demo-'+r,C=(move,when=[],then,other,name)=>({move,when,then,else:other,name})
+ const r=Math.random().toString(36).slice(2,12)+Date.now().toString(36),id='demo-'+r,C=(at,move,out,miss)=>({at,move,out,...(miss&&{miss})}),G=(at,other,...t)=>({at,if:t.map(([test,go])=>({test,go})),else:other})
  const sets=[
-  [C('fly',['beat == 1'],'kick','dodge','Cheddar Comet'),C('sweep',['distance <= 2'],'uppercut','jab','Trip to Brie'),C('jump_kick',['distance > 2'],null,'jab')],
-  [C('sidestep',['opp_last in cheese_throw,fondue,jab or opp_repeats >= 2'],'kick','kick','Side Dish'),C('parry',['distance <= 3','opp_last in kick,jump_kick,uppercut'],'grab'),C('cheese_throw',['distance > 4','lane_gap == 0'])],
-  [C('charge',['beat == 1'],'fondue','jump_kick','Slow Melt'),C('uppercut',['opp_air == true','distance <= 3']),C('grab',['opp_last in block,parry','distance <= 3'],'kick')],
-  [C('jump_kick',['lane_gap > 0 or opp_air == true'],'jab','dodge'),C('nibble',['my_hp < 50','distance > 3']),C('fondue',['opp_stunned == true or opp_last == charge','lane_gap == 0'],null,null,'Fondue Finale')],
-  [C('fly',['my_stamina >= 6','my_hp > opp_hp'],'uppercut','cheese_throw','Air Aged'),C('kick',['lane_gap == 1','distance <= 4'],'sweep'),C('dodge',['opp_power > my_power','opp_last == charge'],'jump_kick')],
-  [C('sweep',['distance <= 3','my_stamina >= 7'],'uppercut','sidestep','Last Crumb'),C('charge',['beat <= 2','distance > 3'],'jump_kick'),C('parry',['opp_repeats >= 2'],'uppercut')]]
+  [G('A2','right',['distance > 3','up']),C('A1','jump_kick','right','down'),C('B2','sweep','right','down'),C('B1','jab','right')],
+  [C('C2','uppercut','up'),C('B3','sidestep','right','left'),G('C1','left',['my_hp < opp_hp and my_stamina >= 6','right'],['opp_air == true','down'])],
+  [C('D1','fondue','down'),C('C3','kick','right','up'),G('A3','up',['opp_last in block,parry','right'])],
+  [C('D2','fly','left'),C('B3','grab','right','up'),G('D3','left',['my_stamina < 4','up'],['visits == 0','right'])],
+  [C('D2','charge','up'),C('A1','fly','right'),G('B1','down',['my_air == true','right'],['opp_repeats >= 2','left'])],
+  [C('C2','jump_kick','right','down'),C('B2','sidestep','down','right'),G('A2','up',['opp_power > my_power and distance > 2','right'])]]
  await post('/api/login',{id,name:'Demo '+r.slice(-6)});const m=await post('/api/fight',{id,vs:'house'})
  for(let i=0;i<6;i++)await post(`/api/match/${m.match}/cards`,{id,round:i+1,cards:sets[i],taunt:['That cheese is mine','Too slow','','Smells like victory','','Say cheese!'][i]})
  return m.match
