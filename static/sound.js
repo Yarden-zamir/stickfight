@@ -1,5 +1,6 @@
 // Every sound is synthesised here. No samples, no downloads.
 // Rule: nothing short, high and repeated. Rhythm comes from drums below 200 Hz, never from clicks or hi-hats.
+const HEAVY = new Set(['impact', 'tap', 'block', 'parry', 'wall', 'thud', 'ko'])
 const saved = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } } // storage can be blocked
 
 // One tune per arena. Notes are semitones from the root; a chord is [root, third, fifth].
@@ -13,15 +14,19 @@ const TUNES = [
   { name: 'Fondue Volcano', bpm: 138, root: 40, chords: [[0, m], [1, M], [-2, M], [1, M]], bass: [0, 0, R, 0, 0, R, 1, R, 0, 0, R, 0, 3, R, 1, R], lead: [12, R, 13, R, 15, R, 13, R, 12, R, R, R, 10, R, 12, R, 19, R, 18, R, 15, R, 13, R, 12, R, R, R, R, R, R, R], drum: 'x.x...x.x.x...x.', voice: 'sawtooth' }]
 
 export function createSound(ctx) {
-  let ac, out, sfx, band, wet, noise, hum, air, on = saved('sound') !== 'off', songs = saved('music') !== 'off', volume = Math.min(1, Math.max(0, +(saved('volume') ?? .8))), step = 0, nextAt = 0, tune = 0, heat = 0
+  let ac, out, sfx, hits, dst, duck, muff, band, wet, noise, hum, air, on = saved('sound') !== 'off', songs = saved('music') !== 'off', volume = Math.min(1, Math.max(0, +(saved('volume') ?? .8))), step = 0, nextAt = 0, tune = 0, heat = 0
   const heard = {}, now = () => ac.currentTime, live = () => on && ac && (ac.state === 'running' || !!ctx), vary = (x, by = .06) => x * (1 + (Math.random() * 2 - 1) * by), hz = n => 440 * 2 ** ((n - 69) / 12)
 
   function boot() {
     if (ac) return
     ac = ctx || new AudioContext()
-    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 5; comp.release.value = .18
-    out = ac.createGain(); out.gain.value = on ? volume : 0; out.connect(comp).connect(ac.destination)
-    sfx = ac.createGain(); sfx.connect(out); band = ac.createGain(); band.gain.value = songs ? 1 : 0; band.connect(out)
+    const comp = ac.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4; comp.attack.value = .012; comp.release.value = .16 // slow enough to let the crack of a blow through
+    const cap = ac.createDynamicsCompressor(); cap.threshold.value = -3; cap.knee.value = 0; cap.ratio.value = 20; cap.attack.value = .001; cap.release.value = .08
+    out = ac.createGain(); out.gain.value = on ? volume : 0; out.connect(comp).connect(cap).connect(ac.destination)
+    sfx = ac.createGain(); sfx.connect(out); dst = sfx; band = ac.createGain(); band.gain.value = songs ? 1 : 0
+    duck = ac.createGain(); muff = ac.createBiquadFilter(); muff.type = 'lowpass'; muff.frequency.value = 16000; band.connect(muff).connect(duck).connect(out)
+    // Blows get their own bus with warm overdrive: that is what makes them sound thick instead of thin.
+    hits = ac.createGain(); const drive = ac.createWaveShaper(), level = ac.createGain(); drive.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2.4)); drive.oversample = '2x'; level.gain.value = .92; hits.connect(drive).connect(level).connect(out)
     const n = ac.sampleRate * 2; noise = ac.createBuffer(1, n, ac.sampleRate)
     const d = noise.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
     const ir = ac.createBuffer(2, ac.sampleRate * 2.2, ac.sampleRate)
@@ -33,34 +38,57 @@ export function createSound(ctx) {
     const bed = ac.createBufferSource(), bf = ac.createBiquadFilter(), bg = ac.createGain(); bed.buffer = noise; bed.loop = true; bf.type = 'lowpass'; bf.frequency.value = 340; bg.gain.value = 0; bed.connect(bf).connect(bg).connect(sfx); bed.start(); air = { g: bg, f: bf }
   }
   function env(g, t, v, a, d) { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.0002, v), t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d) }
-  function tone(f0, f1, d, { type = 'sine', v = .3, at = 0, a = .006, echo = 0, lp = 0, to = sfx } = {}) {
+  function tone(f0, f1, d, { type = 'sine', v = .3, at = 0, a = .006, echo = 0, lp = 0, to = dst } = {}) {
     const o = ac.createOscillator(), g = ac.createGain(), t = now() + at
     o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(18, f1), t + a + d); env(g, t, v, a, d)
     let n = o; if (lp) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; n = o.connect(f) }
     n.connect(g); g.connect(to); if (echo) { const e = ac.createGain(); e.gain.value = echo === true ? 1 : echo; g.connect(e).connect(wet) } o.start(t); o.stop(t + a + d + .05)
   }
-  function hiss(f0, f1, d, { type = 'bandpass', q = 1, v = .3, at = 0, a = .008, echo = false, to = sfx } = {}) {
+  function hiss(f0, f1, d, { type = 'bandpass', q = 1, v = .3, at = 0, a = .008, echo = false, to = dst } = {}) {
     const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = now() + at
     s.buffer = noise; s.loop = true; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + a + d)
     env(g, t, v, a, d); s.connect(f).connect(g); g.connect(to); if (echo) g.connect(wet); s.start(t, Math.random()); s.stop(t + a + d + .05)
   }
-  const drum = (f, d, v, at = 0, to = sfx) => { tone(f * 2.1, f, d, { v, at, a: .003, to, echo: .25 }); hiss(420, 160, d * .35, { type: 'lowpass', v: v * .5, at, to }) }
-  const brass = (notes, d, v, at = 0, lp = 1500, to = sfx) => notes.forEach((n, i) => [0, .06].forEach(c => tone(hz(n + c), hz(n + c), d, { type: 'sawtooth', v: v / notes.length, at: at + i * .008, a: .03, lp, echo: .5, to })))
+  const drum = (f, d, v, at = 0, to = dst) => { tone(f * 2.1, f, d, { v, at, a: .003, to, echo: .25 }); hiss(420, 160, d * .35, { type: 'lowpass', v: v * .5, at, to }) }
+  const brass = (notes, d, v, at = 0, lp = 1500, to = dst) => notes.forEach((n, i) => [0, .06].forEach(c => tone(hz(n + c), hz(n + c), d, { type: 'sawtooth', v: v / notes.length, at: at + i * .008, a: .03, lp, echo: .5, to })))
+  /** The music steps back for a blow and, for a heavy one, goes dull as if your ears ring. */
+  function dip(h) {
+    const t = now(), back = .16 + h * .75, g = duck.gain, f = muff.frequency; g.cancelScheduledValues(t); g.setValueAtTime(1 - .5 - h * .38, t); g.setValueAtTime(1 - .5 - h * .38, t + back * .4); g.linearRampToValueAtTime(1, t + back * 1.5)
+    f.cancelScheduledValues(t); if (h > .35) { f.setValueAtTime(420, t); f.setValueAtTime(420, t + back * .5); f.exponentialRampToValueAtTime(16000, t + back * 1.9) } else f.setValueAtTime(16000, t)
+  }
+  // A blow is four layers: a snap you hear first, a body that drops in pitch, a sub you feel, and what the move adds.
+  const snap = (x, f = 2300) => { const v = x * 1.5; hiss(vary(f), 700, .032, { type: 'bandpass', q: .6, v, a: .001 }); hiss(1100, 300, .055, { type: 'lowpass', v: v * .9, a: .001 }) }
+  const FLAVOUR = {
+    jab(h) { snap(.5 + h * .3, 2600) },
+    instinct(h) { snap(.5 + h * .3, 2000) },
+    kick(h) { snap(.75, 1900); tone(300, 70, .1, { type: 'triangle', v: .5, a: .001 }); hiss(700, 120, .22, { type: 'lowpass', v: .55, a: .002 }) },
+    jump_kick(h) { snap(.85, 2300); tone(380, 60, .13, { type: 'triangle', v: .5, a: .001 }); hiss(1600, 200, .24, { v: .4, q: .8, a: .002 }) },
+    sweep(h) { snap(.7, 1500); hiss(1300, 260, .2, { v: .5, q: .9, at: .012, a: .01 }); drum(70, .14, .5, .13) },
+    uppercut(h) { snap(1, 2500); tone(95, 420, .24, { type: 'sawtooth', v: .3, a: .004, lp: 1300 }); hiss(420, 2300, .26, { v: .4, q: .8, at: .02, a: .03, echo: true }) },
+    grab(h) { snap(.6, 1200); tone(120, 44, .3, { type: 'sawtooth', v: .4, a: .002, lp: 500 }); hiss(420, 90, .34, { type: 'lowpass', v: .7, a: .002 }) },
+    cheese_throw(h) { for (let i = 0; i < 3; i++) { tone(vary(520), 90, .15, { type: 'sawtooth', v: .4, at: i * .06, a: .002, lp: 1700, echo: .4 }); hiss(1500, 240, .12, { v: .5, at: i * .06, a: .001, q: .7 }) } },
+    fondue(h) { snap(1, 1500); tone(180, 24, 1.1, { type: 'sawtooth', v: .8, a: .002, lp: 700, echo: .6 }); hiss(1500, 60, 1.3, { type: 'lowpass', v: 1, a: .002, echo: true }); for (let i = 0; i < 4; i++) drum(50 + Math.random() * 30, .2, .5, .16 + i * .11) },
+  }
   const bank = {
-    swing() { hiss(vary(380), vary(1500), .16, { v: .16, q: 1.4, a: .04 }) },
+    /** One landed blow. h is its weight from 0 to 1, so every point of damage is audible. */
+    impact({ move, h = .3 } = {}) {
+      dip(h); const k = vary(1, .07) * (1.12 - h * .32), len = .1 + h * .2; (FLAVOUR[move] || FLAVOUR.jab)(h)
+      tone(250 * k, 48 * k, len, { v: .85 + h * .5, a: .001 }); tone(82 * k, 27, .2 + h * .75, { v: .45 + h * .8, a: .003, echo: h > .35 ? .5 : 0 })
+      if (h > .35) { hiss(900, 55, .35 + h * .7, { type: 'lowpass', v: .4 + h * .5, a: .003, echo: true }); for (let i = 0; i < 1 + h * 4; i++) drum(48 + Math.random() * 40, .13, .22 + h * .2, .16 + Math.random() * .4) } // the ground answers
+    },
+    tap() { const k = vary(1, .12); tone(210 * k, 62, .075, { v: .6, a: .001 }); hiss(950 * k, 260, .05, { type: 'lowpass', v: .5, a: .002 }) },
+    swing({ h = .3, d = .18 } = {}) { const x = Math.min(.5, d); hiss(vary(240), 700 + h * 1100, x, { v: .15 + h * .3, q: 1.1, a: x * .72 }); if (h > .5) tone(60, 130, x, { type: 'sawtooth', v: .12, a: x * .8, lp: 420 }) },
     dash() { hiss(260, 2200, .24, { v: .24, q: 1.1, a: .05 }); tone(110, 330, .2, { type: 'triangle', v: .08 }) },
     vanish() { tone(vary(880), 220, .16, { type: 'triangle', v: .09, echo: true }); hiss(2600, 500, .18, { v: .12, a: .02 }) },
-    hit() { const k = vary(1, .1); tone(190 * k, 46, .19, { v: .75 }); hiss(1500 * k, 260, .11, { type: 'lowpass', v: .5 }); tone(420 * k, 110, .07, { type: 'triangle', v: .22 }) },
-    smash() { tone(140, 26, .75, { v: 1, echo: true }); tone(92, 38, .4, { type: 'triangle', v: .5 }); hiss(1300, 70, .7, { type: 'lowpass', v: .8, echo: true }); hiss(2600, 400, .12, { type: 'lowpass', v: .4 }); brass([33, 40], .35, .2, .02, 700) },
-    block() { tone(330, 262, .3, { type: 'triangle', v: .3, echo: true }); tone(495, 392, .22, { v: .16, echo: true }); hiss(900, 400, .1, { v: .24 }) },
-    parry() { [523, 784, 1046].forEach((f, i) => tone(f, f * .985, .8 - i * .15, { v: .15 / (1 + i * .4), at: i * .014, echo: true })); tone(150, 40, .35, { v: .7 }); hiss(1800, 500, .14, { v: .25 }) },
+    block({ h = .3 } = {}) { dip(.1); snap(.45, 1400); tone(150, 62, .16, { v: .8, a: .001 }); [262, 393, 587].forEach((f, i) => tone(f * (1.1 - h * .2), f * .8, .34 - i * .07, { type: 'triangle', v: .3 / (i + 1), a: .002, echo: true })) },
+    parry() { dip(.6); snap(.9, 2600); tone(230, 40, .3, { v: 1, a: .001 }); hiss(1200, 90, .5, { type: 'lowpass', v: .5, a: .002, echo: true }); [523, 784, 1046].forEach((f, i) => tone(f, f * .985, .8 - i * .15, { v: .15 / (1 + i * .4), at: i * .014, echo: true })); tone(150, 40, .35, { v: .7 }); hiss(1800, 500, .14, { v: .25 }) },
     blast() { for (let i = 0; i < 3; i++) { tone(vary(620), 130, .2, { type: 'triangle', v: .15, at: i * .055, echo: .5 }); hiss(500, 1600, .14, { v: .1, at: i * .055 }) } },
     charge(d = 1) { tone(55, 330, d, { type: 'sawtooth', v: .2, a: d * .7, lp: 900, echo: true }); tone(110, 990, d, { v: .08, a: d * .8, echo: true }); hiss(140, 1700, d, { v: .16, a: d * .8 }) },
     beam(d = 1.1) { tone(82, 50, d, { type: 'sawtooth', v: .45, a: .04, lp: 620, echo: true }); tone(247, 165, d, { type: 'sawtooth', v: .12, a: .04, lp: 1200, echo: true }); hiss(420, 1500, d, { v: .5, a: .04, q: .5, echo: true }); tone(56, 26, d, { v: .85 }) },
     power() { tone(82, 247, .7, { type: 'sawtooth', v: .22, a: .28, lp: 1100, echo: true }); hiss(200, 1900, .7, { v: .2, a: .25 }); tone(60, 30, .7, { v: .6 }); brass([45, 52, 57], .5, .16, .22, 1300) },
     eat() { [0, .15, .3].forEach(t => { hiss(620, 260, .08, { v: .4, at: t, q: 1.5 }); tone(170, 110, .06, { v: .2, at: t }) }); [392, 494, 587, 784].forEach((f, i) => tone(f, f, .4, { v: .1, at: .42 + i * .07, echo: true })) },
-    wall() { tone(85, 22, 1, { v: 1, echo: true }); hiss(700, 50, 1.1, { type: 'lowpass', v: .9, echo: true }); for (let i = 0; i < 5; i++) drum(60 + Math.random() * 40, .14, .3, .18 + Math.random() * .5) },
-    thud() { tone(105, 34, .3, { v: .8, echo: .4 }); hiss(380, 90, .26, { type: 'lowpass', v: .55 }) },
+    wall() { dip(.8); snap(1, 1300); tone(190, 34, .3, { v: 1, a: .001 }); tone(85, 22, 1, { v: 1, a: .003, echo: true }); hiss(700, 50, 1.1, { type: 'lowpass', v: .9, echo: true }); for (let i = 0; i < 5; i++) drum(60 + Math.random() * 40, .14, .3, .18 + Math.random() * .5) },
+    thud({ h = .3 } = {}) { tone(125, 32, .22 + h * .3, { v: .75 + h * .5, a: .002, echo: .4 }); hiss(620, 80, .2 + h * .3, { type: 'lowpass', v: .6 + h * .3, a: .002 }); drum(58, .1, .14 + h * .12, .17); if (h > .5) dip(.25) }, // the second knock is the bounce
     rise() { hiss(240, 700, .3, { v: .1, a: .12, q: 1 }) },
     gate(n = 0) { const f = [196, 247, 294, 349][n] || 196; tone(f, f, .2, { v: .07, a: .02, echo: .5 }) },
     // A crowd is many slightly different voices through dark formants.
@@ -70,7 +98,7 @@ export function createSound(ctx) {
     gong() { [82, 123.5, 196, 262, 392].forEach((f, i) => tone(f, f * .985, 2.8 - i * .35, { v: .26 / (i + 1), a: .01, echo: true })); hiss(700, 200, .5, { v: .12 }) },
     fight() { drum(48, .6, .9); brass([45, 52, 57, 64], .55, .34, .02, 1900) },
     deal() { hiss(420, 1100, .11, { v: .12, a: .03 }); tone(165, 220, .09, { type: 'triangle', v: .08 }) },
-    ko() { tone(58, 18, 2.2, { v: 1, echo: true }); hiss(1700, 40, 2.2, { type: 'lowpass', v: .9, echo: true }); brass([33, 40, 45], 1.4, .4, .05, 900); [0, .22, .44].forEach(t => drum(44, .4, .7, .5 + t)) },
+    ko() { dip(1); snap(1, 1700); tone(260, 30, .45, { v: 1.2, a: .001 }); tone(58, 18, 2.2, { v: 1, echo: true }); hiss(1700, 40, 2.2, { type: 'lowpass', v: .9, echo: true }); brass([33, 40, 45], 1.4, .4, .05, 900); [0, .22, .44].forEach(t => drum(44, .4, .7, .5 + t)) },
     chain() { [392, 523, 659].forEach((f, i) => tone(f, f, .22, { type: 'triangle', v: .11, at: i * .06, echo: true })) },
     wedge() { tone(523, 784, .2, { type: 'triangle', v: .13, a: .015, echo: true }) },
     /** Meltdown: a war horn and a roll. The countdown: one deep strike per beat, higher each time. */
@@ -104,7 +132,11 @@ export function createSound(ctx) {
     async set(v) { on = v; saved('sound', v ? 'on' : 'off'); if (v) { boot(); await ac.resume() } if (out) out.gain.setTargetAtTime(v ? volume : 0, now(), .03) },
     setVolume(v) { volume = v; saved('volume', v); if (out && on) out.gain.setTargetAtTime(v, now(), .03) },
     setMusic(v) { songs = v; saved('music', v ? 'on' : 'off'); if (band) band.gain.setTargetAtTime(v ? 1 : 0, now(), .08) },
-    play(name, arg) { if (!live() || now() - (heard[name] ?? -1) < .07) return; heard[name] = now(); bank[name](arg) }, // two fighters, one sound
+    /** pan runs from -1 to 1. Two fighters often trigger the same sound on the same beat: once is enough, except for blows that trade. */
+    play(name, arg, pan = 0) {
+      const key = name === 'impact' ? name + arg?.side : name; if (!live() || now() - (heard[key] ?? -1) < .07) return; heard[key] = now()
+      const p = ac.createStereoPanner(); p.pan.value = Math.max(-.7, Math.min(.7, pan)); p.connect(HEAVY.has(name) ? hits : sfx); dst = p; try { bank[name](arg) } finally { dst = sfx }
+    },
     /** 0 is silence, 1 is both fighters at full power. */
     aura(level) { if (live()) { hum.g.gain.setTargetAtTime(level * .09, now(), .15); hum.f.frequency.setTargetAtTime(150 + level * 520, now(), .15) } },
     /** The room: a low murmur that rises with the excitement of the crowd. */
