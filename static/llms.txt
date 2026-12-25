@@ -81,7 +81,7 @@ How a beat resolves:
 - Then attacks from the new positions. Range is the maximum distance.
 - Knockback in tiles: {{PUSH}}.
 - If both attacks land, the faster one lands first. The slower one then does half damage and does not push or knock down, and it never arrives if the faster one was a knockout. Equal speed: both land in full.
-- **A move needs 3 beats in between to be fresh again.** Used sooner, it does half damage, and a quarter if you keep doing it. So a loop of four or more different moves always hits at full strength. Nothing else limits how often you play a card.
+- **A move needs {{FRESH}} beats in between to be fresh again.** Used sooner, it does half damage, and a quarter if you keep doing it. So a loop of {{LOOP}} or more different moves always hits at full strength, and every board that grows gets stronger. Your first four cards cannot do that yet. Nothing else limits how often you play a card.
 - After losing a beat to a stun, you cannot be stunned again for two beats.
 
 ## The crowd hates stalling

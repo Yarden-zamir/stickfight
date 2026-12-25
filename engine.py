@@ -9,13 +9,13 @@ HOT_PATIENCE = 1       # the crowd wants a finish: during the meltdown it forgiv
 CARDS_PER_ROUND, MAX_CONDS, ARENA = 3, 3, 12
 WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
-COUNTER = 7           # damage of a parry
+COUNTER = 8           # damage of a parry
 NIBBLE = 20
 PATIENCE, BOO = 3, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage. It never knocks anyone out
 HALF = 0.5             # an attack that lands after a faster one does half its damage, and so does a move used again too soon
 TIRED = 0.25           # used too soon again and again, a move does a quarter, but never less
-FRESH = 3              # beats a move needs before it is at full strength again
-CHARGE = 4             # power levels a charge adds
+FRESH = 4              # beats a move needs before it is at full strength again
+CHARGE = 6             # power levels a charge adds
 MAX_POWER, POWER_HIT = 9, 0.07  # every power level adds 7% damage; a round starts at power round - 1
 LIMIT_HP, LIMIT_POWER = 40, 3  # limit break: once per round, when hurt to this HP or less
 MAX_TESTS = 4          # tests in one condition
@@ -32,10 +32,10 @@ MOVES = {
     "sweep":        dict(kind="strike", dmg=7, range=2, speed=2, push=0, stun=True, hits=["low"], text="Low kick that knocks down: the target loses its next beat. Goes under parry. Also catches a dodge that is still in range."),
     "kick":         dict(kind="strike", dmg=10, range=3, speed=3, push=1, wide=1, hits=["mid"], text="Roundhouse: also reaches one lane to the side, so it catches a sidestep."),
     "jump_kick":    dict(kind="strike", dmg=13, range=2, speed=2, push=0, leap=3, hits=["mid"], text="Leaps up to 3 forward, then hits. The way in from afar."),
-    "uppercut":     dict(kind="strike", dmg=25, range=2, speed=1, push=2, hits=["mid", "high"], text="The hardest punch, and a slow one. Reaches fliers."),
-    "grab":         dict(kind="grab", dmg=13, range=2, speed=2, push=3, hits=["mid"], text="Ignores block and parry."),
+    "uppercut":     dict(kind="strike", dmg=24, range=2, speed=1, push=2, hits=["mid", "high"], text="The hardest punch, and a slow one. Reaches fliers."),
+    "grab":         dict(kind="grab", dmg=13, range=2, speed=2, push=2, hits=["mid"], text="Ignores block and parry."),
     "cheese_throw": dict(kind="throw", dmg=11, range=12, speed=1, push=0, hits=["mid", "high"], text="A volley of ki cheese across the whole ring. Reaches fliers."),
-    "fondue":       dict(kind="ult", dmg=40, range=3, speed=0, push=3, uses=1, hits=["low", "mid", "high"], text="Ultimate beam, the slowest attack. Once per round. Goes under parry and reaches fliers. It needs a rival who is close and cannot answer."),
+    "fondue":       dict(kind="ult", dmg=40, range=2, speed=0, push=3, uses=1, hits=["low", "mid", "high"], text="Ultimate beam, the slowest attack. Once per round. Goes under parry and reaches fliers. Short: it needs a rival who is right in front of you, and does not lunge like a close attack."),
     "block":        dict(kind="guard", step=1, guards=["low", "mid", "high"], text="Push 1 forward behind a shield that stops everything but a grab."),
     "parry":        dict(kind="guard", step=1, guards=["mid", "high"], text=f"Slide 1 forward into a counter: the attacker deals nothing, takes {COUNTER}. Loses to grab and to what comes in low."),
     "dodge":        dict(kind="guard", step=-1, text="Steps back 1 first, then avoids everything except a jab or sweep that still reaches."),
