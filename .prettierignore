@@ -1,0 +1,8 @@
+dist
+node_modules
+tests/golden
+archive
+src/web/rules
+src/web/vendor
+*.txt
+package-lock.json

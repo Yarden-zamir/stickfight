@@ -1,0 +1,232 @@
+[
+ {
+  "cards": [
+   {
+    "at": "E1",
+    "move": "jab",
+    "out": "right"
+   }
+  ],
+  "round": 1,
+  "error": "card 0: bad cell 'E1': use A1 to D3"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "move": "scrap",
+    "out": "right"
+   }
+  ],
+  "round": 1,
+  "error": "card 0: needs a move, one of jab, sweep, kick, jump_kick, uppercut, grab, cheese_throw, fondue, block, parry, dodge, dash, sidestep, fly, charge, nibble, or an if"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "move": "jab"
+   }
+  ],
+  "round": 1,
+  "error": "card 0: out must be up, down, left or right"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "move": "jab",
+    "out": "right"
+   },
+   {
+    "at": "A1",
+    "move": "jab",
+    "out": "right"
+   }
+  ],
+  "round": 1,
+  "error": "card 1: A1 is used twice this round"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "move": "jab",
+    "out": "right"
+   },
+   {
+    "at": "B1",
+    "move": "jab",
+    "out": "right"
+   },
+   {
+    "at": "C1",
+    "move": "jab",
+    "out": "right"
+   },
+   {
+    "at": "D1",
+    "move": "jab",
+    "out": "right"
+   }
+  ],
+  "round": 2,
+  "error": "cards must be a list of up to 3 cards this round, at most 1 of them a gate"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "if": [
+     {
+      "test": "distance > ",
+      "go": "up"
+     }
+    ],
+    "else": "down"
+   }
+  ],
+  "round": 1,
+  "error": "card 0: distance compares with whole numbers or another number field, got ' '"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "if": [],
+    "else": "down"
+   }
+  ],
+  "round": 1,
+  "error": "card 0: if must be a list of 1 to 3 branches like {\"test\": \"distance <= 2\", \"go\": \"up\"}"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "if": [
+     {
+      "test": "distance > 2",
+      "go": "up"
+     }
+    ],
+    "else": "down"
+   },
+   {
+    "at": "A2",
+    "if": [
+     {
+      "test": "distance > 2",
+      "go": "up"
+     }
+    ],
+    "else": "down"
+   }
+  ],
+  "round": 1,
+  "error": "at most 1 gate per round"
+ },
+ {
+  "cards": "x",
+  "round": 1,
+  "error": "cards must be a list of up to 4 cards this round, at most 1 of them a gate"
+ },
+ {
+  "cards": [
+   1
+  ],
+  "round": 1,
+  "error": "card 0: must be an object"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "if": [
+     {
+      "test": "hello == 2",
+      "go": "up"
+     }
+    ],
+    "else": "down"
+   }
+  ],
+  "round": 1,
+  "error": "card 0: unknown field 'hello'; use one of beat, round, distance, lane_gap, my_air, opp_air, my_hp, opp_hp, hp_lead, my_power, opp_power, my_wall, opp_wall, my_last, opp_last, my_result, opp_result, opp_repeats, visits, opp_stunned"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "if": [
+     {
+      "test": "opp_last == fly_kick",
+      "go": "up"
+     }
+    ],
+    "else": "down"
+   }
+  ],
+  "round": 1,
+  "error": "card 0: opp_last: unknown move 'fly_kick'"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "move": "jab",
+    "out": "right",
+    "extra": 1
+   }
+  ],
+  "round": 1,
+  "error": "card 0: unknown keys ['extra']; a gate has at, if and else, a move has at, move, out and miss"
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "move": "jab",
+    "out": "right",
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+   }
+  ],
+  "round": 1,
+  "ok": [
+   {
+    "at": "A1",
+    "move": "jab",
+    "out": "right",
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxx",
+    "round": 1
+   }
+  ]
+ },
+ {
+  "cards": [
+   {
+    "at": "A1",
+    "move": "jab",
+    "out": "right",
+    "miss": "left",
+    "name": " ok "
+   }
+  ],
+  "round": 1,
+  "ok": [
+   {
+    "at": "A1",
+    "move": "jab",
+    "out": "right",
+    "miss": "left",
+    "name": "ok",
+    "round": 1
+   }
+  ]
+ },
+ {
+  "cards": [],
+  "round": 3,
+  "ok": []
+ }
+]
