@@ -8,12 +8,13 @@ export function simulate(mine, theirs, round = 1) {
   const you = cleanBoard(mine)
   const opponent = cleanBoard(theirs)
   if (!Number.isInteger(round) || round < 1 || round > ROUNDS) throw new BadCard(`round must be 1 to ${ROUNDS}`)
-  const { winner, ko, hp, beats } = runRound(you, opponent, round)
+  const { winner, ko, hp, beyond, beats } = runRound(you, opponent, round)
   return {
     result: winner === null ? 'draw' : winner === 'a' ? 'won' : 'lost',
     ko,
     your_hp: hp[0],
     opponent_hp: hp[1],
+    ...(beyond && { below_zero: { you: beyond[0], opponent: beyond[1] } }), // after a double knockout
     beats: beats.map(beat => {
       const { a, b, ...when } = withCells(beat, you, opponent)
       return { ...when, you: a, opponent: b }

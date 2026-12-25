@@ -16,6 +16,16 @@ export function stakes({ round, pot, ...match }, seat) {
   return `${pays} ${plural(left, 'wedge')} are left in the match. Without knockouts you need ${needs(lead)} of them to win it, the opponent ${needs(-lead)}. ${tie}`
 }
 
+/** "a win by knockout" and "a win" are any win. */
+const shorter = names =>
+  ['win', 'loss'].reduce(
+    (list, end) =>
+      list.includes(`a ${end}`) && list.includes(`a ${end} by knockout`)
+        ? [`any ${end}`, ...list.filter(name => !name.includes(end))]
+        : list,
+    names,
+  )
+
 function lastRound(lead, prize) {
   const ends = [
     ['a win by knockout', prize + KO_BONUS],
@@ -25,19 +35,22 @@ function lastRound(lead, prize) {
     ['a loss by knockout', -prize - KO_BONUS],
   ]
   const having = test => ends.filter(([, change]) => test(lead + change)).map(([name]) => name)
-  const say = (names, what) => (names.length ? [`${what}: ${names.join(', ')}.`] : [])
+  const say = (names, what) =>
+    names.length
+      ? [`${what} ${names.length === ends.length ? 'whatever happens' : `with ${shorter(names).join(' or ')}`}.`]
+      : []
   return [
     ...say(
       having(sum => sum > 0),
-      'You win the match with',
+      'You win the match',
     ),
     ...say(
       having(sum => sum === 0),
-      'Equal wedges after',
+      'The wedges are equal',
     ),
     ...say(
       having(sum => sum < 0),
-      'You lose it with',
+      'You lose it',
     ),
   ].join(' ')
 }

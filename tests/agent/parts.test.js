@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { MOVES, rules, simulate } from '../../src/engine/index.js'
+import { MOVES, improvise, rules, simulate } from '../../src/engine/index.js'
 import { fill, llmsText, promptText } from '../../src/agent/docs.js'
 import { beatLine } from '../../src/agent/beats.js'
 import { print } from '../../src/agent/print.js'
@@ -56,7 +56,7 @@ test('simulate names every idea and every reply, the safest idea first', () => {
 })
 
 test('simulate says which idea is wrong', () => {
-  assert.throws(() => trial({ cards: { good: [jab], bad: [{ ...jab, at: 'Z1' }] } }), /^BadCard: bad: card 0: bad cell/)
+  assert.throws(() => trial({ cards: { good: [jab], bad: [{ ...jab, at: 'Z1' }] } }), /^BadCard: bad: card 1: bad cell/)
   assert.throws(() => trial({ cards: jab }), /^BadCard: at: cards must be a list/)
   assert.throws(() => trial({ cards: {} }), /at least one idea/)
   assert.throws(() => trial({ card: [] }), /unknown keys card/)
@@ -74,10 +74,10 @@ test('stakes say what a round pays and what it takes to win', () => {
   )
   assert.match(
     at(6, 6, 3),
-    /You win the match with: a win by knockout, a win, a draw\. Equal wedges after: a loss\. You lose it with: a loss by knockout\./,
+    /You win the match with any win or a draw\. The wedges are equal with a loss\. You lose it with a loss by knockout\./,
   )
-  assert.match(at(6, 9, 1), /with: a win by knockout, a win, a draw, a loss, a loss by knockout\. Equal wedges: total/)
-  assert.match(at(6, 1, 9), /^This round pays 3 wedges, .* last one\. You lose it with: a win by knockout, a win,/)
+  assert.match(at(6, 9, 1), /You win the match whatever happens\. Equal wedges: total/)
+  assert.match(at(6, 1, 9), /^This round pays 3 wedges, .* last one\. You lose it whatever happens\./)
 })
 
 test('a waiting player sees nothing that could be taken for the new round', () => {
@@ -151,4 +151,17 @@ test('a fighter name makes a folder name', () => {
   assert.equal(slug('Gouda Vibes'), 'gouda-vibes')
   assert.equal(slug('../../etc'), 'etc')
   assert.equal(slug('...'), 'fighter')
+})
+
+test('after a double knockout the margin says how much further the other one fell', () => {
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const boards = Array.from({ length: 24 }, () => improvise([], 1, random))
+  const named = Object.fromEntries(boards.map((board, i) => [`b${i}`, board]))
+  const { ideas } = trial({ cards: named, opponent_cards: named, my_board: [], opponent_board: [], round: 1 })
+  const doubles = Object.values(ideas)
+    .flatMap(row => Object.values(row))
+    .filter(fight => fight.endsWith('double KO'))
+  assert.ok(doubles.some(fight => fight.startsWith('won')))
+  for (const fight of doubles) assert.match(fight, /^(won \+[1-9]|lost -[1-9]|draw 0)/)
 })

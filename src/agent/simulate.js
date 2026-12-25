@@ -52,7 +52,9 @@ function cleaned(name, hand, round) {
   }
 }
 
-const margin = ({ your_hp, opponent_hp }) => your_hp - opponent_hp
+/** After a double knockout, how much less this side fell below zero. That decides the round. */
+const margin = ({ your_hp, opponent_hp, below_zero: below }) =>
+  below ? below.opponent - below.you : your_hp - opponent_hp
 const fallen = ({ your_hp, opponent_hp }) => knockedOut(your_hp, opponent_hp)
 const cell = fight =>
   `${fight.result} ${margin(fight) > 0 ? '+' : ''}${margin(fight)}${{ both: ' double KO', you: ' KO', opponent: ' KO' }[fallen(fight)] ?? ''}`

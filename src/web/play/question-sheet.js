@@ -105,7 +105,7 @@ export function askForQuestion(text, number) {
     } catch (error) {
       if (write(now).length > MAX_TEST_LENGTH)
         return 'That is too long for one question. Choose fewer moves, or ask it in two.'
-      return named(error.message.replace(/^card 0: /, '')).replace(/^\w+ compares/, 'This compares')
+      return named(error.message.replace(/^card 1( \(\w+\))?: /, '')).replace(/^\w+ compares/, 'This compares')
     }
   }
 

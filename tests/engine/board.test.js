@@ -150,7 +150,7 @@ test('a clean board keeps the round of its cards and can be cleaned again', () =
   assert.deepEqual(cleanBoard(board), board)
   assert.equal(cleanBoard([move('A2', 'jab')])[0].round, 1)
   assert.throws(() => cleanBoard([...board, move('A2', 'jab')]), { message: 'a board is a list of up to 19 cards' })
-  assert.throws(() => cleanBoard([board[0], { ...board[1], at: 'Z9' }]), { message: /^card 1: bad cell 'Z9'/ })
+  assert.throws(() => cleanBoard([board[0], { ...board[1], at: 'Z9' }]), { message: /^card 2: bad cell 'Z9'/ })
 })
 
 test('improvised cards are always legal and begin at START', () => {

@@ -100,13 +100,14 @@ function cleanCard(card, round, taken = []) {
   return clean
 }
 
-/** Runs a check for the card with this number, and names the card if it fails. */
-function forCard(number, check) {
+/** Runs a check for one card of a list. If it fails, the message says which one: its place in the list, and its cell. */
+function forCard(card, index, check) {
   try {
     return check()
   } catch (error) {
-    if (error instanceof BadCard) throw new BadCard(`card ${number}: ${error.message}`)
-    throw error
+    if (!(error instanceof BadCard)) throw error
+    const at = card?.at
+    throw new BadCard(`card ${index + 1}${CELLS.includes(at) ? ` (${at})` : ''}: ${error.message}`)
   }
 }
 
@@ -118,7 +119,7 @@ export function cleanCards(cards, round = 1) {
   const clean = []
   cards.forEach((card, i) => {
     const taken = clean.map(other => other.at)
-    clean.push(forCard(i, () => cleanCard(card, round, taken)))
+    clean.push(forCard(card, i, () => cleanCard(card, round, taken)))
   })
   if (clean.filter(isGate).length > GATES) throw new BadCard(`at most ${GATES} gate per round`)
   return clean
@@ -134,7 +135,7 @@ export function cleanBoard(cards) {
   const limit = FIRST + EACH * (ROUNDS - 1)
   if (!Array.isArray(cards) || cards.length > limit) throw new BadCard(`a board is a list of up to ${limit} cards`)
   return cards.map((card, i) =>
-    forCard(i, () => {
+    forCard(card, i, () => {
       if (!isObject(card)) return cleanCard(card)
       const { round, ...rest } = card
       return cleanCard(rest, isRound(round) ? round : 1)

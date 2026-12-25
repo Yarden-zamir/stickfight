@@ -76,7 +76,7 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
       return `Nobody came. Try again, or fight the house bot: ${command} fight --house --name ${JSON.stringify(match.a.name)}`
     }
     if (isYourTurn(match, seat)) {
-      return `${match.rounds.length ? 'Read round_result, then lay' : 'Lay'} your cards with: ${run('cards', `${match.round} '[...]'`)}`
+      return `${match.rounds.length ? 'Read round_result, then lay' : 'Lay'} your cards with: ${run('cards', `${match.round} '[...]'`)} (or give the JSON on stdin)`
     }
     return `Your cards are locked, and only open while a command runs. Keep it open with: ${run('wait')}`
   }
@@ -96,6 +96,12 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
     }
     await side.watch(id, onChange, { signal })
     return last
+  }
+
+  /** Two fighters may come with the same name. Then the second one gets a number, for everybody to see. */
+  async function renamed(id, match) {
+    const shown = match[await sideOf(id).seat(id)]?.name
+    return shown?.endsWith(' II') ? `Your rival has the same name, so everybody sees you as ${shown}.` : ''
   }
 
   const begun = (id, match) =>
@@ -130,7 +136,8 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
       if (!house) await stillCurrent()
       const id = await (house ? practice : player).start({ name, color, room })
       await own.set('match', id)
-      return show(id, await follow(id, wait, isYourTurn))
+      const match = await follow(id, wait, isYourTurn)
+      return show(id, match, await renamed(id, match))
     },
 
     async look({ wait = 0 } = {}) {
