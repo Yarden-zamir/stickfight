@@ -146,7 +146,7 @@ export function tips(root, explain) {
   function show(el) {
     const n = levelOf(el); if (!el.isConnected || open[n]?.sig === sig(el)) return cut(n + 1); const side = el.closest('[data-s]')?.dataset.s || 'a', c = explain(el.dataset.t, el.dataset, side); if (!c) return; cut(n)
     const tip = document.createElement('div'); tip.className = 'tip'; tip.role = 'tooltip'; tip.id = 'tip' + ++seq; tip.dataset.level = n; tip.dataset.s = side
-    tip.innerHTML = `<div class="th ${c.kind ? 'k-' + c.kind : ''}">${c.art ? `<span class="ta">${c.art}</span>` : `<span class="opd ${c.who || ''}">${icon(c.icon)}</span>`}<b>${esc(c.title)}</b></div><div class="tb">${c.html}</div>`
+    tip.innerHTML = `<div class="th ${c.kind ? 'k-' + c.kind : ''}">${c.art ? `<span class="ta">${c.art}</span>` : `<span class="opd ${c.who || ''}">${icon(c.icon)}</span>`}<b>${esc(c.title)}</b><button class="bk" aria-label="${n ? 'Back' : 'Close'}">${n ? '‹' : '×'}</button></div><div class="tb">${c.html}</div>`
     const full = document.fullscreenElement; (full && full.contains(el) ? full : root).append(tip); el.setAttribute('aria-describedby', tip.id); el.classList.add('looked'); open.push({ el, tip, sig: sig(el) }); put(tip, el, n)
   }
   function put(tip, el, n) { // next to the element, or next to the card it opened from, so that both stay readable
@@ -162,7 +162,8 @@ export function tips(root, explain) {
     if (el) { const n = levelOf(el); if (pinned && !n) return; if (open[n]?.sig === sig(el)) return later(n + 1); later(n, 420); waiting = sig(el); opener = setTimeout(() => { clearTimeout(closer); waiting = ''; show(el) }, open.length ? 170 : 280) } else if (tip) later(+tip.dataset.level + 1, 420); else if (!pinned) later(0)
   })
   document.addEventListener('click', e => {
-    const el = e.target.closest?.('[data-t]'); waiting = ''; clearTimeout(opener); clearTimeout(closer); if (!el) { if (!e.target.closest?.('.tip')) cut(0); return }
+    const el = document.body.classList.contains('phone') && e.target.closest?.('.pipes .cd[data-t]') || e.target.closest?.('[data-t]'); waiting = ''; // fingers are wide: on a phone a tap means the whole card
+     clearTimeout(opener); clearTimeout(closer); if (e.target.closest?.('.bk')) return cut(+e.target.closest('.tip').dataset.level); if (!el) { if (!e.target.closest?.('.tip')) cut(0); return }
     if (el.matches('button:not(.tl),a,input,textarea,select')) return cut(0); show(el); pinned = true
   })
   document.addEventListener('focusin', e => { const el = e.target.closest?.('[data-t]'); if (el && el === e.target && el.matches(':focus-visible')) show(el); else if (!el && !e.target.closest?.('.tip')) cut(0) })

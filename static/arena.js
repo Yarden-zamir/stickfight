@@ -371,7 +371,7 @@ export function arena(mid, get) {
   // A gate shows its conditions in order; a move shows where the spark leaves. Matches from before the boards keep their old cards.
   // take: the way the spark went. Conditions above it were false, the ones below were never looked at.
   const branch = (c, take, saw) => exits(c).map(([w, go]) => `<div class="br w${w} ${String(take) === String(w) ? 'take' : ''}" data-b="${w}"><u>${w === 'else' ? 'E' : w + 1}</u>${w === 'else' ? '<span class="cond">else</span>' : rule.cond(c.if[w].test, take === 'else' || w <= take ? saw : null)}<s>${ARROW[go]}</s></div>`).join('')
-  const card = (c, i, cls = '', take, saw) => c.if ? `<div class="cd gate ${cls}" data-i="${i}" data-t="card" ${/show|dealt/.test(cls) ? '' : 'tabindex="0"'}><header><b>${icon('gate')}${c.name ? esc(c.name) : 'Gate'}</b><i>${c.at}</i></header><div class="brs">${branch(c, take, saw)}</div></div>`
+  const card = (c, i, cls = '', take, saw) => c.if ? `<div class="cd gate ${cls}" data-i="${i}" data-t="card" ${/show|dealt/.test(cls) ? '' : 'tabindex="0"'}><header><b>${icon('gate')}${c.name ? esc(c.name) : '<span class="gn">Gate</span>'}</b><i>${c.at}</i></header><div class="brs">${branch(c, take, saw)}</div></div>`
     : !c.at ? oldCard(c, i, cls) : `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" data-t="card" ${/show|dealt/.test(cls) ? '' : 'tabindex="0"'}>${head(c)}${art(c.move)}${rule.stats(c.move)}<footer>${c.miss ? `<span class="ok">✓${ARROW[c.out]}</span><span class="ko">✗${ARROW[c.miss]}</span>` : `<span>then ${ARROW[c.out]}</span>`}<u>R${c.round}</u></footer></div>`
 
   /* ---------- what the rule cards say about this match ---------- */
@@ -410,7 +410,7 @@ export function arena(mid, get) {
   async function poll() {
     try {
       M = await get(`/api/match/${mid}/replay`)
-      for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, s === 'b' ? apart(M.a.color, M.b.color) : M.a.color); $('n' + s).textContent = M[s].name }
+      for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, s === 'b' ? apart(M.a.color, M.b.color) : M.a.color); $('n' + s).textContent = M[s].name; $('v2' + s).textContent = short(s) }
       document.title = M.b ? `${M.a.name} vs ${M.b.name} | The Big Cheese` : 'The Big Cheese'
       const tabs = M.rounds.length + M.status; if ($('jump').dataset.k !== tabs) $('jump').dataset.k = tabs, $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}" data-t="round" aria-label="Round ${i + 1}">${i + 1}</button>`).join('') + (M.status === 'done' ? `<button data-i="end" data-t="crown" aria-label="Finale">${icon('crown')}</button>` : ''); mark()
       if (phase === 'wait') { if (M.rounds.length > ri) begin(ri); else if (M.status === 'done') ending() }
@@ -554,9 +554,21 @@ if (touch(e)) {
     const tags = [e.move === 'scrap' && tag('start', reason(s, e)), e.flank && tag('flank', 'flank', 'up'), e.dive && tag('dive', 'dive', 'up'), v.splat && tag('wall', 'into the wall', 'up'), e.move === 'scrap' && e.result === 'hit' && tag('stamina', '+2 stamina', 'up'), e.limit && tag('limit', 'limit break', 'up'), e.stunned && tag('stunned', 'down next beat', 'dn'), e.boo && `<span class="tg dn"><span data-t="crowd">crowd</span>${booed(n, s, e.boo)}</span>`, r.ko && n === r.beats.length - 1 && e.hp <= 0 && tag('ko', 'K.O.', 'dn')].filter(Boolean)
     return `<div class="en ${s}" data-s="${s}"><span class="mvi k-${KIND[e.move] || 'move'}" data-t="${e.move === 'stunned' ? 'stunned' : 'move:' + e.move}">${art(e.move === 'stunned' ? 'kneel' : e.move)}</span><div><b>${term(e.move)}</b> <span class="wh">${what}</span>${tags.length ? `<div class="tgs">${tags.join('')}</div>` : ''}</div><span class="lh" data-t="f:my_hp">${icon('hp')}${e.hp}</span></div>`
   }
+  /** Health of both fighters after every beat you have watched. Solid is the left fighter, dashed the right one, so color is never needed to tell them apart. */
+  function graph(r, at, cur, W, H, mini) {
+    const n = Math.max(16, at.length), L = mini ? 2 : 34, R = mini ? 2 : Math.min(150, W * .27), T = mini ? 3 : 14, B = mini ? 3 : 24, x = i => L + (W - L - R) * i / n, y = v => T + (H - T - B) * (1 - v / 100), hp = s => [100, ...at.map(b => b[s].hp)], line2 = s => hp(s).map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join('')
+    const lines = SIDES.map(s => `<path class="ln ${s}" d="${line2(s)}"/>`).join(''); if (mini) return `<svg width="${W}" height="${H}" aria-hidden="true"><path class="ax" d="M${L} ${H - 1.5}H${W - R}"/>${lines}</svg>`
+    const ends = SIDES.map(s => ({ s, v: hp(s).at(-1), y: y(hp(s).at(-1)) })); { const [p, q] = ends, near = 17 - Math.abs(p.y - q.y); if (near > 0) { const up = p.y <= q.y ? p : q, dn = up === p ? q : p; up.y -= near / 2; dn.y += near / 2; if (up.y < T + 2) { dn.y += T + 2 - up.y; up.y = T + 2 } if (dn.y > H - B) { up.y -= dn.y - H + B; dn.y = H - B } } }
+    const hits = SIDES.flatMap(s => at.map((b, i) => { const lost = hp(s)[i] - b[s].hp; return lost > 0 ? `<circle class="pt ${s}" cx="${x(i + 1)}" cy="${y(b[s].hp)}" r="${lost >= 18 ? 6 : 4}"/>` : '' })).join('')
+    return `<svg width="${W}" height="${H}" role="img" aria-label="Health after each beat. ${SIDES.map(s => `${esc(F[s].name)}: ${hp(s).join(', ')}`).join('. ')}">
+      <rect class="hotz" x="${x(12)}" y="${T}" width="${x(n) - x(12)}" height="${H - T - B}"/><text class="zl" x="${x(12) + 5}" y="${T + 12}">Meltdown</text>${[0, 50, 100].map(v => `<path class="${v ? 'gr' : 'ax'}" d="M${L} ${y(v)}H${x(n)}"/><text class="tk" x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}${Array.from({ length: n }, (_, i) => i + 1).filter(i => i === 1 || i % 4 === 0).map(i => `<text class="tk" x="${x(i)}" y="${H - 7}" text-anchor="middle">${i}</text>`).join('')}
+      ${cur >= 0 && cur < at.length ? `<path class="cur" d="M${x(cur + 1)} ${T}V${H - B}"/>` : ''}${lines}${hits}${ends.map(e => `<path class="key ${e.s}" d="M${x(at.length) + 9} ${e.y}h16"/><text class="nl" x="${x(at.length) + 30}" y="${e.y + 4.500}"><tspan class="vl">${e.v}</tspan> ${esc(short(e.s).slice(0, 13))}</text>`).join('')}
+      ${at.map((_, i) => `<rect class="hitb" data-t="beat" data-b="${i}" x="${x(i + .5)}" y="0" width="${x(1) - x(0)}" height="${H}"/>`).join('')}</svg>`
+  }
   /** The fight log: every beat you have watched, the newest on top. */
   function logs() {
-    const r = M.rounds[ri], seen = watched[ri] ?? -1, box = $('log'), k = [ri, seen, bi, phase === 'intro', phase === 'outro'].join(); if (box.dataset.k === k) return; box.dataset.k = k; const list = box.querySelector('.rows'), was = list.scrollHeight, top = list.scrollTop, at = r.beats.slice(0, seen + 1)
+    const r = M.rounds[ri], seen = watched[ri] ?? -1, box = $('log'), open = box.classList.contains('open'), k = [ri, seen, bi, phase === 'intro', phase === 'outro', open, box.clientWidth, F.a.color].join(); if (box.dataset.k === k) return; box.dataset.k = k; const list = box.querySelector('.rows'), was = list.scrollHeight, top = list.scrollTop, at = r.beats.slice(0, seen + 1), cur = phase === 'intro' ? -1 : bi
+    box.querySelector('.spark2').innerHTML = graph(r, at, cur, 128, 30, true); if (open) box.querySelector('.graph').innerHTML = graph(r, at, cur, Math.max(280, box.querySelector('.graph').clientWidth), 190)
     box.querySelector('.tot').innerHTML = SIDES.map(s => { const best = at.reduce((m, b) => b[s].dmg > (m?.[s].dmg || 0) ? b : m, null); return `<span data-s="${s}"><i class="dot2 ${s}"></i> ${esc(short(s))}: <b>${at.reduce((n, b) => n + b[s].dmg, 0)}</b> damage${best ? `, best ${term(best[s].move)}${hurt(at.indexOf(best), s, best[s].dmg)}` : ''}</span>` }).join('')
     list.innerHTML = at.map((b, n) => `<div class="lg ${n === bi && phase !== 'outro' && phase !== 'intro' ? 'now' : ''} ${b.heat ? 'hot' : ''}">${entry(r, n, 'a')}<button data-b="${n}" data-t="beat" aria-label="Go to beat ${n + 1}">${n + 1}</button>${entry(r, n, 'b')}</div>`).reverse().join('') || '<p class="none">Every blow shows up here as it lands.</p>'; if (top > 4) list.scrollTop = top + list.scrollHeight - was
   }
@@ -762,7 +774,7 @@ if (touch(e)) {
   }
   function view(dt) {
     const asp = camera.aspect, half = Math.tan(camera.fov * Math.PI / 360), a = F.a.P, b = F.b.P, mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, up = Math.max(a.y, b.y), gap = Math.hypot(a.x - b.x, a.z - b.z), depth = Math.abs(a.z - b.z); let ang = Math.sin(clock * .23) * .22, dist, high = 3, k = 3.2
-    dist = Math.max(9.4 + up * 1.7, (gap + 7) / (2 * half * asp)); wantL.set(mx, 2.05 + up * .42, mz)
+    dist = Math.max(9.4 + up * 1.7, (gap + (asp < 1 ? 4.8 : 7)) / (2 * half * asp)); wantL.set(mx, 2.05 + up * .42, mz)
     if (phase === 'intro') { k = 5; const s = t < 1.35 ? 'a' : t < 2.7 ? 'b' : null; if (s) { const f = F[s]; if (!cued['i' + s]) { cued['i' + s] = 1; camP.set(f.P.x + f.face * 5.2, 1.2, 4.6); camL.set(f.P.x, 2.4, 0) } wantP.set(f.P.x + f.face * 4, 1.9, 5.2 * Math.max(1, 1.1 / asp)); wantL.set(f.P.x + f.face * .4, 1.7, 0); return go(dt, 1.2) } if (!cued.wide) { cued.wide = 1; camP.set(mx + 7, 7, dist * .9) } }
     else if (phase === 'beat' || phase === 'route') {
       const both = clash(), fo = SIDES.find(s => F[s].ev?.move === 'fondue')
@@ -868,9 +880,27 @@ if (touch(e)) {
   const flashIcon = v => { const el = $('blink'); el.innerHTML = icon(v ? 'pause' : 'play'); el.className = ''; void el.offsetWidth; el.className = 'go' }
   const toggle = () => { if (held) return nextTurn(); pause(!paused); flashIcon(paused) }
   $('pp').onclick = toggle; $('pv').onclick = back; $('nx').onclick = ahead; $('cv').onclick = toggle
-  $('spd').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v) }; $('tbt').onclick = () => setTurns(!turns)
+  $('spd').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(phone.matches && b.classList.contains('on') ? SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] : +b.dataset.v) }; $('tbt').onclick = () => setTurns(!turns)
   setSpeed(SPEEDS.includes(+keep('pace')) ? +keep('pace') : 1); setTurns(keep('turns') === '1')
-  $('log').onclick = e => { const b = e.target.closest('button[data-b]'); if (b) goTo(ri, +b.dataset.b) }
+  const unfold = v => { $('log').classList.toggle('open', v); $('logb').setAttribute('aria-expanded', v); keep('log', v ? 1 : 0) }; unfold(keep('log') === '1')
+  $('log').onclick = e => { const b = e.target.closest('button[data-b],rect[data-b]'); if (b) goTo(ri, +b.dataset.b); else if (e.target.closest('#logb')) unfold(!$('log').classList.contains('open')) }
+
+  /* ---------- phones: the fight in the middle, each board on its fighter's side ---------- */
+  const phone = matchMedia('(max-width:800px),(max-height:500px) and (pointer:coarse)'), views = $('views'); let view3 = 0, drag = null, swiped = 0 // 1 is the left board, 0 the fight, -1 the right board
+  function slide(p, ms = 0) { stage.style.setProperty('--p', p); stage.style.setProperty('--ms', ms + 'ms'); stage.classList.toggle('wing', Math.abs(p) > .5) }
+  function look(v, ms = 260) { view3 = v; slide(v, ms); views.querySelectorAll('button').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }); for (const [s, q] of [['a', 1], ['b', -1]]) $('d' + s).inert = phone.matches && v !== q }
+  function fit() { // the same two boards live under the fight on a big screen and beside it on a phone
+    const on = phone.matches; document.body.classList.toggle('phone', on); for (const s of SIDES) (on ? stage : document.querySelector('.decks')).append($('d' + s)); look(0, 0); resize()
+  }
+  phone.addEventListener('change', fit); views.onclick = e => { const b = e.target.closest('button'); if (b) look(+b.dataset.v) }
+  stage.addEventListener('pointerdown', e => { if (phone.matches && e.isPrimary) drag = { x: e.clientX, y: e.clientY, t: performance.now(), on: false } })
+  stage.addEventListener('pointermove', e => {
+    if (!drag || !e.isPrimary) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.on) { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) return drag = null; if (Math.abs(dx) < 10) return; drag.on = true; stage.setPointerCapture(e.pointerId); hints.close() }
+    const p = view3 + dx / stage.clientWidth; slide(Math.abs(p) > 1 ? Math.sign(p) * (1 + (Math.abs(p) - 1) * .12) : p) // the board follows the finger and resists at the end
+  })
+  const drop = e => { if (!drag?.on) return drag = null; const dx = e.clientX - drag.x, fast = Math.abs(dx) / (performance.now() - drag.t) > .45, go = Math.abs(dx) > stage.clientWidth * .28 || fast ? Math.sign(dx) : 0; swiped = performance.now(); drag = null; keep('swiped', 1); look(cl(view3 + go, -1, 1), 220); if (go) navigator.vibrate?.(8) }
+  stage.addEventListener('pointerup', drop); stage.addEventListener('pointercancel', () => { if (drag?.on) look(view3, 200); drag = null }); stage.addEventListener('click', e => { if (performance.now() - swiped < 350) { e.stopPropagation(); e.preventDefault() } }, true)
+  fit(); if (phone.matches && !calm && !keep('swiped')) setTimeout(() => { if (view3 || drag) return; slide(.16, 380); setTimeout(() => !view3 && !drag && slide(-.16, 520), 620); setTimeout(() => !view3 && !drag && slide(0, 380), 1300) }, 4200) // shows once that there is something on both sides
   $('track').onclick = e => { const b = e.target.closest('button'); if (b && M.rounds[ri].beats[+b.dataset.b]) goTo(ri, +b.dataset.b) }
   $('jump').onclick = e => { const b = e.target.closest('button'); if (!b) return; line(''); b.dataset.i === 'end' ? ending() : begin(+b.dataset.i); pause(false) }
   const label = () => { const live = sound.on && sound.running; $('snd').innerHTML = icon(live ? 'sound' : 'mute'); $('snd').setAttribute('aria-label', live ? 'Mute' : 'Turn sound on'); $('snd').classList.toggle('on', live); $('tap').hidden = !sound.on || live; $('mus').classList.toggle('on', sound.songs); $('mus').setAttribute('aria-pressed', sound.songs); $('vol').value = sound.volume }
