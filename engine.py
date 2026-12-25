@@ -4,14 +4,14 @@ import functools, operator, re
 ROUNDS, BEATS, HP, MAX_ST, START_ST, REGEN = 6, 16, 100, 10, 4, 2
 HEAT = [1.5, 2, 2.5, 3]  # meltdown: every blow, counter and boo of the last beats is multiplied
 OVERTIME, OVERHEAT = 4, 4  # nobody down after the last beat: up to this many more, at this multiplier
-HOT_PATIENCE = 0       # the crowd wants a finish: during the meltdown it throws at the first passive beat
+HOT_PATIENCE = 1       # the crowd wants a finish: during the meltdown it forgives one passive beat, in overtime none
 CARDS_PER_ROUND, MAX_CONDS, ARENA = 3, 3, 12
 WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
 WALL_SPLAT = 5
 COUNTER = 14           # damage of a parry
 NIBBLE = 18
-PATIENCE, BOO = 2, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage
+PATIENCE, BOO = 3, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage. It never knocks anyone out
 SCRAP_ST = 2          # stamina a scrap gives back when it lands. With 3, boards that live off START beat all others
 WASTED_REGEN = 0      # stamina regained on a beat where a parry catches nothing
 STALE = 0.75
@@ -269,6 +269,11 @@ def calc(ev, base, by, most):
     return d
 
 
+def patience(beat):
+    """How many passive beats in a row the crowd forgives at this point of the round."""
+    return PATIENCE if heat(beat) == 1 else HOT_PATIENCE if beat <= BEATS else 0
+
+
 def heat(beat):
     return 1 if beat <= BEATS - len(HEAT) else HEAT[beat - BEATS + len(HEAT) - 1] if beat <= BEATS else OVERHEAT
 
@@ -400,9 +405,13 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 me.passive = 0  # an attack that reached the opponent, or a parry that worked
             elif mv[i] != "stunned":
                 me.passive += 1
-                if me.passive > (PATIENCE if hot == 1 else HOT_PATIENCE):
-                    ev[i]["boo"] = round(BOO * hot)
-                    hurt[i] += ev[i]["boo"]
+                if me.passive > patience(beat):
+                    boo = min(round(BOO * hot), me.hp - hurt[i] - 1)
+                    if boo > 0:  # cheese stings, but only a fighter can knock a fighter out
+                        ev[i]["boo"] = boo
+                        hurt[i] += boo
+            if me.passive:  # the mood of the crowd: passive beats in a row, and how many it will forgive on the next beat
+                ev[i].update(stall=me.passive, patience=patience(beat + 1))
             me.hp -= hurt[i]
             me.total += ev[i]["dmg"]
             if mv[i] == "nibble":
@@ -444,5 +453,5 @@ def rules():
         scrap_stamina=SCRAP_ST, wedges_by_round=WEDGES, ko_bonus=KO_BONUS, wall_splat=WALL_SPLAT, patience=PATIENCE, boo=BOO,
         start=dict(hp=HP, stamina=START_ST, max_stamina=MAX_ST, regen_per_beat=REGEN, distance=4, arena=ARENA + 1, lanes=2 * LANE + 1),
         power=dict(start="round - 1", max=MAX_POWER, damage_per_level=POWER_HIT, limit_break_hp=LIMIT_HP, limit_break_power=LIMIT_POWER, limit_break_stamina=LIMIT_ST), max_hit=MAX_HIT,
-        meltdown=dict(first_beat=BEATS - len(HEAT) + 1, damage=HEAT, patience=HOT_PATIENCE, overtime_beats=OVERTIME, overtime_damage=OVERHEAT),
+        meltdown=dict(first_beat=BEATS - len(HEAT) + 1, damage=HEAT, patience=HOT_PATIENCE, overtime_patience=0, overtime_beats=OVERTIME, overtime_damage=OVERHEAT),
         moves=MOVES, fields=FIELDS, operators=["==", "!=", "<", "<=", ">", ">=", "in"])

@@ -1,7 +1,7 @@
 // Every sound is synthesised here. No samples, no downloads.
 // Rule: nothing short, high and repeated. Rhythm comes from drums below 200 Hz, never from clicks or hi-hats.
 // Who may be heard over whom. While a sound rings, one rank below is played softly and anything lower stays silent.
-const RANK = { ko: 5, win: 4, decision: 4, impact: 3, parry: 3, wall: 3, beam: 3, tap: 2, block: 2, thud: 2, power: 2, boo: 2, charge: 2, fight: 2, gong: 2, eat: 2, dragon: 2, swing: 1, dash: 1, blast: 1, vanish: 1, cheer: 1, ooh: 1 }
+const RANK = { ko: 5, win: 4, decision: 4, impact: 3, parry: 3, wall: 3, beam: 3, tap: 2, block: 2, thud: 2, power: 2, boo: 2, splat: 2, grumble: 1, charge: 2, fight: 2, gong: 2, eat: 2, dragon: 2, swing: 1, dash: 1, blast: 1, vanish: 1, cheer: 1, ooh: 1 }
 const RINGS = { ko: 1.5, win: 2, decision: 1.6, parry: .45, wall: .6, beam: .7, block: .15, thud: .15, power: .5, boo: .5, eat: .5, gong: .4, fight: .4 }
 const HEAVY = new Set(['impact', 'tap', 'block', 'parry', 'wall', 'thud', 'ko'])
 const saved = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } } // storage can be blocked
@@ -81,6 +81,8 @@ export function createSound(ctx) {
       tone(250 * k, 48 * k, len, { v: .85 + h * .5, a: .001 }); tone(82 * k, 27, .2 + h * .75, { v: .45 + h * .8, a: .003, echo: h > .35 ? .5 : 0 })
       if (h > .35) { hiss(900, 55, .35 + h * .7, { type: 'lowpass', v: .4 + h * .5, a: .003, echo: true }); for (let i = 0; i < 1 + h * 4; i++) drum(48 + Math.random() * 40, .13, .22 + h * .2, .16 + Math.random() * .4) } // the ground answers
     },
+    splat({ h = .5 } = {}) { const k = vary(1, .15); hiss(1500 * k, 180, .1 + h * .12, { type: 'lowpass', v: .3 + h * .25, a: .002 }); tone(260 * k, 70, .12 + h * .08, { type: 'triangle', v: .3 + h * .2, a: .002 }) },
+    grumble({ h = .5 } = {}) { for (let i = 0; i < 6; i++) { const f = 78 + Math.random() * 46; tone(f, f * (.86 + h * .2), .5, { type: 'sawtooth', v: .02 + h * .025, a: .1, lp: 300 + h * 200, at: Math.random() * .22 }) } if (h > .9) for (const at of [0, .24, .48]) tone(74, 44, .14, { v: .3, a: .002, at }) },
     tap() { const k = vary(1, .12); tone(210 * k, 62, .075, { v: .6, a: .001 }); hiss(950 * k, 260, .05, { type: 'lowpass', v: .5, a: .002 }) },
     swing({ h = .3, d = .18 } = {}) { const x = Math.min(.5, d); hiss(vary(240), 700 + h * 1100, x, { v: .15 + h * .3, q: 1.1, a: x * .72 }); if (h > .5) tone(60, 130, x, { type: 'sawtooth', v: .12, a: x * .8, lp: 420 }) },
     dash() { hiss(260, 2200, .24, { v: .24, q: 1.1, a: .05 }); tone(110, 330, .2, { type: 'triangle', v: .08 }) },

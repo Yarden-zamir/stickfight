@@ -43,14 +43,22 @@ class Engine(unittest.TestCase):
 
     def test_crowd_punishes_stalling(self):
         r = E.run_round([C("block"), C("charge"), C("charge")], [C("block"), C("charge"), C("charge")])["beats"]
-        self.assertEqual([k["a"].get("boo", 0) for k in r[:4]], [0, 0, E.BOO, E.BOO])
-        self.assertEqual(r[3]["a"]["hp"], E.HP - 2 * E.BOO)
+        self.assertEqual([k["a"].get("boo", 0) for k in r[:5]], [0, 0, 0, E.BOO, E.BOO])
+        self.assertEqual([(k["a"]["stall"], k["a"]["patience"]) for k in r[:4]], [(1, 3), (2, 3), (3, 3), (4, 3)])
+        self.assertEqual(r[4]["a"]["hp"], E.HP - 2 * E.BOO)
+        self.assertEqual([E.patience(b) for b in (12, 13, 16, 17)], [3, 1, 1, 0])
         # A blocked attack still counts as fighting, the blocker is the one who stalls.
         r = E.run_round([C("cheese_throw", "beat in 1,3"), C("jab")], [C("block"), C("charge")])["beats"]
         self.assertFalse(any("boo" in k["a"] for k in r[:4]))
         # The crowd spoils a snack.
-        r = beat([C("nibble", "beat == 3"), C("charge"), C("dodge")], [C("charge"), C("dodge")], 2)["a"]
+        r = beat([C("nibble", "beat == 4"), C("charge"), C("dodge")], [C("charge"), C("dodge")], 3)["a"]
         self.assertEqual((r["result"], r["boo"]), ("interrupted", E.BOO))
+
+    def test_cheese_never_knocks_out(self):
+        for n in range(1, 7):
+            r = E.run_round([C("charge"), C("dodge")], [C("charge"), C("dodge")], n)
+            self.assertFalse(r["ko"])
+            self.assertGreater(min(k[s]["hp"] for k in r["beats"] for s in "ab"), 0)
 
     def test_nobody_stands_still(self):
         r = E.run_round([], [])["beats"]
@@ -82,7 +90,7 @@ class Engine(unittest.TestCase):
         self.assertLessEqual(len(r["beats"]), E.BEATS + E.OVERTIME)
         self.assertEqual({k["beat"]: k.get("heat") for k in r["beats"] if k["beat"] in (12, 13)}.get(12), None)
         r = E.run_round([C("block"), C("dodge"), C("nibble")], [C("block"), C("dodge"), C("nibble")])
-        self.assertFalse(any(k[s].get("boo", 0) not in (0, *(round(E.BOO * E.heat(k["beat"])) for _ in "x")) for k in r["beats"] for s in "ab"))
+        self.assertFalse(any(k[s].get("boo", 0) > round(E.BOO * E.heat(k["beat"])) for k in r["beats"] for s in "ab"))
 
     def test_double_knockout_has_a_winner(self):
         import random, grid as G

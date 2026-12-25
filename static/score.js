@@ -46,8 +46,8 @@ export function compose(b, p, seed) {
     free = time
   }
   for (const s of S) if (b[s].result === 'parry') { const o = other(s), t = (at[o] ?? START) + sec(b[o].move === 'cheese_throw' ? .34 : .17), wall = b[o].splat ? 5 : 0; list.push({ t, by: s, to: o, move: 'parry', limb: R, part: H, side: -1, i: 0, of: 1, last: true, kind: 'hit', n: b[s].dmg - wall, total: b[s].dmg - wall, launch: false, counter: true }); if (wall) list.push({ t: t + .1, by: s, to: o, move: 'parry', kind: 'wall', n: wall, total: wall, i: 0, of: 1, last: true }) }
-  for (const s of S) if (b[s].boo) { const t = Math.max(START, ...list.map(c => c.t)) + .06; split(b[s].boo, [1, 1, 2]).forEach((n, i, all) => list.push({ t: t + i * .055, by: 'crowd', to: s, move: 'boo', part: i % 2 ? B : H, side: i % 2 ? 1 : -1, kind: 'boo', n, total: b[s].boo, i, of: all.length, last: i === all.length - 1 })) }
+  for (const s of S) if (b[s].boo) { const t = Math.max(START + .04, ...list.map(c => c.t)) + .06; split(b[s].boo, [1, 1, 2]).forEach((n, i, all) => list.push({ t: t + i * .075, by: 'crowd', to: s, move: 'boo', part: i % 2 ? B : H, side: i % 2 ? 1 : -1, kind: 'boo', n, total: b[s].boo, i, of: all.length, last: i === all.length - 1 })) }
   list.sort((x, y) => x.t - y.t); for (const s of S) { const mine = list.filter(c => c.to === s && c.n > 0); if (mine.length) mine.at(-1).ends = true }
   const lastT = Math.max(START, ...list.map(c => c.t)), flying = Math.max(0, ...list.filter(c => c.launch).map(c => c.t + LAND + .1)), quiet = !list.length
-  return { list, at, first: order[0], both: both && !beams, last: lastT, end: Math.max(quiet ? .52 : lastT + (list.some(c => c.last && c.total >= BIG) ? .24 : .17), flying, list.some(c => c.kind === 'boo') ? lastT + .2 : 0) }
+  return { list, at, first: order[0], both: both && !beams, last: lastT, end: Math.max(quiet ? .52 : lastT + (list.some(c => c.last && c.total >= BIG) ? .24 : .17), flying, list.some(c => c.kind === 'boo') ? lastT + .24 : 0) }
 }
