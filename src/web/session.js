@@ -99,8 +99,9 @@ export async function begin(room) {
   location.href = `/m/${id}`
 }
 
+/** Sixteen letters, because the check value of a room is public and a short name can be guessed from it. */
 export const newRoom = () => {
-  const letters = crypto.getRandomValues(new Uint8Array(8))
+  const letters = crypto.getRandomValues(new Uint8Array(16))
   return `cheese-${Array.from(letters, n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('')}`
 }
 export const roomLink = room => `${location.origin}/?room=${encodeURIComponent(room)}`

@@ -57,6 +57,13 @@ export async function openMatch(id) {
   let shown = null // how many rounds the player has watched or skipped
   let previewing = false
 
+  /** Takes an open match back. If a rival came in at the same moment, the match is on and comes back `live`. */
+  async function stopWaiting() {
+    const next = await player.cancel(id)
+    shared.push(next)
+    return next
+  }
+
   const builder = createBuilder({
     el,
     me,
@@ -73,6 +80,7 @@ export async function openMatch(id) {
         shared.push(next)
         return next
       },
+      cancel: stopWaiting,
     },
     onPreview(round) {
       previewing = !!round
@@ -117,7 +125,10 @@ export async function openMatch(id) {
       stage.skip?.()
       return seenAll()
     }
-    if (bot !== undefined) return begin(null)
+    if (bot !== undefined) {
+      const next = await stopWaiting().catch(() => null)
+      return next?.status === 'live' ? undefined : begin(null)
+    }
     if (share !== undefined)
       return navigator
         .share({ title: 'The Big Cheese', text: 'Fight me for the Big Cheese', url: roomLink(room) })

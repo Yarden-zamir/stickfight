@@ -384,13 +384,14 @@ export function createBuilder({
     const dialog = document.createElement('dialog')
     dialog.className = 'question small'
     const waiting = match.status === 'waiting'
-    dialog.innerHTML = `<form method="dialog"><h2>${waiting ? 'Leave the ring?' : 'Give up this fight?'}</h2><p>${waiting ? 'Nobody has come yet, so nothing is lost.' : `${esc(rival())} gets the Big Cheese.`}</p><footer><button value="">Keep fighting</button><button value="quit" class="danger">${waiting ? 'Leave' : 'Give up'}</button></footer></form>`
+    dialog.innerHTML = `<form method="dialog"><h2>${waiting ? 'Leave the ring?' : 'Give up this fight?'}</h2><p>${waiting ? 'Nobody has come yet, so nothing is lost.' : `<bdi>${esc(rival())}</bdi> gets the Big Cheese.`}</p><footer><button value="">Keep fighting</button><button value="quit" class="danger">${waiting ? 'Leave' : 'Give up'}</button></footer></form>`
     dialog.addEventListener('keydown', event => event.stopPropagation())
     dialog.addEventListener('close', async () => {
       dialog.remove()
       if (dialog.returnValue !== 'quit') return
       try {
-        const next = await player.quit(match.match)
+        const next = waiting ? await player.cancel(match.match) : await player.quit(match.match)
+        if (waiting && next?.status === 'live') state.flash = 'A rival has just come in. The fight is on.'
         if (next) update(next)
       } catch (error) {
         state.flash = `That did not work: ${error.message}`

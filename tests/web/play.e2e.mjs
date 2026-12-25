@@ -346,6 +346,7 @@ const stories = {
     if (site) {
       const id = first.split('/m/')[1]
       for (const row of site.rows) if (row.data.match === id) row.createdAt -= 6 * 60_000
+      await who.page.reload() // an open page reads only new rows, so it would not notice
       await who.page.waitForFunction(url => location.href !== url, { timeout: 15_000 }, first)
       await who.alone()
       assert.equal(await who.text('.strip output'), link, 'the link that was sent still works')

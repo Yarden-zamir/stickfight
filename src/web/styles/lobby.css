@@ -227,7 +227,7 @@ pre {
 /* Fights and champions */
 .row0 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 84px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 10px;
   align-items: center;
   min-height: 48px;
@@ -244,6 +244,11 @@ pre {
 }
 .row0 > :nth-child(3) {
   text-align: right;
+}
+/* A fight that is still on says so below. */
+.row0 .tag:last-child {
+  grid-column: 1 / 4;
+  justify-self: center;
 }
 .row0 .dot {
   vertical-align: -1px;
@@ -322,18 +327,6 @@ pre {
   }
   .hero p {
     line-height: 1.4;
-  }
-  .row0 {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  }
-  .row0 .tag:last-child {
-    display: none;
-  }
-  .row0 .tag.live:last-child,
-  .row0 .tag.waiting:last-child {
-    display: block;
-    grid-column: 1 / 4;
-    justify-self: start;
   }
   #sw {
     justify-content: space-between;

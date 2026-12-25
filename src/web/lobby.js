@@ -1,11 +1,12 @@
 // The front door: who you are, whom you fight, and what others are fighting.
-import { cleanColor, isName, replay, verify } from '../game/protocol.js'
+import { cleanColor, isName } from '../game/protocol.js'
 import { copyText, promptFor } from './prompt.js'
 import { esc, icon } from './rules.js'
-import { COLORS, begin, fighter, fights, isLocal, ledger, mine, newRoom, practice, saveFighter } from './session.js'
+import { COLORS, begin, fighter, fights, isLocal, mine, newRoom, practice, saveFighter, source } from './session.js'
 
 const $ = id => document.getElementById(id)
 const SHOWN = 12
+const HOUSE = 'House Rat'
 
 export function openLobby() {
   const invited = new URLSearchParams(location.search).get('room')?.trim().slice(0, 32) || null
@@ -145,21 +146,6 @@ async function readArchive() {
   return answer.json()
 }
 
-/** Matches of the ledger as the arena sees them. Junk rows give null and vanish. */
-async function readRecent() {
-  const groups = await ledger.recent()
-  const matches = await Promise.all(
-    groups.map(async ({ rows }) => {
-      try {
-        return replay(await verify(rows), { now: ledger.now() })
-      } catch {
-        return null
-      }
-    }),
-  )
-  return matches.filter(Boolean)
-}
-
 function follow(invited) {
   let all = false
   const draw = async () => {
@@ -167,7 +153,7 @@ function follow(invited) {
       archive = undefined
       return { matches: [], champions: [], demos: [], failed: true }
     })
-    const [old, recent] = await Promise.all([archive, readRecent().catch(() => null)])
+    const [old, recent] = await Promise.all([archive, source.recent().catch(() => null)])
     resume(recent || [])
     if (!invited) strangers(recent)
     const known = new Set(old.matches.map(match => match.match))
@@ -178,7 +164,8 @@ function follow(invited) {
         match.reason !== 'nobody came' &&
         match.reason !== 'cancelled',
     )
-    const list = [...fresh, ...old.matches]
+    // Fights against the house stay reachable by their link, but they are practice and nothing to watch.
+    const list = [...fresh, ...old.matches.filter(match => match.b?.name !== HOUSE)]
     $('fights').innerHTML =
       list
         .slice(0, all ? list.length : SHOWN)
@@ -204,15 +191,15 @@ const dot = color => `<span class="dot" style="background:${/^#[0-9a-f]{6}$/i.te
 
 function fightRow(match) {
   const { a, b, status } = match
-  const state = status === 'done' ? 'done' : status === 'live' ? `round ${Number(match.round)}` : 'waiting'
-  return `<a class="row0" href="/m/${encodeURIComponent(match.match)}"><b>${dot(a.color)}${esc(a.name)}</b><span class="tag">${Number(a.cheese) || 0} : ${Number(b?.cheese) || 0}</span><b>${b ? esc(b.name) + dot(b.color) : 'nobody yet'}</b><span class="tag ${status === 'done' ? '' : status === 'live' ? 'live' : 'waiting'}">${state}</span></a>`
+  const state = status === 'live' ? `round ${Number(match.round)}` : status === 'waiting' ? 'waiting' : ''
+  return `<a class="row0" href="/m/${encodeURIComponent(match.match)}"><b>${dot(a.color)}<bdi>${esc(a.name)}</bdi></b><span class="tag">${Number(a.cheese) || 0} : ${Number(b?.cheese) || 0}</span><b>${b ? `<bdi>${esc(b.name)}</bdi>` + dot(b.color) : 'nobody yet'}</b>${state && `<span class="tag ${status}">${state}</span>`}</a>`
 }
 
 const table = champions =>
   `<table><tr><th>Fighter</th><th>Big Cheeses</th><th>Fights</th><th>Wedges</th></tr>${champions
     .map(
       row =>
-        `<tr><td>${dot(row.color)}<b>${esc(row.name)}</b></td><td>${Number(row.big_cheeses)}</td><td>${Number(row.fights)}</td><td>${Number(row.wedges)}</td></tr>`,
+        `<tr><td>${dot(row.color)}<b><bdi>${esc(row.name)}</bdi></b></td><td>${Number(row.big_cheeses)}</td><td>${Number(row.fights)}</td><td>${Number(row.wedges)}</td></tr>`,
     )
     .join('')}</table>`
 
