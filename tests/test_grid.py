@@ -3,43 +3,61 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 import engine as E, grid as G
 
-M = lambda at, move, out="right": dict(at=at, move=move, out=out)
-Q = lambda at, test, yes, no: {"at": at, "if": test, "yes": yes, "no": no}
+M = lambda at, move, out="right", **k: dict(at=at, move=move, out=out, **k)
+Q = lambda at, *tests, other="right": {"at": at, "if": [dict(test=t, go=g) for t, g in tests], "else": other}
 fight = lambda a, b=(), n=1: E.run_round(G.Board(a), G.Board(b), n)["beats"]
+moves = lambda r, n=3: [k["a"]["move"] for k in r[:n]]
 
 
 class Grid(unittest.TestCase):
-    def test_gate_routes_without_using_a_beat(self):
-        board = [Q("A2", "distance > 3", "up", "down"), M("A1", "dash"), M("A3", "jab")]
+    def test_gate_checks_in_order_without_using_a_beat(self):
+        board = [Q("A2", ("distance > 9", "right"), ("distance > 3 and my_stamina >= 4", "up"), other="down"), M("A1", "dash", "up"), M("A3", "jab", "down")]
         r = fight(board)
-        self.assertEqual([k["a"]["move"] for k in r[:2]], ["dash", "jab"])
-        self.assertEqual(r[0]["a"]["path"], [dict(tile=None), dict(tile=0, exit="yes"), dict(tile=1, exit=None)])
+        self.assertEqual(moves(r, 2), ["dash", "jab"])
+        self.assertEqual(r[0]["a"]["path"], [dict(card=None), dict(card=0, exit=1), dict(card=1, exit=None)])
 
-    def test_follows_pipes_and_returns_to_start(self):
-        r = fight([M("A2", "charge"), M("B2", "sidestep", "down")])
-        self.assertEqual([k["a"]["move"] for k in r[:3]], ["charge", "sidestep", "charge"])
+    def test_miss_exit(self):
+        board = [M("A2", "sweep", "up", miss="down"), M("A1", "jab"), M("A3", "charge")]
+        self.assertEqual(moves(fight(board, [M("A2", "charge")]), 2), ["sweep", "charge"])   # too far away: the sweep misses
+        near = [M("A2", "cheese_throw", "up", miss="down"), M("A1", "jab"), M("A3", "charge")]
+        self.assertEqual(moves(fight(near, [M("A2", "charge")]), 2), ["cheese_throw", "jab"])
 
-    def test_unaffordable_move_is_passed_through(self):
+    def test_visits_change_the_plan(self):
+        board = [Q("A2", ("visits == 0", "up"), other="down"), M("A1", "charge", "up"), M("A3", "dash", "down")]
+        self.assertEqual(moves(fight(board)), ["charge", "dash", "dash"])
+
+    def test_impossible_move_is_passed_through(self):
         r = fight([M("A2", "fondue"), M("B2", "jab")])[0]["a"]
         self.assertEqual((r["move"], r["path"][1]["why"]), ("jab", "needs 6 stamina, had 4"))
 
     def test_loop_without_a_move_ends_in_instinct(self):
-        self.assertEqual(fight([Q("A2", "distance > 0", "right", "right"), Q("B2", "distance > 0", "left", "left")])[0]["a"]["move"], "instinct")
+        loop = [Q("A2", ("distance > 0", "right")), Q("B2", ("distance > 0", "left"))]
+        self.assertEqual(moves(fight(loop), 1), ["instinct"])
+        self.assertEqual(moves(fight([]), 1), ["instinct"])
 
-    def test_tiles_are_locked_and_limited(self):
-        old = G.clean_tiles([M("A2", "jab")])
-        for bad in ([M("A2", "kick")], [M("B2", "jab")] * 2, [M("B1", "jab"), M("B2", "jab"), M("B3", "jab")], [M("F2", "jab")],
-                    [M("B2", "nuke")], [M("B2", "jab", "north")], [Q("B2", "hp < 3", "up", "up")], [dict(at="B2", move="jab")], [3]):
-            with self.assertRaises(E.BadCard):
-                G.clean_tiles(bad, old, 2)
+    def test_new_card_covers_old_one(self):
+        old = G.clean_cards([M("A2", "jab")])
+        self.assertEqual(moves(fight(old + G.clean_cards([M("A2", "dash")], 2)), 1), ["dash"])
+
+    def test_bad_cards(self):
+        many = [M(c, "jab") for c in ("A1", "A2", "A3", "B1")]
+        gates = [Q(c, ("distance > 1", "up")) for c in ("A1", "A2")]
+        for bad in ([M("A2", "jab"), M("A2", "kick")], many, gates, [M("E1", "jab")], [M("B4", "jab")], [M("B2", "nuke")], [M("B2", ["jab"])], [M("B2", "jab", "north")],
+                    [M("B2", "jab", ["up"])], [M("B2", "jab", miss="x")], [Q("B2", ("hp < 3", "up"))], [Q("B2")], [Q("B2", *[("distance > 1", "up")] * 4)], [dict(at="B2", move="jab")],
+                    [dict(M("B2", "jab"), when=[])], [{"at": "B2", "if": "distance > 1", "else": "up"}], [Q("B2", (" and ".join(["distance > 1"] * 5), "up"))], [3], "x", [dict(at=7)]):
+            with self.assertRaises(E.BadCard, msg=str(bad)):
+                G.clean_cards(bad)
+        with self.assertRaises(E.BadCard):
+            G.clean_cards(many[:3], 2)
 
     def test_same_for_both_sides(self):
-        R, tests = random.Random(3), ["distance <= 2", "my_hp < opp_hp", "opp_air == true", "my_result == hit", "my_stamina >= 6"]
-        side = lambda: R.choice(list(G.SIDES))
+        R = random.Random(3)
         def board():
-            cells = R.sample([c + r for c in "ABCDE" for r in "123" if c + r != "A2"], 12) + ["A2"]
-            return G.Board(Q(c, R.choice(tests), side(), side()) if R.random() < .35 else M(c, R.choice(E.CARDS), side()) for c in cells)
-        for _ in range(400):
+            b = []
+            for n in range(1, 7):
+                b += G.clean_cards(G.improvise(b, n, R), n)
+            return G.clean_board(b)
+        for _ in range(300):
             a, b = board(), board()
             self.assertEqual(E.run_round(a, b, 6)["hp"], E.run_round(b, a, 6)["hp"][::-1])
 

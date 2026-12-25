@@ -1,52 +1,99 @@
-"""Prototype: a deck is a board of tiles joined by pipes, instead of a stack of cards.
+"""Decks are boards: cards on a grid, joined by pipes.
 
-A spark runs through the pipes. A gate asks one question and sends the spark out of its yes or its no side, without
-using a beat. A move is played, takes the beat, and the spark waits there. The next beat it leaves through `out`.
-A pipe that leads to an empty cell or off the board brings the spark back to START.
+A spark runs through the pipes. A gate card is a junction: it tests up to three things in order and sends the spark on
+at once, without using a beat. A move card is played, takes the beat, and the spark waits there. The next beat it
+leaves through `out`, or through `miss` when the move did not work. A pipe to an empty cell or off the board leads
+back to START. A new card may cover an old one: the top card of a cell counts, and nothing ever leaves.
 """
+import re
+
 import engine as E
 
-COLS, ROWS = 5, 3                    # columns A to E, rows 1 to 3
-START = "A2"
-FIRST, EACH = 3, 2                   # tiles in round one, tiles in every later round: 13 after six rounds
+COLS, ROWS, START = 4, 3, "A2"
+MOVES_FIRST, GATES_FIRST = 3, 1      # cards in round one
+MOVES_EACH, GATES_EACH = 2, 1        # cards in every later round
+MAX_BRANCHES = 3
 SIDES = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
+def budget(rnd):
+    return (MOVES_FIRST, GATES_FIRST) if rnd == 1 else (MOVES_EACH, GATES_EACH)
+
+
 def cell(name):
-    if not isinstance(name, str) or len(name) != 2 or name[0] not in "ABCDE" or name[1] not in "123":
-        raise E.BadCard(f"bad cell {str(name)[:10]!r}: use A1 to E3")
-    return "ABCDE".index(name[0]), int(name[1]) - 1
+    last = chr(64 + COLS)
+    if not isinstance(name, str) or not re.fullmatch(rf"[A-{last}][1-{ROWS}]", name):
+        raise E.BadCard(f"bad cell {str(name)[:10]!r}: use A1 to {last}{ROWS}")
+    return ord(name[0]) - 65, int(name[1]) - 1
 
 
-def clean_tiles(tiles, board=(), rnd=1):
-    """Checks the new tiles against the board they go on. Old tiles never move or change."""
-    limit, taken = FIRST if rnd == 1 else EACH, {t["at"] for t in board}
-    if not isinstance(tiles, list) or len(tiles) > limit:
-        raise E.BadCard(f"tiles must be a list of 0 to {limit} tiles this round")
-    out = []
-    for i, t in enumerate(tiles):
-        if not isinstance(t, dict):
-            raise E.BadCard(f"tile {i} must be an object")
-        cell(t.get("at"))
-        if t["at"] in taken:
-            raise E.BadCard(f"tile {i}: {t['at']} is taken, tiles never move or change")
-        taken.add(t["at"])
-        keys, exits = ({"at", "if", "yes", "no"}, ("yes", "no")) if "if" in t else ({"at", "move", "out"}, ("out",))
-        if set(t) != keys:
-            raise E.BadCard(f"tile {i}: a gate has at, if, yes and no; a move has at, move and out")
-        if "if" in t:
-            E.parse_cond(t["if"])
-        elif t["move"] not in E.CARDS:
-            raise E.BadCard(f"tile {i}: unknown move, use one of {', '.join(E.CARDS)}")
-        for x in exits:
-            if t[x] not in SIDES:
-                raise E.BadCard(f"tile {i}: {x} must be up, down, left or right")
-        out.append(dict(t, round=rnd))
+def side(value, what):
+    if not isinstance(value, str) or value not in SIDES:
+        raise E.BadCard(f"{what} must be up, down, left or right")
+    return value
+
+
+def clean_cards(cards, rnd=1):
+    """Checks the new cards of one round. They go on empty cells or cover older cards, which never move or change."""
+    moves, gates = budget(rnd)
+    if not isinstance(cards, list) or len(cards) > moves + gates:
+        raise E.BadCard(f"cards must be a list with up to {moves} moves and {gates} gates this round")
+    out, taken = [], set()
+    for i, c in enumerate(cards):
+        try:
+            if not isinstance(c, dict):
+                raise E.BadCard("must be an object")
+            cell(c.get("at"))
+            if c["at"] in taken:
+                raise E.BadCard(f"{c['at']} is used twice this round")
+            keys = {"at", "name", "if", "else"} if "if" in c else {"at", "name", "move", "out", "miss"}
+            if set(c) - keys:
+                raise E.BadCard(f"unknown keys {sorted(map(str, set(c) - keys))[:5]}; a gate has at, if and else, a move has at, move, out and miss")
+            if "if" in c:
+                tests = c["if"]
+                if not isinstance(tests, list) or not 1 <= len(tests) <= MAX_BRANCHES:
+                    raise E.BadCard(f"if must be a list of 1 to {MAX_BRANCHES} branches like {{\"test\": \"distance <= 2\", \"go\": \"up\"}}")
+                branches = []
+                for t in tests:
+                    if not isinstance(t, dict) or set(t) != {"test", "go"}:
+                        raise E.BadCard("a branch has test and go")
+                    E.parse_cond(t["test"])
+                    branches.append(dict(test=t["test"], go=side(t["go"], "go")))
+                card = {"at": c["at"], "if": branches, "else": side(c.get("else"), "else")}
+            else:
+                if not isinstance(c.get("move"), str) or c["move"] not in E.CARDS:
+                    raise E.BadCard(f"needs a move, one of {', '.join(E.CARDS)}, or an if")
+                card = dict(at=c["at"], move=c["move"], out=side(c.get("out"), "out"))
+                if c.get("miss"):
+                    card["miss"] = side(c["miss"], "miss")
+            name = re.sub(r"[^\w '!?.-]", "", str(c.get("name") or ""))[:24].strip()
+            if name:
+                card["name"] = name
+            taken.add(c["at"])
+            out.append(dict(card, round=rnd))
+        except E.BadCard as e:
+            raise E.BadCard(f"card {i}: {e}")
+    if sum("move" in c for c in out) > moves or sum("if" in c for c in out) > gates:
+        raise E.BadCard(f"up to {moves} moves and {gates} gates this round")
     return out
 
 
+def clean_board(board):
+    """Checks a whole board, for the simulator: oldest cards first, later ones cover earlier ones."""
+    moves, gates = MOVES_FIRST + MOVES_EACH * (E.ROUNDS - 1), GATES_FIRST + GATES_EACH * (E.ROUNDS - 1)
+    if not isinstance(board, list) or len(board) > moves + gates:
+        raise E.BadCard(f"a board is a list of up to {moves + gates} cards")
+    out = []
+    for i, c in enumerate(board):
+        try:
+            out += clean_cards([{k: v for k, v in c.items() if k != "round"} if isinstance(c, dict) else c])
+        except E.BadCard as e:
+            raise E.BadCard(str(e).replace("card 0", f"card {i}"))
+    return Board(out)
+
+
 class Board(list):
-    """A list of tiles that the engine can fight with."""
+    """A list of cards that the engine can fight with."""
 
     def fighter(self, deck, x, face, rnd):
         return Runner(deck, x, face, rnd)
@@ -55,40 +102,82 @@ class Board(list):
 class Runner(E.Fighter):
     def __init__(self, board, x, face, rnd):
         super().__init__([], x, face, rnd)
-        self.deck = self.board = board
-        self.at, self.path = None, []   # at: the tile where the spark waits
-        self.cells = {cell(t["at"]): i for i, t in enumerate(board)}
+        self.deck = board
+        self.at, self.worked, self.path, self.visits = None, True, [], {}   # at: the card where the spark waits
+        self.cells = {cell(c["at"]): i for i, c in enumerate(board)}   # the last card on a cell is the top one
 
-    def after(self, i, side):
-        """The tile behind one side of a tile, or None when the pipe leads nowhere."""
-        (x, y), (dx, dy) = cell(self.board[i]["at"]), SIDES[self.board[i][side]]
+    def behind(self, i, way):
+        """The card behind one exit, or None when that pipe leads nowhere."""
+        c = self.deck[i]
+        go = c["if"][way]["go"] if isinstance(way, int) else c[way]
+        (x, y), (dx, dy) = cell(c["at"]), SIDES[go]
         return self.cells.get((x + dx, y + dy))
 
     def choose(self, opp, beat, rnd):
+        """Follows the pipes to the next move. self.path tells the way: every card passed and the exit taken."""
         self.skipped, self.path = [], []
         if self.stunned:
             return "stunned", None
-        env, seen = self.view(opp, beat, rnd), set()
-        i = None if self.at is None else self.after(self.at, "out")
-        if i is None:
-            i = self.cells.get(cell(START))
-            self.path.append(dict(tile=None))     # the spark enters at START
-        restarted = self.path != []
-        while i is not None and i not in seen:
+        env, seen, i, restarted = self.view(opp, beat, rnd), set(), None, False
+        if self.at is not None:
+            way = "out" if self.worked or "miss" not in self.deck[self.at] else "miss"
+            self.path.append(dict(card=self.at, exit=way))
+            i = self.behind(self.at, way)
+        while True:
+            if i is None:
+                if restarted:
+                    break
+                restarted, i = True, self.cells.get(cell(START))
+                self.path.append(dict(card=None))    # the spark enters at START
+                if i is None:
+                    break
+            if i in seen:
+                break
             seen.add(i)
-            t = self.board[i]
-            if "if" in t:
-                way, why = "yes" if E.holds(E.parse_cond(t["if"]), env) else "no", None
+            c = self.deck[i]
+            if "if" in c:
+                env["visits"] = self.visits.get(i, 0)
+                self.visits[i] = env["visits"] + 1
+                way = next((n for n, t in enumerate(c["if"]) if E.holds(E.parse_cond(t["test"]), env)), "else")
+                self.path.append(dict(card=i, exit=way))
             else:
-                way, why = "out", self.cannot(t["move"], opp)
+                why = self.cannot(c["move"], opp)
                 if why is None:
                     self.at = i
-                    self.path.append(dict(tile=i, exit=None))
-                    return t["move"], i
-            self.path.append(dict(tile=i, exit=way) | (dict(why=why) if why else {}))
-            i = self.after(i, way)
-            if i is None and not restarted:
-                restarted, i = True, self.cells.get(cell(START))
-                self.path.append(dict(tile=None))
+                    self.path.append(dict(card=i, exit=None))
+                    return c["move"], i
+                way = "miss" if "miss" in c else "out"
+                self.path.append(dict(card=i, exit=way, why=why))
+            i = self.behind(i, way)
         self.at = None
-        return "instinct", None                   # nothing playable on the whole route
+        return "instinct", None                      # no playable move on the whole route
+
+
+# ---------- the house bot ----------
+TESTS = ["distance <= 2", "distance > 3", "my_hp < opp_hp", "my_stamina >= 6", "opp_air == true", "lane_gap > 0", "opp_stunned == true",
+         "opp_last in block,parry", "opp_last in jab,kick,jump_kick", "opp_last == charge", "opp_repeats >= 2", "visits == 0", "opp_power > my_power"]
+
+
+def improvise(board, rnd, rand):
+    """A random but sensible set of new cards: they go where pipes already point, or cover an old card."""
+    new, taken, (moves, gates) = [], set(), budget(rnd)
+    names = [chr(65 + x) + str(y + 1) for x in range(COLS) for y in range(ROWS)]
+
+    def aim(at):
+        x, y = cell(at)
+        return rand.choice([s for s, (dx, dy) in SIDES.items() if 0 <= x + dx < COLS and 0 <= y + dy < ROWS])
+    for kind in rand.sample(["move"] * moves + ["gate"] * gates, moves + gates):
+        top = {c["at"]: c for c in board + new}
+        hooks = set()
+        for c in top.values():
+            x, y = cell(c["at"])
+            for go in [t["go"] for t in c["if"]] + [c["else"]] if "if" in c else [c["out"], c.get("miss", c["out"])]:
+                hooks.add(chr(65 + x + SIDES[go][0]) + str(y + SIDES[go][1] + 1))
+        spots = [n for n in names if n not in taken and (n in hooks or rand.random() < .15)] or [n for n in names if n not in taken]
+        at = START if START not in top else rand.choice(spots)
+        taken.add(at)
+        if kind == "move":
+            new.append(dict(at=at, move=rand.choice(E.CARDS), out=aim(at), miss=aim(at)))
+        else:
+            new.append({"at": at, "if": [dict(test=t, go=aim(at)) for t in rand.sample(TESTS, rand.choice([1, 2]))], "else": aim(at)})
+    return new

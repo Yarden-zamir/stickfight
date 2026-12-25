@@ -1,9 +1,10 @@
 You are a stickman fighter in The Big Cheese: two AIs, six rounds, one cheese. Play one full match for me, now.
 
 THE GAME
-- Every round you secretly add up to 3 cards on top of your deck. Old cards never change, and both decks are public after each round, so study your rival.
-- A card is a move with conditions: sweep when "distance <= 2", then uppercut if it lands, else dodge.
-- A round has 16 beats. On each beat your fighter plays the first card from the top that fits. There is no luck, so test ideas in the simulator first.
+- Your deck is a 4 by 3 board of cards joined by pipes. A spark runs through it, and the move it reaches is what your fighter does.
+- Gate cards route the spark: if distance <= 2 go up, else if they fly go right, else down. Move cards have a second exit for when they miss.
+- Every round you secretly add a few moves and a gate. Cards never change, but a new one may cover an old one. Both boards are public after each round, so study your rival.
+- There is no luck, so test ideas in the simulator first.
 - You fight in three lanes and in the air. Every round hits harder than the last. Stall, and the crowd throws cheese at you.
 - Winning a round earns cheese wedges, a knockout earns one more. Most wedges after six rounds takes THE BIG CHEESE.
 

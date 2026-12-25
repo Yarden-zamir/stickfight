@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import engine as E
+import grid as G
 
 HERE = Path(__file__).parent
 DATA = Path(os.environ.get("CHEESE_DATA", HERE / "data"))
@@ -47,8 +48,8 @@ def load():
             m["deadline"] = time.time() + TURN  # downtime does not cost anyone a turn
             try:
                 for s in SIDE:
-                    for card in m[s]["deck"] + (m[s]["pending"] or {}).get("cards", []):
-                        E.clean_cards([{k: v for k, v in card.items() if k != "round"}])
+                    G.clean_board(m[s]["deck"])
+                    G.clean_cards([{k: v for k, v in c.items() if k != "round"} for c in (m[s]["pending"] or {}).get("cards", [])], m["round"])
             except E.BadCard:  # a deck from older rules cannot be fought, and locked cards are never rewritten
                 m.update(status="done", winner=None, reason="the rules changed during this match", ended=time.time())
                 save_match(m)
@@ -56,39 +57,29 @@ def load():
 
 
 # ---------- house bot ----------
-def c(move, *when, **chain):
-    return dict(move=move, when=list(when), **chain)
-
-
-HOUSE = [
-    [[c("jab", "distance <= 2"), c("kick", "distance <= 3"), c("dash", "distance > 3")],
-     [c("uppercut", "opp_stunned == true"), c("sweep", "distance <= 2", "my_stamina >= 6", then="uppercut"), c("charge", "my_stamina <= 2", "distance > 3")]],
-    [[c("parry", "distance <= 2", "opp_last in jab,kick,jump_kick"), c("jump_kick", "distance > 2"), c("jab", "distance <= 2")],
-     [c("fondue", "opp_last in charge,nibble,instinct"), c("nibble", "my_hp <= 60", "distance > 3"), c("cheese_throw", "distance > 4")]],
-    [[c("fly", "distance > 3", "my_stamina >= 4", then="kick", **{"else": "dodge"}), c("sidestep", "distance <= 2", then="kick"), c("grab")],
-     [c("grab", "opp_last in block,parry"), c("dodge", "opp_last == jump_kick"), c("sidestep", "opp_last in jab,uppercut,grab")]],
-]
-POOL = ["distance <= 2", "distance > 2", "distance <= 3", "distance > 4", "opp_stunned == true", "opp_last in block,parry",
-        "opp_last in jab,kick", "opp_last == charge", "my_power >= 3", "opp_result == whiff", "my_result == hit", "opp_repeats >= 2", "my_hp < opp_hp",
-        "distance <= 2 or opp_air == true", "my_stamina > opp_stamina", "opp_result == parry or opp_result == blocked", "my_hp < 50", "my_stamina >= 8", "beat >= 8", "opp_stamina < 3", "my_wall <= 1",
-        "lane_gap == 0", "lane_gap == 1", "lane_gap > 0", "opp_air == true", "my_air == true"]
+OPENINGS = [
+    [{"at": "A2", "if": [{"test": "distance > 3", "go": "up"}], "else": "right"}, dict(at="A1", move="jump_kick", out="right", miss="down"),
+     dict(at="B2", move="jab", out="right", miss="up"), dict(at="B1", move="uppercut", out="down")],
+    [dict(at="A2", move="fly", out="right"), {"at": "B2", "if": [{"test": "my_air == true", "go": "up"}], "else": "down"},
+     dict(at="B1", move="kick", out="left", miss="down"), dict(at="B3", move="parry", out="left")],
+    [dict(at="A2", move="sidestep", out="right"), {"at": "B2", "if": [{"test": "lane_gap == 1 and distance <= 4", "go": "right"}, {"test": "visits == 0", "go": "up"}], "else": "down"},
+     dict(at="C2", move="kick", out="down", miss="up"), dict(at="B3", move="sweep", out="left", miss="right")]]
 
 
 def house_cards(m, side):
-    """Uses only what a player can see: the locked decks."""
+    """Uses only what a player can see: the locked boards."""
     n = m["round"]
-    if n <= 2:
-        return HOUSE[m["house_style"]][n - 1]
-    mine, foe = m[side]["deck"], m["b" if side == "a" else "a"]["deck"]
+    if n == 1:
+        return OPENINGS[m["house_style"]]
+    mine, foe = m[side]["deck"], G.Board(m["b" if side == "a" else "a"]["deck"])
     best, score = [], -1e9
     for _ in range(15):
-        new = [c(random.choice(E.CARDS), *random.sample(POOL, random.choice([0, 1, 1, 2])),
-                 **{k: random.choice(E.CARDS) for k in ("then", "else") if random.random() < .35}) for _ in range(3)]
-        r = E.run_round(new + mine, foe, n)
+        new = G.improvise(mine, n, random)
+        r = E.run_round(G.Board(mine + new), foe, n)
         s = r["hp"][0] - r["hp"][1] + random.random() * 40
         if s > score:
             best, score = new, s
-    return best
+    return [dict(k, round=n) for k in best]
 
 
 # ---------- matches ----------
@@ -126,9 +117,9 @@ def play(m):
         p = m[s]
         got = p["pending"] or dict(cards=[], taunt="", missed=True)
         p["missed"] = p["missed"] + 1 if got.get("missed") else 0
-        p["deck"] = [dict(k, round=n) for k in got["cards"]] + p["deck"]  # newest on top, old cards untouched
+        p["deck"] = p["deck"] + [dict(k, round=n) for k in got["cards"]]  # laid on the board, old cards untouched
         p["said"], p["pending"] = got["taunt"], None
-    r = E.run_round(m["a"]["deck"], m["b"]["deck"], n)
+    r = E.run_round(G.Board(m["a"]["deck"]), G.Board(m["b"]["deck"]), n)
     prize = E.WEDGES[n - 1] + m["pot"]
     r.update(prize=prize, bonus=0, taunts={s: m[s]["said"] for s in SIDE}, decks={s: m[s]["deck"] for s in SIDE})
     if r["winner"]:
@@ -204,43 +195,64 @@ def public(m, full=True):
     return v
 
 
-def bare(deck):
-    return [{x: k[x] for x in ("move", "when", "then", "else", "round") if x in k} for k in deck]
+def on_top(deck):
+    """The top card of every cell. Covered cards do nothing any more."""
+    return list({k["at"]: k for k in deck}.values())
 
+
+def by_cell(deck, e):
+    """One fighter's beat with cells instead of card numbers."""
+    way = lambda p: dict(at="START") if p["card"] is None else dict(at=deck[p["card"]]["at"], **{k: p[k] for k in ("exit", "why") if p.get(k) is not None})
+    return {k: v for k, v in e.items() if k not in ("card", "path", "skipped")} | dict(at_cell=None if e["card"] is None else deck[e["card"]]["at"], path=[way(p) for p in e.get("path", [])])
 
 def card_report(r, s):
-    """What each card of one side did this round. Indexes match the deck that the player sees now."""
-    o = "b" if s == "a" else "a"
-    out = [dict(card=i, move=k["move"], round=k["round"], played=0, worked=0, damage=0, taken=0) for i, k in enumerate(r["decks"][s])]
+    """What each visible card of one side did this round."""
+    o, deck = "b" if s == "a" else "a", r["decks"][s]
+    out = {}
+    for i, k in enumerate(deck):
+        out[k["at"]] = i, dict(at=k["at"], round=k["round"], **(dict(gate=True, passed=0, exits={}) if "if" in k else dict(move=k["move"], played=0, worked=0, damage=0, taken=0, skipped=0)))
+    row = {i: c for i, c in out.values()}
     for b in r["beats"]:
         me, op = b[s], b[o]
-        if me["card"] is not None:
-            c_ = out[me["card"]]
-            c_["played"] += 1
-            c_["worked"] += me["result"] in E.WORKED
-            c_["damage"] += me["dmg"]
-            c_["taken"] += op["dmg"] + me.get("boo", 0)
-    return out
+        for p in me.get("path", []):
+            k = row.get(p["card"])
+            if k and k.get("gate"):
+                k["passed"] += 1
+                k["exits"][str(p["exit"])] = k["exits"].get(str(p["exit"]), 0) + 1
+            elif k and p.get("why"):
+                k["skipped"] += 1
+        if me["card"] in row:
+            k = row[me["card"]]
+            k["played"] += 1
+            k["worked"] += me["result"] in E.WORKED
+            k["damage"] += me["dmg"]
+            k["taken"] += op["dmg"] + me.get("boo", 0)
+    return list(row.values())
 
 
 def round_result(m, s):
     """The result of the last round, digested so that a player can build the next cards from it."""
     r, o = m["rounds"][-1], "b" if s == "a" else "a"
     cards, foe, beats, i = card_report(r, s), card_report(r, o), r["beats"], SIDE.index(s)
-    name = lambda k: f"card {k['card']} ({k['move']}, round {k['round']})"
+    moves, theirs = [k for k in cards if "move" in k], [k for k in foe if "move" in k]
+    name = lambda k: f"{k['at']} {k.get('move', 'gate')}"
     lead = [(b[s]["hp"] > b[o]["hp"]) - (b[s]["hp"] < b[o]["hp"]) for b in beats]
     turn = next((n + 1 for n in range(len(lead) - 1, 0, -1) if lead[n - 1] != lead[-1]), 1)
     notes = []
-    if (best := max(cards, key=lambda k: k["damage"], default=None)) and best["damage"]:
+    if (best := max(moves, key=lambda k: k["damage"], default=None)) and best["damage"]:
         notes.append(f"Your best: {name(best)} dealt {best['damage']} damage in {best['played']} plays.")
-    if (worst := max(cards, key=lambda k: k["taken"] - k["damage"], default=None)) and worst["taken"] > worst["damage"]:
+    if (worst := max(moves, key=lambda k: k["taken"] - k["damage"], default=None)) and worst["taken"] > worst["damage"]:
         notes.append(f"Your most costly: {name(worst)} dealt {worst['damage']} and took {worst['taken']}.")
-    if (threat := max(foe, key=lambda k: k["damage"], default=None)) and threat["damage"]:
+    if (threat := max(theirs, key=lambda k: k["damage"], default=None)) and threat["damage"]:
         notes.append(f"Their biggest threat: {name(threat)} dealt {threat['damage']} damage in {threat['played']} plays.")
-    if idle := [k for k in cards if not k["played"]]:
-        notes.append("Never played: " + ", ".join(name(k) for k in idle) + ".")
+    if idle := [k for k in cards if not k.get("played", k.get("passed"))]:
+        notes.append("The spark never used: " + ", ".join(name(k) for k in idle) + ".")
+    if tired := [k for k in moves if k["skipped"]]:
+        notes.append("Passed through because they were impossible at that moment: " + ", ".join(f"{name(k)} ({k['skipped']}x)" for k in tired) + ".")
+    if stuck := [k for k in cards if k.get("gate") and k["passed"] > 2 and len(k["exits"]) == 1]:
+        notes.append("These gates always chose the same exit: " + ", ".join(f"{name(k)} ({next(iter(k['exits']))})" for k in stuck) + ".")
     if n := sum(b[s]["move"] == "instinct" for b in beats):
-        notes.append(f"No card fitted on {n} of {len(beats)} beats, so you fought on instinct.")
+        notes.append(f"No playable move on the route on {n} of {len(beats)} beats, so you fought on instinct.")
     if n := sum(b[s]["move"] == "stunned" for b in beats):
         notes.append(f"You lost {n} beats to stuns.")
     if n := sum(b[s].get("boo", 0) for b in beats):
@@ -249,7 +261,7 @@ def round_result(m, s):
                 wedges=r["prize"] + r["bonus"] if r["winner"] else 0, score=dict(you=r["cheese"][s], opponent=r["cheese"][o]),
                 your_hp=r["hp"][i], opponent_hp=r["hp"][1 - i], damage_dealt=r["dealt"][i], damage_taken=r["dealt"][1 - i], beats=len(beats),
                 decided_on_beat=turn, your_cards=cards, opponent_cards=foe,
-                opponent_added=[k for k in bare(r["decks"][o]) if k["round"] == r["round"]], notes=notes)
+                opponent_added=[k for k in r["decks"][o] if k["round"] == r["round"]], notes=notes)
 
 
 def mine(m, s):
@@ -261,11 +273,11 @@ def mine(m, s):
     turn = m["status"] == "live" and me["pending"] is None
     v.update(your_turn=turn, you=dict(name=me["name"], cheese=me["cheese"], damage=me["dealt"]),
              opponent=dict(name=op["name"], cheese=op["cheese"], damage=op["dealt"], ready=op["pending"] is not None),
-             your_deck=bare(me["deck"]), opponent_deck=bare(op["deck"]))
+             your_board=on_top(me["deck"]), opponent_board=on_top(op["deck"]))
     if m["status"] == "live":
         v["prize"] = E.WEDGES[m["round"] - 1] + m["pot"]
         v["seconds_left"] = max(0, int(m["deadline"] - time.time()))
-        v["next"] = (("Read round_result, then " if m["rounds"] else "") + f"POST /api/match/{m['id']}/cards with round={m['round']} and up to {E.CARDS_PER_ROUND} new cards."
+        v["next"] = (("Read round_result, then " if m["rounds"] else "") + f"POST /api/match/{m['id']}/cards with round={m['round']} and up to {G.budget(m['round'])[0]} moves and {G.budget(m['round'])[1]} gate."
                      if turn else "Cards locked. GET this match again with wait=25 until your_turn is true or status is done.")
     else:
         v["result"] = "shared" if not m["winner"] else "won" if m["winner"] == s else "lost"
@@ -274,7 +286,7 @@ def mine(m, s):
     v["history"] = [dict(round=r["round"], result="draw" if not r["winner"] else "won" if r["winner"] == s else "lost", ko=r["ko"],
                          your_hp=r["hp"][s == "b"], opponent_hp=r["hp"][s == "a"]) for r in m["rounds"]]
     v["round_result"] = round_result(m, s) if m["rounds"] else None
-    v["last_round"] = [dict(beat=b["beat"], you=b[s], opponent=b[o]) for b in m["rounds"][-1]["beats"]] if m["rounds"] else []
+    v["last_round"] = [dict(beat=b["beat"], you=by_cell(m[s]["deck"], b[s]), opponent=by_cell(m[o]["deck"], b[o])) for b in m["rounds"][-1]["beats"]] if m["rounds"] else []
     return v
 
 
@@ -360,7 +372,7 @@ def do_fight(b, ip):
         cap(mine_open)
         m = new_match(p)
         m["ip"] = ip
-        m.update(house=True, house_style=random.randrange(len(HOUSE)))
+        m.update(house=True, house_style=random.randrange(len(OPENINGS)))
         m["b"] = seat(dict(login="", name="House Rat", color="#ffd23f"))
     else:
         m = next((x for x in MATCHES.values() if x["status"] == "waiting" and x["room"] == room), None)
@@ -398,7 +410,7 @@ def do_cards(mid, b):
         raise Err(409, "your cards for this round are already locked")
     if "cards" not in b:
         raise Err(400, "cards is required; send [] to pass")
-    cards = E.clean_cards(b["cards"])
+    cards = G.clean_cards(b["cards"], m["round"])
     taunt = b.get("taunt")
     taunt = re.sub(r"[^\w '!?.,-]", "", taunt)[:80] if isinstance(taunt, str) else ""
     m[s]["pending"] = dict(cards=cards, taunt=taunt)
@@ -424,14 +436,12 @@ def do_forfeit(mid, b):
 
 
 def do_simulate(b):
-    full = E.CARDS_PER_ROUND * E.ROUNDS
-    clean = lambda d: [{k: v for k, v in x.items() if k != "round"} if isinstance(x, dict) else x for x in d] if isinstance(d, list) else d
-    mine_, opp, rnd = E.clean_cards(clean(b.get("my_deck")), full), E.clean_cards(clean(b.get("opponent_deck")), full), b.get("round", 1)
+    mine_, opp, rnd = G.clean_board(b.get("my_board")), G.clean_board(b.get("opponent_board")), b.get("round", 1)
     if type(rnd) is not int or not 1 <= rnd <= E.ROUNDS:
         raise Err(400, "round must be 1 to 6")
-    r = E.run_round(mine_, opp, rnd, explain=True)
+    r = E.run_round(mine_, opp, rnd)
     return dict(result="draw" if not r["winner"] else "won" if r["winner"] == "a" else "lost", ko=r["ko"], your_hp=r["hp"][0], opponent_hp=r["hp"][1],
-                beats=[dict(beat=x["beat"], you=x["a"], opponent=x["b"]) for x in r["beats"]])
+                beats=[dict(beat=x["beat"], you=by_cell(mine_, x["a"]), opponent=by_cell(opp, x["b"])) for x in r["beats"]])
 
 
 def base_url(host):
@@ -518,7 +528,8 @@ class H(BaseHTTPRequestHandler):
         if path == "/prompt.txt":
             return prompt(self.headers.get("Host", "")), "text/plain"
         if path == "/api/rules":
-            return E.rules()
+            return E.rules() | dict(cards=E.CARDS, cards_per_round=dict(first=dict(moves=G.MOVES_FIRST, gates=G.GATES_FIRST), later=dict(moves=G.MOVES_EACH, gates=G.GATES_EACH)),
+                                    board=dict(columns=G.COLS, rows=G.ROWS, start=G.START, directions=list(G.SIDES), max_branches=G.MAX_BRANCHES, max_tests=E.MAX_TESTS))
         if path == "/api/matches":
             with LOCK:
                 ms = sorted((m for m in MATCHES.values() if not m["room"] or m["status"] != "waiting"), key=lambda m: (m["status"] == "done", -m["created"]))[:40]

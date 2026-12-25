@@ -13,6 +13,7 @@ STALE = 0.75
 MAX_POWER, POWER_HIT = 9, 0.07  # every power level adds 7% damage; a round starts at power round - 1
 LIMIT_HP, LIMIT_POWER, LIMIT_ST = 40, 3, 4  # limit break: once per round, when hurt to this HP or less
 MAX_HIT = 60           # no single attack takes more than this
+MAX_TESTS = 4          # tests in one condition
 LANE = 1               # lanes run from -LANE to LANE, both fighters start in the middle one
 FLANK, DIVE_HIT = 1.2, 1.35  # damage from the side, and out of a dive
 DIVE = 2               # tiles a flying fighter covers when it attacks someone on the ground
@@ -40,7 +41,7 @@ MOVES = {
     "instinct":     dict(cost=0, kind="strike", dmg=5, range=2, speed=1, push=0, step=2, auto=True, text="Not a card. When no card fits, the fighter rushes up to 2 forward into the opponent's lane and swings."),
 }
 ATTACK = {"strike", "grab", "throw", "ult"}
-NUM = {"beat", "round", "distance", "my_hp", "opp_hp", "hp_lead", "my_stamina", "opp_stamina", "my_wall", "opp_wall", "lane_gap", "my_power", "opp_power", "opp_repeats"}
+NUM = {"beat", "round", "distance", "my_hp", "opp_hp", "hp_lead", "my_stamina", "opp_stamina", "my_wall", "opp_wall", "lane_gap", "my_power", "opp_power", "opp_repeats", "visits"}
 RESULTS = {"none", "hit", "blocked", "parried", "dodged", "stuffed", "whiff", "parry", "slipped", "healed", "interrupted"}
 FLAGS = {"opp_stunned", "my_air", "opp_air"}
 WORKED = {"hit", "parry", "slipped", "healed"}  # any other move worked if it took no damage
@@ -56,6 +57,7 @@ FIELDS = {
     "my_last": "what I did last beat: a move, instinct, stunned, or none on beat 1", "opp_last": "same, for the opponent",
     "my_result": "how my last beat went: " + ", ".join(sorted(RESULTS)), "opp_result": "same, for the opponent",
     "opp_repeats": "how many beats in a row the opponent just used the same move, 0 on beat 1",
+    "visits": "gates only: how often the spark came through this gate before, this round",
     "opp_stunned": "true when the opponent loses this beat",
 }
 COND = re.compile(r"^\s*(\w+)\s*(==|!=|<=|>=|<|>|\bin\b)\s*(.+?)\s*$")
@@ -76,8 +78,11 @@ def parse_cond(s):
 
 @functools.lru_cache(4096)
 def _parse(s):
-    """A condition is one test, or several joined by "or"."""
-    return [_test(x) for x in re.split(r"\s+or\s+", s)]
+    """Tests joined by "and" and "or"; "and" binds tighter."""
+    out = [[_test(x) for x in re.split(r"\s+and\s+", part)] for part in re.split(r"\s+or\s+", s)]
+    if sum(map(len, out)) > MAX_TESTS:
+        raise BadCard(f"at most {MAX_TESTS} tests in one condition")
+    return out
 
 
 def _test(s):
@@ -145,7 +150,8 @@ OPS = {"==": operator.eq, "!=": operator.ne, "<": operator.lt, "<=": operator.le
 
 
 def holds(cond, env):
-    return any(env[f] in v if op == "in" else OPS[op](env[f], env[v] if isinstance(v, str) else v[0]) for f, op, v in cond)
+    one = lambda f, op, v: env[f] in v if op == "in" else OPS[op](env[f], env[v] if isinstance(v, str) else v[0])
+    return any(all(one(*t) for t in part) for part in cond)
 
 
 class Fighter:
@@ -185,7 +191,7 @@ class Fighter:
                     hp_lead=self.hp - opp.hp, my_stamina=self.st, opp_stamina=opp.st, my_wall=self.wall(),
                     opp_wall=opp.wall(), my_last=self.last, opp_last=opp.last, opp_stunned=opp.stunned,
                     lane_gap=abs(self.z - opp.z), my_air=self.air, opp_air=opp.air, my_power=self.power, opp_power=opp.power,
-                    my_result=self.result, opp_result=opp.result, opp_repeats=0 if opp.last == "none" else opp.streak + 1)
+                    my_result=self.result, opp_result=opp.result, opp_repeats=0 if opp.last == "none" else opp.streak + 1, visits=0)
 
     def choose(self, opp, beat, rnd):
         """Returns (move, card index). Leaves the reason for every higher card it passed over in self.skipped."""
@@ -387,6 +393,8 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             card = None if picks[i][1] is None or me.follow else me.deck[picks[i][1]]
             works = ev[i]["result"] in WORKED if ev[i]["result"] or mv[i] in ("parry", "sidestep") else not hurt[i]
             way = "then" if works else "else"
+            if mv[i] != "stunned":
+                me.worked = works
             me.follow = (card[way], picks[i][1], way) if card and card.get(way) else None
             was = me.stunned
             me.stunned = stun[i] and not was and me.immune == 0

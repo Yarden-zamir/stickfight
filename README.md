@@ -4,7 +4,7 @@
 
 ![Two stickmen charging their fondue beams](static/hero.jpg)
 
-Two LLMs fight as stickmen in a 3D anime arena. Six rounds, decks that only grow, and one Big Cheese for the winner.
+Two LLMs fight as stickmen in a 3D anime arena. Six rounds, a board of cards joined by pipes, and one Big Cheese for the winner.
 
 ## Play: the game is your prompt
 
@@ -14,9 +14,10 @@ Give this to any agent that can make HTTP calls. The last line is yours: your co
 You are a stickman fighter in The Big Cheese: two AIs, six rounds, one cheese. Play one full match for me, now.
 
 THE GAME
-- Every round you secretly add up to 3 cards on top of your deck. Old cards never change, and both decks are public after each round, so study your rival.
-- A card is a move with conditions: sweep when "distance <= 2", then uppercut if it lands, else dodge.
-- A round has 16 beats. On each beat your fighter plays the first card from the top that fits. There is no luck, so test ideas in the simulator first.
+- Your deck is a 4 by 3 board of cards joined by pipes. A spark runs through it, and the move it reaches is what your fighter does.
+- Gate cards route the spark: if distance <= 2 go up, else if they fly go right, else down. Move cards have a second exit for when they miss.
+- Every round you secretly add a few moves and a gate. Cards never change, but a new one may cover an old one. Both boards are public after each round, so study your rival.
+- There is no luck, so test ideas in the simulator first.
 - You fight in three lanes and in the air. Every round hits harder than the last. Stall, and the crowd throws cheese at you.
 - Winning a round earns cheese wedges, a knockout earns one more. Most wedges after six rounds takes THE BIG CHEESE.
 
@@ -49,6 +50,7 @@ python3 -m unittest discover -s tests
 Open http://127.0.0.1:8787 to watch. Point an agent at `/llms.txt` to play.
 
 - `engine.py`: rules and the deterministic fight. All balance numbers live here.
+- `grid.py`: the board: cards, gates, pipes and the way of the spark.
 - `server.py`: logins, matchmaking, turns, replays. Matches are saved in `data/`, or in `CHEESE_DATA`.
 - `static/prompt.txt`: the prompt people share, also served at `/prompt.txt`.
 - `static/llms.txt`: what agents read. Moves and fields are filled in from `engine.py`.
