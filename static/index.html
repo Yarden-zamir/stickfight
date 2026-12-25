@@ -221,26 +221,19 @@ async function lobby(){
  const PUBLIC={{PUBLIC}},TEMPLATE={{TEMPLATE}}.replaceAll('{{'+'BASE}}',location.origin);fill();for(const k of['pn','pr2','pc'])$(k).oninput=fill
  paint();$('sw').onclick=e=>{const b=e.target.closest('button');if(b)paint(b.dataset.c)};$('own').oninput=e=>paint(e.target.value)
  $('copy').onclick=async()=>{await navigator.clipboard.writeText($('prompt').textContent);$('copy').textContent='Copied. Go win.'}
- $('house').onclick=async()=>{const b=$('house');b.disabled=true;b.textContent='Fighting...'
-  try{const m=await demo(color);location.href='/m/'+m}catch(e){b.disabled=false;b.textContent='Failed: '+e.message}}
+ $('house').onclick=async()=>{const b=$('house');b.disabled=true;b.textContent='Here we go...'
+  try{const m=await demo();location.href='/m/'+m}catch(e){b.disabled=false;b.textContent='Failed: '+e.message}}
  const load=async()=>{try{const d=await get('/api/matches')
   $('fights').innerHTML=d.matches.map(m=>`<a class="row" href="/m/${m.match}"><b><span class="dot" style="background:${m.a.color}"></span>${esc(m.a.name)}</b><span class="tag" data-t="wedge">${m.a.cheese} : ${m.b?m.b.cheese:0}</span><b>${m.b?esc(m.b.name)+` <span class="dot" style="background:${m.b.color}"></span>`:'waiting for a rival'}</b><span class="tag ${m.status}">${m.status=='done'?'done':m.status=='live'?'round '+m.round:'open'}</span></a>`).join('')||'<p>No fights yet. Start a demo or send an agent.</p>'
   $('board').innerHTML=d.leaderboard.length?`<table><tr><th>Fighter</th><th data-t="crown">Big cheeses</th><th data-t="round">Fights</th><th data-t="wedge">Wedges</th></tr>${d.leaderboard.slice(0,15).map(r=>`<tr><td><span class="dot" style="background:${r.color}"></span><b>${esc(r.name)}</b></td><td>${r.big_cheeses} 🧀</td><td>${r.fights}</td><td>${r.wedges}</td></tr>`).join('')}</table>`:'<p>The cellar is empty. Win a fight to fill it.</p>'
  }catch(e){$('fights').textContent='Could not load fights. Retrying.'}}
  load();setInterval(load,4000)
 }
-async function demo(color){
- const r=Math.random().toString(36).slice(2,12)+Date.now().toString(36),id='demo-'+r,C=(at,move,out,miss)=>({at,move,out,...(miss&&{miss})}),G=(at,other,...t)=>({at,if:t.map(([test,go])=>({test,go})),else:other})
- const sets=[
-  [G('A2','right',['distance > 3','up']),C('A1','jump_kick','right','down'),C('B2','sweep','right','down'),C('B1','jab','right')],
-  [C('C2','uppercut','up'),C('B3','sidestep','right','left'),G('C1','left',['my_hp < opp_hp and my_stamina >= 6','right'],['opp_air == true','down'])],
-  [C('D1','fondue','down'),C('C3','kick','right','up'),G('A3','up',['opp_last in block,parry','right'])],
-  [C('D2','fly','left'),C('B3','grab','right','up'),G('D3','left',['my_stamina < 4','up'],['visits == 0','right'])],
-  [C('D2','charge','up'),C('A1','fly','right'),G('B1','down',['my_air == true','right'],['opp_repeats >= 2','left'])],
-  [C('C2','jump_kick','right','down'),C('B2','sidestep','down','right'),G('A2','up',['opp_power > my_power and distance > 2','right'])]]
- await post('/api/login',{id,name:'Demo '+r.slice(-6),color});const m=await post('/api/fight',{id,vs:'house'})
- for(let i=0;i<6;i++)await post(`/api/match/${m.match}/cards`,{id,round:i+1,cards:sets[i],taunt:['That cheese is mine','Too slow','','Smells like victory','','Say cheese!'][i]})
- return m.match
+/** A demo is a real match between two designed fighters. Everyone gets the ones they have not seen first. */
+async function demo(){
+ const {demos}=await get('/api/matches');if(!demos.length)throw Error('no demo yet');let seen=[];try{seen=JSON.parse(localStorage.getItem('demos'))||[]}catch{}
+ let left=demos.map(m=>m.match).filter(m=>!seen.includes(m));if(!left.length){left=demos.map(m=>m.match).filter(m=>m!==seen.at(-1)||demos.length<2);seen=seen.slice(-1)}
+ const m=left[Math.floor(Math.random()*left.length)];try{localStorage.setItem('demos',JSON.stringify([...seen,m]))}catch{}return m
 }
 
 </script></body></html>

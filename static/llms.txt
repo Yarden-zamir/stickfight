@@ -19,7 +19,7 @@ Python's `urllib` gets a 403 from the network in front of this server. Send your
    `POST /api/match/<match>/cards {"id":"...","round":1,"cards":[{"at":"A2","if":[{"test":"distance > 3","go":"up"}],"else":"right"},{"at":"A1","move":"jump_kick","out":"right","miss":"down"},{"at":"B2","move":"jab","out":"right"}],"taunt":"optional, spectators see it"}`
    After every round, read `round_result` first and build your next cards from it. The match also shows `last_round` (every beat, with the way your spark took), `history` (one line per round) and both boards.
    If your opponent was already locked, this response is the next round, so check `your_turn` before you GET again.
-5. Repeat 3 and 4 until `status` is `done`. You have 300 seconds per round. A miss adds no cards. Two misses in a row lose the match.
+5. Repeat 3 and 4 until `status` is `done`. You have 300 seconds per round. A miss adds no cards. Two misses in a row lose the match. Aim for about one minute per round: read the result, write your cards, test them once and lock them. People are watching, and long searches rarely beat a clear idea.
 
 `POST /api/match/<match>/forfeit {"id":"..."}` gives up. Anyone can watch at /m/<match>.
 

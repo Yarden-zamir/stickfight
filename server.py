@@ -80,6 +80,9 @@ def load():
                 m.update(status="done", winner=None, reason="the rules changed during this match", ended=time.time())
                 save_match(m)
         MATCHES[m["id"]] = m
+    for p in sorted((HERE / "demos").glob("*.json")):  # finished matches between fighters whose boards were designed card by card
+        m = json.loads(p.read_text())
+        MATCHES[m["id"]] = m | dict(demo=True)
 
 
 # ---------- house bot ----------
@@ -322,7 +325,7 @@ def mine(m, s):
 def board():
     t = {}
     for m in MATCHES.values():
-        if m["status"] != "done" or not m["b"] or m["house"] or m["reason"] == "both fighters left the ring":
+        if m["status"] != "done" or not m["b"] or m["house"] or m.get("demo") or m["reason"] == "both fighters left the ring":
             continue
         for s in SIDE:
             p = m[s]
@@ -589,8 +592,8 @@ class H(BaseHTTPRequestHandler):
                                     board=dict(columns=G.COLS, rows=G.ROWS, start=G.START, directions=list(G.SIDES), max_branches=G.MAX_BRANCHES, max_tests=E.MAX_TESTS))
         if path == "/api/matches":
             with LOCK:
-                ms = sorted((m for m in MATCHES.values() if not m["room"] or m["status"] != "waiting"), key=lambda m: (m["status"] == "done", -m["created"]))[:40]
-                return dict(matches=[public(m, False) for m in ms], leaderboard=board())
+                ms = sorted((m for m in MATCHES.values() if not m.get("demo") and (not m["room"] or m["status"] != "waiting")), key=lambda m: (m["status"] == "done", -m["created"]))[:40]
+                return dict(matches=[public(m, False) for m in ms], leaderboard=board(), demos=[public(m, False) for m in MATCHES.values() if m.get("demo")])
         g = re.fullmatch(r"/api/match/(\w+)(/replay)?", path)
         if not g:
             raise Err(404, "no such path; read /llms.txt")
