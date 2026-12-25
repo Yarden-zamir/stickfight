@@ -1,0 +1,169 @@
+import { clockU } from './lib/shaders.js'
+import { clamp } from './lib/math.js'
+import { PACE, calm } from './lib/ring.js'
+import { message } from './lib/dom.js'
+import { SCENES } from './stage/scenes.js'
+
+/** The clock: moves everything on, frame by frame. */
+export function createPlayback({
+  show,
+  feel,
+  fighters,
+  sound,
+  stage,
+  effects,
+  props,
+  finale,
+  ki,
+  picture,
+  sparkRun,
+  pops,
+  talk,
+  track,
+  hud,
+  director,
+  movement,
+  contacts,
+  aftermath,
+  surroundings,
+  rounds,
+}) {
+  const { crowd, flashLight } = stage
+  const { beginRound, nextBeat, fightBeat, beginFinale } = rounds
+  const { moveFighters } = movement
+  const listeners = []
+  let last = 0
+  let announced = show.phase
+
+  /** One step of the fight's own clock. Everything that moves, moves here. */
+  function step(dt) {
+    show.clock += dt
+    clockU.value = show.clock
+    const real = dt
+    if (feel.freeze > 0) {
+      feel.freeze -= dt
+      dt *= 0.06
+    }
+    advance(dt)
+    runTimers(dt)
+    props.beginFrame()
+    if (show.phase === 'end') finale.playFinale(dt)
+    else {
+      moveFighters(dt)
+      ki.playKi(dt)
+    }
+    props.showBolts()
+    effects.updateEffects(dt, SCENES[show.sceneIndex()].ground)
+    surroundings.updateSurroundings(dt)
+    director.moveCamera(real)
+    talk.ageSqueaks(dt)
+    pops.agePops(dt)
+    fadeFeel(real)
+    sound.crowd(show.paused ? 0 : 0.25 + feel.cheer * 0.7)
+    sound.aura(show.paused || show.phase === 'wait' ? 0 : clamp((fighters.a.glow + fighters.b.glow) / 2.2))
+  }
+
+  /** Moves the story on: how far this phase is, and what comes after it. */
+  function advance(dt) {
+    if (['intro', 'route', 'beat', 'outro', 'end'].includes(show.phase))
+      show.t += dt * (show.phase === 'beat' ? feel.slowMotion / show.beatSeconds : 1)
+    const stay = show.phase === 'outro' && !show.round.ko ? 5 : 3.6
+    const end = show.phase === 'beat' ? show.score.end : show.phase === 'outro' ? stay + 0.01 : 0
+    show.held = show.turnByTurn && !show.skipHold && end > 0 && show.t >= end
+    if (show.held) show.t = end - 0.001 // Turn by turn: hold the last pose until the viewer asks for more.
+    if (show.phase === 'beat' && feel.slowMotion < 1) feel.slowMotion = Math.min(1, feel.slowMotion + dt * 0.9)
+    if (show.phase === 'intro') playIntro()
+    else if (show.phase === 'route') {
+      if (sparkRun.moveSparks()) fightBeat()
+    } else if (show.phase === 'beat') playBeat()
+    else if (show.phase === 'outro' && show.t > stay) afterRound()
+  }
+
+  function playIntro() {
+    show.cue('deal1', 0.05, () => sound.play('deal'))
+    show.cue('deal2', 1.35, () => sound.play('deal'))
+    show.cue('talk', 0.5, () => talk.commentOn(-1))
+    show.cue('fight', 2.7, () => {
+      crowd.wave()
+      sound.play('fight')
+      feel.punch = calm ? 0 : 0.8
+    })
+    if (show.t > 3.4) {
+      message('')
+      nextBeat()
+    }
+  }
+
+  function playBeat() {
+    if (show.played < show.score.list.length && show.t >= show.score.list[show.played].t) {
+      while (show.played < show.score.list.length && show.t >= show.score.list[show.played].t)
+        contacts.playContact(show.score.list[show.played++])
+      moveFighters(0) // both bodies take their contact pose before either limb aims
+    }
+    if (!show.told && show.played === show.score.list.length && show.t >= show.score.last) aftermath.finishBeat()
+    if (show.boards && show.t > show.score.end - 0.14 && !show.cued.near && show.round.beats[show.beatIndex + 1]) {
+      show.cued.near = 1
+      sparkRun.sayNext()
+    }
+    if (show.t >= show.score.end) nextBeat()
+  }
+
+  function afterRound() {
+    if (show.preview) return // the result stays until the player goes back to the match
+    if (show.roundIndex + 1 < show.match.rounds.length) beginRound(show.roundIndex + 1)
+    else if (show.match.status === 'done') beginFinale()
+    else {
+      show.phase = 'wait'
+      show.roundIndex++
+      track.markTabs()
+      sound.music(0)
+    }
+  }
+
+  function runTimers(dt) {
+    show.timers.forEach(q => (q.l -= dt))
+    const due = show.timers.filter(q => q.l <= 0)
+    show.timers = show.timers.filter(q => q.l > 0)
+    due.forEach(q => q.fn())
+  }
+
+  function fadeFeel(real) {
+    feel.shake *= Math.exp(-6.5 * real)
+    feel.flash *= Math.exp(-9 * real)
+    feel.negative -= real
+    feel.punch *= Math.exp(-5 * real)
+    feel.speedLines *= Math.exp(-4.5 * real)
+    feel.cheer *= Math.exp(-1.6 * real)
+    flashLight.intensity *= Math.exp(-9 * real)
+  }
+
+  /** Short steps keep every movement the same at 2x. */
+  function frame(now) {
+    const ms = now - last
+    last = now
+    let dt = Math.min(0.05, ms / 1000 || 0) * show.speed * PACE
+    if (!show.paused) for (; dt > 0; dt -= 1 / 40) step(Math.min(dt, 1 / 40))
+    hud.drawHud()
+    picture.render()
+    if (!document.hidden && ms < 400) picture.keepUp(ms)
+    announce()
+    requestAnimationFrame(frame)
+  }
+
+  /** Tells the page about a new phase of the match. A preview is not one. */
+  function announce() {
+    if (show.preview || show.phase === announced) return
+    announced = show.phase
+    listeners.forEach(listener => listener(announced))
+  }
+
+  const state = () => ({
+    phase: show.phase,
+    round: show.roundIndex + 1,
+    beat: show.beatIndex + 1,
+    preview: show.preview,
+    paused: show.paused,
+  })
+
+  return { step, state, start: () => requestAnimationFrame(frame), onPhase: listener => void listeners.push(listener) }
+}
