@@ -715,24 +715,7 @@ body.dragging * {
 
 /* While a player builds, the arena is a small screen and its own controls step back */
 body[data-mode='build']
-  :is(
-    #ctl,
-    #views,
-    #arena .decks,
-    #log,
-    .keys,
-    .cs,
-    #cap,
-    #deal,
-    .say,
-    .squeak,
-    #skip,
-    #blink,
-    .pw,
-    .wd,
-    .ki,
-    #pr
-  ) {
+  :is(#ctl, #views, #arena .decks, #log, .keys, .cs, #cap, #deal, .say, .squeak, #skip, #blink, .pw, .wd, .ki, #pr) {
   display: none !important;
 }
 body[data-mode='build'] #hud {
