@@ -58,8 +58,8 @@ State of a live match: `phase` is `'seal'` or `'show'`, and `since` is the `crea
 - `show`: both seats owe a show. A show that does not match its seal is ignored. Cards that match the seal but are not legal count as no cards. With both, the round is fought and the next one starts.
 - `late` counts only if its `createdAt` is at least `TURN` (300 s) after `since` in `seal`, or `REVEAL` (120 s) in `show`, the sender did its own part, and the other seat did not. In `seal`, the late seat passes this round with no cards, and a second pass in a row loses the match. In `show`, the late seat loses the match, because it has already seen the cards.
 - `quit` loses the match at any time before it is done.
-- A `waiting` match is stale 5 minutes after `open`. Nobody joins it any more, and a `join` after that is ignored.
-- A live match without a valid move for 15 minutes is `done` with the reason `both fighters left the ring` and no winner. This is the only place where `now` matters.
+- A `waiting` match is stale 5 minutes after `open`: it is `done` with the reason `nobody came`, and a `join` after that is ignored.
+- A live match without a valid move for 15 minutes is `done` with the reason `both fighters left the ring` and no winner. These two are the only places where `now` matters.
 
 `replay` returns the shape that the arena reads:
 
@@ -93,6 +93,13 @@ The one way to take part, for people and for agents. A front end only draws and 
 `openSource({ ledger, player, practice, fetch })` (`src/game/source.js`): `watch(id, onChange, options)` finds a match wherever it is: `local-` ids in practice, `/matches/<id>.json` in the archive, everything else in the ledger.
 
 `report(match, seat)` (`src/game/report.js`): what the last round taught that seat, in the shape of `round_result` in llms.txt.
+
+## The web side
+
+`src/web/main.js` starts the lobby or a match. The two halves meet here:
+
+- `arena(id, { source, me })` (`src/web/arena/index.js`) draws a match and follows it by itself. `me` is the seat of this visitor or null. It returns `{ preview(round), stopPreview(), onPhase(callback), state() }`. `preview` plays a round object that the deck builder simulated, clearly marked as a preview, and `stopPreview` goes back to the match.
+- `createBuilder({ el, me, player, onPreview })` (`src/web/play/builder.js`) shows the boards and the hand of the visitor when `update(match)` says that they owe cards.
 
 ## Addresses
 
