@@ -21,7 +21,7 @@ const SCENES = [
 // [lean, lift, frontArm, frontElbow, backArm, backElbow, frontLeg, frontKnee, backLeg, backKnee]
 const S = {
   idle: [10, -8, 48, 78, 12, 105, 34, -34, -30, -20], hover: [16, 8, 38, 62, -38, 58, 18, -46, -22, -40], face: [4, -4, 30, 96, 44, 84, 26, -14, -26, -10],
-  hurt: [-30, 2, 20, 40, -50, 50, 40, -30, -8, -46], gut: [38, -14, 30, 30, -10, 40, 20, -50, -30, -40], fly: [-58, 40, -60, -20, -95, -10, 50, -40, 5, -60], down: [-87, -64, 96, -14, -118, -16, 84, 8, 68, 34], situp: [-34, -60, 70, 10, -62, 14, 70, -62, 52, -84], kneel: [30, -44, 52, 26, 16, 40, 80, -98, -8, -88], crouch: [34, -34, 30, 60, -10, 80, 62, -84, -14, -62], burn: [26, -16, 120, 40, 96, 60, 44, -50, -40, -20],
+  hurt: [-30, 2, 20, 40, -50, 50, 40, -30, -8, -46], gut: [38, -14, 30, 30, -10, 40, 20, -50, -30, -40], fly: [-58, 40, -60, -20, -95, -10, 50, -40, 5, -60], down: [-87, -64, 76, 12, 108, 34, 84, 8, 68, 34], sprawl: [-87, -64, -98, -12, -124, -10, 84, 8, 66, 30], dizzy: [22, -14, 12, 8, -6, 10, 24, -34, -16, -34], situp: [-34, -60, 70, 10, -62, 14, 70, -62, 52, -84], kneel: [30, -44, 52, 26, 16, 40, 80, -98, -8, -88], crouch: [34, -34, 30, 60, -10, 80, 62, -84, -14, -62], burn: [26, -16, 120, 40, 96, 60, 44, -50, -40, -20],
   jab: [22, -6, 92, 0, 20, 118, 46, -36, -42, -6], jab2: [24, -6, 22, 118, 90, 0, 46, -36, -42, -6], jab0: [-8, -10, 6, 130, -20, 120, 30, -34, -28, -22],
   kick: [-28, 6, 30, 60, -60, 40, 100, 0, -4, -8], kick0: [10, -14, 60, 80, -30, 90, 20, -70, -20, -30],
   jump_kick: [-36, 20, 30, 40, -80, 20, 94, 0, 30, -118], jump_kick0: [30, -34, -50, 30, -60, 20, 60, -100, -10, -70],
@@ -35,6 +35,11 @@ const S = {
   charge: [-10, -22, 40, 96, -58, 80, 48, -52, -46, -16], charge0: [30, -34, 20, 120, 0, 120, 56, -74, -36, -54], nibble: [2, -10, 118, 118, 30, 70, 26, -28, -26, -18],
   win: [-6, 4, 172, 4, -30, 60, 22, -8, -22, -8], sad: [36, -26, 8, 4, 2, 4, 34, -60, -14, -46]
 }
+// Blows fold a body around the place they land. trip, launch and fly are the three ways to leave the ground.
+Object.assign(S, { gut: [30, -10, 74, 16, 52, 24, 34, -30, -12, -40], hurt: [-26, -2, -34, 40, -62, 50, 40, -26, -14, -40], launch: [-40, 22, -40, -24, -96, -10, 30, -46, -12, -58], trip: [-34, -14, -70, 20, 66, 30, 78, 6, 56, 14], fly: [-24, 34, 92, 6, 70, 12, 82, -16, 62, -30], brace: [2, -24, 70, 96, 54, 108, 50, -56, -44, -10], lunge: [44, -16, -46, 30, -84, 14, 78, -58, -52, -14], win2: [-6, 4, 172, 4, 150, 8, 22, -8, -22, -8] })
+// How far the spine curls: positive folds forward, negative arches back.
+const BEND = { sprawl: -8, dizzy: 40, idle: 10, hover: 14, gut: 58, hurt: -40, launch: -52, fly: 56, trip: -20, down: -6, situp: 34, kneel: 30, crouch: 30, block: 26, brace: 34, jab: 12, jab2: 12, scrap: 16, jab0: -10, kick: -26, kick0: 26, jump_kick: -22, jump_kick0: 40, uppercut: -34, uppercut0: 48, scrap0: 40, sweep: -14, sweep0: 40, grab: 18, grab0: -14, toss: -38, cheese_throw: 14, cheese_throw0: -28, cheese_throw2: 12, fondue: 16, fondue0: 34, charge: -16, charge0: 44, sidestep: 24, dash: -14, lunge: -16, dodge: -20, sad: 40, win: -18, win2: -20, burn: 24, parry: 14, parry1: -8, fly0: 40, rise: -14, nibble: 6 }
+const posed = (n, tw = 0) => [...S[n], tw, BEND[n] || 0]
 S.instinct = S.scrap = S.jab2; S.instinct0 = S.jab0; S.scrap0 = S.uppercut0 || S.jab0; S.rest = S.charge; S.retreat = S.dodge
 // Shoulders turn into each blow: degrees around the spine, wind-up then strike.
 const TWIST = { jab: [-30, 38], instinct: [40, -40], scrap: [60, -55], kick: [50, -40], jump_kick: [-20, 30], uppercut: [-45, 50], sweep: [40, -30], grab: [-20, 0], cheese_throw: [-40, 30], fondue: [-55, 10], parry: [-30, 45], block: [10, 10] }
@@ -196,16 +201,34 @@ export function arena(mid, get) {
   })), hideBeams = () => SIDES.forEach(s => { const b = BEAM[s]; b.beam.visible = b.beamHead.visible = b.ball.visible = false }), clash = () => SIDES.every(s => F[s].ev?.move === 'fondue' && F[s].ev.result !== 'stuffed')
 
   /* ---------- fighters ---------- */
-  // Every joint angle is a spring that chases a target pose, so nothing ever snaps. Feet stay planted with two-bone IK
-  // and step when the body leaves them behind. At impact, IK pulls the striking hand or foot onto the opponent.
-  const capsule = (r, l) => new T3.CapsuleGeometry(r, l, 4, 10), UP = V3(0, 1, 0), FWD = V3(1, 0, 0), F = { a: {}, b: {} }, CH = 11
+  // The fighters are drawn, not simulated. Every limb is one brush stroke with weight, and the body moves the way key frames do:
+  // hold a pose, cross to the next one fast, hold again. There are no springs, so nothing wobbles. Contacts are worked out from the poses.
+  const capsule = (r, l) => new T3.CapsuleGeometry(r, l, 4, 10), UP = V3(0, 1, 0), FWD = V3(1, 0, 0), F = { a: {}, b: {} }, CH = 12
+  const RAD = 10, SEG = 14, tA = V3(), tN = V3(), tB = V3(), tP = V3()
+  /** A brush stroke: a tube along SEG + 1 points whose width follows a profile. The outline is a second, wider tube seen from inside. */
+  function stroke(parent, mat, width, ink = .045) {
+    const rows = SEG + 5, make = m => { const g = new T3.BufferGeometry(), n = rows * RAD; g.setAttribute('position', new T3.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('normal', new T3.BufferAttribute(new Float32Array(n * 3), 3)); const ix = []; for (let i = 0; i < rows - 1; i++) for (let k = 0; k < RAD; k++) { const a = i * RAD + k, b = i * RAD + (k + 1) % RAD; ix.push(a, b, a + RAD, b, b + RAD, a + RAD) } g.setIndex(ix); const q = new T3.Mesh(g, m); q.frustumCulled = false; parent.add(q); return q }
+    const m = make(mat), o = ink ? make(INK) : null; m.castShadow = true
+    const w = u => { let i = 1; while (i < width.length - 1 && width[i][0] < u) i++; const [a, x] = width[i - 1], [b, y] = width[i], k = cl((u - a) / (b - a)); return x + (y - x) * k * k * (3 - 2 * k) }, row = [[-1, .04], [-.72, .7], ...Array.from({ length: SEG + 1 }, () => [0, 1]), [.72, .7], [1, .04]]
+    return { m, show(v) { m.visible = v; if (o) o.visible = v }, set(pts, scale = 1) {
+      tN.set(0, 0, 1); for (let i = 0; i < rows; i++) {
+        const k = cl(i - 2, 0, SEG), a = pts[Math.max(0, k - 1)], b = pts[Math.min(SEG, k + 1)]; tA.copy(b).sub(a); if (tA.lengthSq() < 1e-9) tA.set(0, 1, 0); tA.normalize(); tN.addScaledVector(tA, -tN.dot(tA)); if (tN.lengthSq() < 1e-4) tN.set(tA.y, -tA.x, 0).addScaledVector(tA, 0); tN.normalize(); tB.crossVectors(tA, tN)
+        const base = w(k / SEG) * scale; for (const [q, extra] of o ? [[m, 0], [o, ink]] : [[m, 0]]) { const R = base + extra, pos = q.geometry.attributes.position, nor = q.geometry.attributes.normal; tP.copy(pts[k]).addScaledVector(tA, row[i][0] * R); for (let c = 0; c < RAD; c++) { const h = c / RAD * TAU, x = Math.cos(h), y = Math.sin(h), nx = tN.x * x + tB.x * y, ny = tN.y * x + tB.y * y, nz = tN.z * x + tB.z * y, l = R * row[i][1], at = i * RAD + c, t = row[i][0]; pos.setXYZ(at, tP.x + nx * l, tP.y + ny * l, tP.z + nz * l); nor.setXYZ(at, nx * row[i][1] + tA.x * t, ny * row[i][1] + tA.y * t, nz * row[i][1] + tA.z * t) } }
+      } for (const q of o ? [m, o] : [m]) { q.geometry.attributes.position.needsUpdate = true; q.geometry.attributes.normal.needsUpdate = true } } }
+  }
+  const lane = Array.from({ length: SEG + 1 }, () => V3())
+  /** Points of a limb: straight at both ends, one soft curve through the joint. soft 1 is a single arc. */
+  function arc3(a, b, c, soft) { const A = tP.copy(a).lerp(b, 1 - soft).clone(), C = tP.copy(c).lerp(b, 1 - soft).clone(); for (let i = 0; i <= SEG; i++) { const u = i / SEG, e = (1 - soft) / 2 + .001; if (u < e) lane[i].copy(a).lerp(A, u / e); else if (u > 1 - e) lane[i].copy(C).lerp(c, (u - 1 + e) / e); else { const v = (u - e) / (1 - 2 * e); lane[i].copy(A).multiplyScalar((1 - v) ** 2).addScaledVector(b, 2 * v * (1 - v)).addScaledVector(C, v * v) } } return lane }
+  /** The same number of points, evenly spread along any path. */
+  function along(list) { const d = [0]; for (let i = 1; i < list.length; i++) d.push(d[i - 1] + list[i].distanceTo(list[i - 1])); const L = d.at(-1) || 1; for (let i = 0, k = 1; i <= SEG; i++) { const x = L * i / SEG; while (k < list.length - 1 && d[k] < x) k++; lane[i].copy(list[k - 1]).lerp(list[k], cl((x - d[k - 1]) / ((d[k] - d[k - 1]) || 1))) } return lane }
   for (const s of SIDES) {
     const f = F[s], g = f.g = new T3.Group(), body = f.body = new T3.Group(), rig = f.rig = new T3.Group(); f.face = s === 'a' ? 1 : -1; scene.add(g); g.add(body); body.add(rig); body.position.y = PIV; rig.position.y = -PIV; body.rotation.order = 'YXZ'
     f.skin = toon('#fff'); f.gi = toon('#fff'); f.skinE = new T3.Color(0); f.giE = new T3.Color(0); f.hairM = toon('#15101f', { emissive: '#000' }); f.white = toon('#f6efe0')
     const part = (geo, mat, grow = 1) => { const m = new T3.Mesh(geo, mat), o = new T3.Mesh(geo, INK); m.castShadow = true; geo.computeBoundingSphere(); const k = geo.boundingSphere.radius; o.scale.setScalar(1 + .05 / Math.max(.18, k) * grow); m.add(o); rig.add(m); return m }
-    const bone = (a, b, len, r, mat) => ({ a, b, len: len * U, m: part(capsule(r, len * U), mat, .9) })
-    f.bones = [bone('hip', 'neck', 58, .185, f.gi), bone('sh1', 'e1', 33, .1, f.skin), bone('e1', 'h1', 31, .092, f.skin), bone('sh2', 'e2', 33, .1, f.skin), bone('e2', 'h2', 31, .092, f.skin), bone('hp1', 'k1', 41, .12, f.gi), bone('k1', 'f1', 40, .105, f.gi), bone('hp2', 'k2', 41, .12, f.gi), bone('k2', 'f2', 40, .105, f.gi)]
-    f.balls = [['h1', .16, f.white], ['h2', .16, f.white], ['f1', .165, f.white], ['f2', .165, f.white], ['sh1', .13, f.gi], ['sh2', .13, f.gi]].map(([j, r, m]) => ({ j, m: part(new T3.SphereGeometry(r, 14, 10), m) }))
+    const arm = [[0, .118], [.3, .112], [.55, .088], [.8, .1], [1, .07]], leg = [[0, .165], [.28, .15], [.52, .108], [.72, .125], [1, .08]]
+    f.ink = { torso: stroke(rig, f.gi, [[0, .175], [.35, .148], [.78, .222], [1, .14]]), yoke: stroke(rig, f.gi, [[0, .13], [.5, .15], [1, .13]]), arm1: stroke(rig, f.skin, arm), arm2: stroke(rig, f.skin, arm), leg1: stroke(rig, f.gi, leg), leg2: stroke(rig, f.gi, leg) }
+    f.smearM = new T3.MeshBasicMaterial({ transparent: true, opacity: .85, depthWrite: false, fog: false }); f.smear = stroke(scene, f.smearM, [[0, .01], [.55, .07], [.92, .17], [1, .15]], 0); f.smear.m.castShadow = false; f.smear.show(false); f.trail = []
+    f.balls = [['h1', .175, f.white], ['h2', .175, f.white], ['f1', .165, f.white], ['f2', .165, f.white]].map(([j, r, m]) => ({ j, m: part(new T3.SphereGeometry(r, 14, 10), m) }))
     f.balls.forEach(b => b.j[0] === 'f' && b.m.scale.set(1.62, .8, 1.12))
     f.head = new T3.Group(); rig.add(f.head)
     const skull = part(new T3.SphereGeometry(.37, 22, 16), f.skin); rig.remove(skull); f.head.add(skull)
@@ -223,7 +246,6 @@ export function arena(mid, get) {
       float r=length(vec2(p.x*(1.25+max(0.,p.y)*.9),p.y*(p.y<0.?1.6:.62)));float o=smoothstep(.98,.5,r),i=smoothstep(.12,.72,r);
       float streak=.55+.75*fbm(vec2(p.x*9.+seed,p.y*1.6-t*7.));float v=o*(.05+i*streak)*a;gl_FragColor=vec4(c*v*1.05,v);}` })); f.aura.renderOrder = -1; scene.add(f.aura)
     f.shield = new T3.Mesh(new T3.IcosahedronGeometry(1.75, 2), new T3.MeshBasicMaterial({ color: hot('#7fd4ff', 1.4), wireframe: true, transparent: true, opacity: 0, blending: T3.AdditiveBlending, depthWrite: false })); scene.add(f.shield)
-    f.ghosts = Array.from({ length: 6 }, () => { const m = new T3.LineSegments(new T3.BufferGeometry().setAttribute('position', new T3.BufferAttribute(new Float32Array(54), 3)), new T3.LineBasicMaterial({ transparent: true, blending: T3.AdditiveBlending, depthWrite: false, fog: false })); m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m); return { m, l: 0 } })
     // The attack zone on the ground during a wind-up, and the spot below a flier.
     f.zoneU = { c: { value: new T3.Color() }, k: { value: 0 }, a: { value: 0 }, round: { value: 0 }, asp: { value: 1 } }
     f.zone = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.ShaderMaterial({ uniforms: f.zoneU, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, blending: T3.AdditiveBlending, vertexShader: VUV, fragmentShader: `varying vec2 vUv;uniform vec3 c;uniform float k,a,round,asp;
@@ -231,7 +253,7 @@ export function arena(mid, get) {
       else{vec2 d=min(q,1.-q)*vec2(asp,1.);e=smoothstep(.09,.03,min(d.x,d.y));float ch=step(.5,fract(q.x*asp*1.2-abs(q.y-.5)*1.2-k*2.));f=step(q.x,k)*(.2+.35*ch);}
       float v=clamp(e+f,0.,1.)*a;gl_FragColor=vec4(c*v*1.5,v);}` })); f.zone.rotation.order = 'YXZ'; f.zone.rotation.x = -Math.PI / 2; f.zone.visible = false; scene.add(f.zone)
     f.tether = new T3.Mesh(new T3.CylinderGeometry(.02, .02, 1, 5), add('#fff', { opacity: .35 })); f.spot = new T3.Mesh(new T3.RingGeometry(.5, .6, 28), add('#fff', { opacity: .6 })); f.spot.rotation.x = -Math.PI / 2; scene.add(f.tether, f.spot)
-    Object.assign(f, { q: [...S.idle, 0], v: new Array(CH).fill(0), P: V3(X(s === 'a' ? 4 : 8), 0, 0), yaw: s === 'a' ? 0 : Math.PI, spin: 0, flip: 0, nod: 0, nodV: 0, jolt: V3(), joltV: V3(), feet: [1, 2].map(() => ({ p: V3(), from: V3(), to: V3(), k: 1, w: 0 })), reach: 0, limp: 0, lay: null, muscle: [15, 6], rag: { w: 0, p: null, v: {} }, hp: 100, st: 4, power: 0, sup: 0, glow: 0, fly: false, limit: false, z: 0, x: s === 'a' ? 4 : 8, j: {} })
+    Object.assign(f, { q: posed('idle'), key: null, P: V3(X(s === 'a' ? 4 : 8), 0, 0), yaw: s === 'a' ? 0 : Math.PI, spin: 0, flip: 0, shove: null, loose: 0, aim: null, feet: [1, 2].map(() => ({ p: V3(), from: V3(), to: V3(), k: 1, w: 0 })), reach: 0, lay: null, hp: 100, st: 4, power: 0, sup: 0, glow: 0, fly: false, limit: false, z: 0, x: s === 'a' ? 4 : 8, j: {} })
   }
   function paint(s, color) { const f = F[s]; if (f.color === color) return; f.color = color; f.skin.color.set(color).lerp(new T3.Color('#ffffff'), .25); f.skin.emissive.set(color).multiplyScalar(.22); f.gi.color.set(color).multiplyScalar(.62); f.gi.emissive.set(color).multiplyScalar(.1); f.skinE = f.skin.emissive.clone(); f.giE = f.gi.emissive.clone(); f.tail.forEach(t => t.material.color.set(color)); f.zoneU.c.value.set(color); f.spot.material.color.set(color); $('arena').style.setProperty('--' + s, color); for (const k of ['d', 'c']) $(k + s).style.setProperty('--c', color) }
   // Two fighters may pick nearly the same colour. Then b gets the opposite hue, in the arena only.
@@ -240,7 +262,7 @@ export function arena(mid, get) {
   /** Forward kinematics: a pose becomes joint positions. The fighter looks along +x. */
   function joints(p) {
     const v = (o, a, l) => [o[0] + Math.sin(a * DEG) * l, o[1] + Math.cos(a * DEG) * l], d = (o, a, l) => v(o, 180 - a, l)
-    const solve = lift => { const hip = [0, 78 + lift], neck = v(hip, p[0], 62), sh = v(neck, 180 + p[0], 9), e1 = d(sh, p[2], 33), h1 = d(e1, p[2] + p[3], 31), e2 = d(sh, p[4], 33), h2 = d(e2, p[4] + p[5], 31), k1 = d(hip, p[6], 41), f1 = d(k1, p[6] + p[7], 40), k2 = d(hip, p[8], 41), f2 = d(k2, p[8] + p[9], 40); return { hip, neck, head: v(neck, p[0] * .7, 24), sh1: sh, sh2: sh, e1, h1, e2, h2, hp1: hip, hp2: hip, k1, f1, k2, f2 } }
+    const solve = lift => { const c = (p[11] || 0) / 2, up = p[0] + c, hip = [0, 78 + lift], mid = v(hip, p[0] - c, 31), neck = v(mid, up, 31), sh = v(neck, 180 + up, 9), e1 = d(sh, p[2], 33), h1 = d(e1, p[2] + p[3], 31), e2 = d(sh, p[4], 33), h2 = d(e2, p[4] + p[5], 31), k1 = d(hip, p[6], 41), f1 = d(k1, p[6] + p[7], 40), k2 = d(hip, p[8], 41), f2 = d(k2, p[8] + p[9], 40); return { hip, mid, neck, head: v(neck, up * .75, 24), sh1: sh, sh2: sh, e1, h1, e2, h2, hp1: hip, hp2: hip, k1, f1, k2, f2 } }
     let j = solve(p[1]); const low = Math.min(...Object.values(j).map(q => q[1])) - 8; if (low < 0) j = solve(p[1] - low)
     const tw = (p[10] || 0) * DEG, ht = -tw * .4, off = { sh1: [tw, .23, 0], e1: [tw, .23, .06], h1: [tw, .23, -.03], sh2: [tw, -.23, 0], e2: [tw, -.23, -.06], h2: [tw, -.23, .03], hp1: [ht, .12, 0], k1: [ht, .12, .06], f1: [ht, .12, .05], hp2: [ht, -.12, 0], k2: [ht, -.12, -.06], f2: [ht, -.12, -.05] }, o = {}
     for (const k in j) { const [a, r, z] = off[k] || [0, 0, 0]; o[k] = V3(j[k][0] * U + Math.sin(a) * r, j[k][1] * U, Math.cos(a) * r + z) }
@@ -253,51 +275,55 @@ export function arena(mid, get) {
     const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)); ik2.copy(pole).addScaledVector(ik1, -pole.dot(ik1)); if (ik2.lengthSq() < 1e-6) ik2.set(0, 0, 1); ik2.normalize()
     const m = root.clone().addScaledVector(ik1, a).addScaledVector(ik2, h), e = root.clone().addScaledVector(ik1, d); mid.lerp(m, w); end.lerp(e, w)
   }
-  function chase(f, target, w, dt) { const e = Math.exp(-w * dt); for (let i = 0; i < CH; i++) { const goal = target[i] ?? 0, d = f.q[i] - goal, k = (f.v[i] + w * d) * dt; f.v[i] = (f.v[i] - w * k) * e; f.q[i] = goal + (d + k) * e } }
-  const world = (f, j) => f.rig.localToWorld(f.j[j].clone()), chest = f => world(f, 'neck').lerp(world(f, 'hip'), .35)
-  // Falling is physics: the hips follow the path of the fight, everything else is a body of points and sticks with weight.
-  // Weak muscles pull it toward the current pose, so it tumbles, hits the floor and settles instead of snapping flat.
-  const REST = joints([...S.idle, 0]), PARTS = Object.keys(REST), CORE = new Set(['neck', 'head', 'sh1', 'sh2', 'hp1', 'hp2'])
-  const STICKS = [['hip', 'neck'], ['neck', 'head'], ['neck', 'sh1'], ['neck', 'sh2'], ['sh1', 'sh2'], ['hip', 'sh1'], ['hip', 'sh2'], ['head', 'sh1'], ['head', 'sh2'], ['hip', 'hp1'], ['hip', 'hp2'], ['hp1', 'hp2'], ['neck', 'hp1'], ['neck', 'hp2'], ['sh1', 'e1'], ['e1', 'h1'], ['sh2', 'e2'], ['e2', 'h2'], ['hp1', 'k1'], ['k1', 'f1'], ['hp2', 'k2'], ['k2', 'f2']].map(([a, b]) => [a, b, REST[a].distanceTo(REST[b]), a === 'hip'])
-  const APART = [['hp1', 'f1', .95], ['hp2', 'f2', .95], ['sh1', 'h1', .5], ['sh2', 'h2', .5], ['k1', 'k2', .24], ['f1', 'f2', .34], ['head', 'h1', .46], ['head', 'h2', .46], ['head', 'k1', .75], ['head', 'k2', .75], ['hip', 'head', 1.35]], SIZE = { head: .36, hip: .2, neck: .2, sh1: .17, sh2: .17, f1: .13, f2: .13 }
-  function ragdoll(f, dt, j) {
-    const R = f.rag, goal = {}; for (const k of PARTS) goal[k] = f.rig.localToWorld(j[k].clone()); const want = f.limp || 0; R.w = lerp(R.w, want, cl(dt * (want > R.w ? 34 : 6.5)))
-    if (!R.p || R.w < .015 && !want) { const h = Math.max(dt, .004); for (const k of PARTS) { const old = R.p?.[k]; R.v[k] = old ? goal[k].clone().sub(old).divideScalar(h).clampLength(0, 14) : V3() } R.p = goal; if (R.w < .015) R.w = 0; return }
-    const p = R.p, v = R.v, n = 3, h = dt / n, [core, limb_] = f.muscle; if (h > 1e-5) for (let i = 0; i < n; i++) {
-      const was = {}; for (const k of PARTS) { was[k] = p[k].clone(); if (k === 'hip') { p.hip.lerp(goal.hip, 1 / (n - i)); continue } v[k].y -= 17 * h; v[k].multiplyScalar(Math.exp(-1.5 * h)); p[k].addScaledVector(v[k], h).lerp(goal[k], 1 - Math.exp(-(CORE.has(k) ? core : limb_) * h)) }
-      for (let q = 0; q < 7; q++) {
-        for (const [a, b, len, pin] of STICKS) { ik1.copy(p[b]).sub(p[a]); const d = ik1.length() || .001, c = (d - len) / d; if (pin) p[b].addScaledVector(ik1, -c); else { p[a].addScaledVector(ik1, c * .5); p[b].addScaledVector(ik1, -c * .5) } }
-        for (const [a, b, min] of APART) { ik1.copy(p[b]).sub(p[a]); const d = ik1.length() || .001; if (d < min) { const c = (d - min) / d * .5; if (a !== 'hip') p[a].addScaledVector(ik1, c); p[b].addScaledVector(ik1, a === 'hip' ? -c * 2 : -c) } }
-        for (const k of PARTS) { const y = SIZE[k] || .11; if (p[k].y < y) p[k].y = y }
-      }
-      for (const k of PARTS) { v[k].copy(p[k]).sub(was[k]).divideScalar(h).clampLength(0, 22); if (p[k].y < (SIZE[k] || .11) + .02) { v[k].x *= Math.exp(-9 * h); v[k].z *= Math.exp(-9 * h); if (v[k].y < 0) v[k].y = 0 } }
-    }
-    for (const k of PARTS) j[k].lerp(f.rig.worldToLocal(ik1.copy(p[k])), R.w)
+  // Upper arms leave a little after the body and forearms a little after them, so every blow travels outward like a whip.
+  const LAG = [0, 0, .12, .3, .12, .3, 0, .14, 0, .14, 0, .04], CURVE = { snap: u => 1 - (1 - u) ** 4, calm: u => inout(u), fall: u => u * u, strike: u => 1 - (1 - u) ** 2.2 }
+  /** Brings a fighter to a named pose in d seconds and holds it there. A hold keeps creeping a few degrees onward, which keeps it alive. */
+  function pose(f, n, d, curve, tw, live, dt) {
+    const to = posed(n, tw); let k = f.key; if (!k || k.n !== n) k = f.key = { n, from: f.q.slice(), t: 0, d: Math.max(.001, d), curve }; k.t += dt; const u = cl(k.t / k.d), late = 1 - Math.exp(-Math.max(0, k.t - k.d) * 2.2)
+    for (let i = 0; i < CH; i++) { const go = to[i] - k.from[i], v = CURVE[k.curve](cl((u - LAG[i] * .55) / (1 - LAG[i] * .55))); f.q[i] = k.from[i] + go * v + cl(go * .06, -4, 4) * late + (live?.[i] || 0) * v }
   }
+  /** Straight to the last frame of a pose: the contact of a blow is never in between. */
+  const strikeNow = (f, n, tw = 0) => { f.key = { n, from: f.q.slice(), t: 1, d: .001, curve: 'snap' }; f.q = posed(n, tw) }
+  const world = (f, j) => f.rig.localToWorld(f.j[j].clone()), chest = f => world(f, 'neck').lerp(world(f, 'hip'), .35)
   function build(f, dt, o) {
-    // A blow leaves a short springy jolt in the body and the neck.
-    const e = Math.exp(-7 * dt); f.joltV.addScaledVector(f.jolt, -190 * dt).multiplyScalar(e); f.jolt.addScaledVector(f.joltV, dt); f.nodV = (f.nodV - f.nod * 260 * dt) * Math.exp(-9 * dt); f.nod = cl(f.nod + f.nodV * dt, -1.1, 1.1)
     if (f.struck > 0) f.struck -= stop > 0 ? 1 / 60 * PACE * speed : dt; { const w = calm ? 0 : cl((f.struck || 0) * 22); f.skin.emissive.copy(f.skinE).lerp(WHITE, w); f.gi.emissive.copy(f.giE).lerp(WHITE, w); f.white.emissive.copy(WHITE).multiplyScalar(w) }
-    f.g.position.copy(f.P).add(f.jolt); if (stop > 0 && f.buzz && !calm && !paused) f.g.position.add(ik1.set(rnd(1, -1), rnd(.5, -.5), rnd(.6, -.6)).multiplyScalar(f.buzz)); else if (stop <= 0) f.buzz = 0; if (f.g.position.y < 0) f.g.position.y = 0; f.g.rotation.y = f.yaw; f.body.rotation.set(0, f.spin, f.flip); f.g.updateMatrixWorld(true)
+    // A shove moves the whole body once: out fast, back slowly.
+    f.g.position.copy(f.P); if (f.shove) { const k = f.shove; k.t += dt; f.g.position.addScaledVector(k.d, k.a * CURVE.snap(cl(k.t / .1)) * (1 - inout((k.t - .16) / .3))); if (k.t > .46) f.shove = null }
+    f.g.rotation.y = f.yaw; f.body.rotation.set(0, f.spin, f.flip); f.g.updateMatrixWorld(true)
     const j = f.j = joints(f.q), [thigh, shin] = [41 * U, 40 * U], [arm, fore] = [33 * U, 31 * U]
     f.feet.forEach((q, i) => {
       const n = i + 1, home = f.rig.localToWorld(j['f' + n].clone()); home.y = .15
-      const want = f.planted && f.P.y < .08 && !f.spin && !f.flip ? 1 : 0; if (!want || q.w < .02) { q.p.copy(home); q.k = 1 } q.w = lerp(q.w, want, cl(dt * 16))
-      if (q.k < 1) { q.k = Math.min(1, q.k + dt / .15); q.to.lerp(home, cl(dt * 12)); q.p.lerpVectors(q.from, q.to, q.k); q.p.y = .15 + Math.sin(q.k * Math.PI) * .32 }
-      else if (q.p.distanceTo(home) > .42 && f.feet[1 - i].k >= .55) { q.k = 0; q.from.copy(q.p); q.to.copy(home) }
+      const want = f.planted && f.P.y < .08 && !f.spin && !f.flip ? 1 : 0; if (!want || q.w < .02) { q.p.copy(home); q.k = 1 } q.w = lerp(q.w, want, cl(dt * 24))
+      if (q.k < 1) { q.k = Math.min(1, q.k + dt / .1); q.to.lerp(home, cl(dt * 20)); q.p.lerpVectors(q.from, q.to, inout(q.k)); q.p.y = .15 + Math.sin(q.k * Math.PI) * .2 }
+      else if (q.p.distanceTo(home) > .46 && f.feet[1 - i].k >= .6) { q.k = 0; q.from.copy(q.p); q.to.copy(home) }
       limb(j['hp' + n], j['k' + n], j['f' + n], f.rig.worldToLocal(q.p.clone()), thigh, shin, FWD, q.w)
     })
-    if (f.reach > .01 && o?.j.neck) { const m = f.ev?.move, aim = m === 'sweep' ? world(o, 'f1') : m === 'jab' || m === 'uppercut' || m === 'instinct' || m === 'scrap' ? world(o, 'head') : chest(o), t = f.rig.worldToLocal(aim), back = V3(-.4, -1, 0)
-      if (m === 'kick' || m === 'jump_kick' || m === 'sweep') limb(j.hp1, j.k1, j.f1, t, thigh, shin, UP, f.reach); else { const right = m === 'instinct' || m === 'scrap' || f.swap; limb(j[right ? 'sh2' : 'sh1'], j[right ? 'e2' : 'e1'], j[right ? 'h2' : 'h1'], t, arm, fore, back, f.reach); if (m === 'grab') limb(j.sh2, j.e2, j.h2, t, arm, fore, back, f.reach) } }
-    ragdoll(f, dt, j)
-    for (const b of f.bones) { const len = b.m.position.copy(j[b.b]).sub(j[b.a]).length() || .01; b.m.quaternion.setFromUnitVectors(UP, b.m.position.divideScalar(len)); b.m.position.copy(j[b.a]).add(j[b.b]).multiplyScalar(.5) }
-    f.balls.forEach(b => { b.m.position.copy(j[b.j]); if (b.j[0] !== 'f') return; const n = b.j[1], flat = f.feet[n - 1].w * (1 - f.rag.w); ik1.copy(j['k' + n]).sub(j[b.j]).normalize().lerp(UP, flat).normalize(); ik2.copy(FWD).addScaledVector(ik1, -ik1.x); if (ik2.lengthSq() < .02) ik2.set(0, 1, 0).addScaledVector(ik1, -ik1.y); ik2.normalize(); b.m.quaternion.setFromRotationMatrix(BASIS.makeBasis(ik2, ik1, ik3.crossVectors(ik2, ik1))); b.m.position.addScaledVector(ik2, .1) }); f.head.position.copy(j.head); { const w = f.rag.w, look = o ? Math.atan2(o.P.y - f.P.y, Math.max(1.5, Math.hypot(o.P.x - f.P.x, o.P.z - f.P.z))) * .55 : 0; ik1.copy(j.head).sub(j.neck); const roll = Math.atan2(-ik1.x, ik1.y); f.head.rotation.set(Math.atan2(ik1.z, Math.hypot(ik1.x, ik1.y)) * w, (f.q[10] || 0) * DEG * -.2 * (1 - w), lerp(-f.q[0] * DEG * .55 + f.nod + look, roll + f.nod * .3, w)) }
-    f.belt.position.copy(j.hip).lerp(j.neck, .1); f.belt.quaternion.copy(f.bones[0].m.quaternion)
-    const up = f.sup; f.spikes.forEach((h, i) => { h.rotation.z = -h.userData.lean * (1 - up * .55) + Math.sin(clock * (7 + up * 12) + i) * (.04 + up * .05) + f.nod * .25; h.scale.set(1 + up * .15, 1 + up * .45, 1 + up * .15) })
-    f.tail.forEach((t, i) => { const a = t.geometry.attributes.position; for (let k = 0; k < a.count; k++) { const q = -a.getX(k); a.setZ(k, Math.sin(clock * 11 - q * 7 + i) * .16 * q); a.setY(k, (k < 9 ? .065 : -.065) - q * (.25 + i * .3) + Math.sin(clock * 8 - q * 5 + i * 2) * .12 * q) } a.needsUpdate = true })
-    f.hairM.color.set('#1b1426').lerp(tmpC.set('#ffd21a'), up); f.hairM.emissive.set('#ffb000').multiplyScalar(up * .9); f.eyes.forEach(e => e.material.color.set('#0c0714').lerp(hot('#3affd0', 1.6), up)); f.g.updateMatrixWorld(true)
+    if (f.reach > .01 && f.aim) { const m = f.ev?.move, t = f.rig.worldToLocal(f.aim.clone()), back = V3(-.4, -1, 0), leg = LIMB[m]?.[0] === 'f'
+      if (leg) limb(j.hp1, j.k1, j.f1, t, thigh, shin, UP, f.reach); else { const n = m === 'jab' && f.swap ? '2' : LIMB[m]?.[1] || '1'; limb(j['sh' + n], j['e' + n], j['h' + n], t, arm, fore, back, f.reach); if (m === 'grab') limb(j.sh2, j.e2, j.h2, t.add(ik3.set(0, 0, -.3)), arm, fore, back, f.reach) } }
+    const I = f.ink; I.torso.set(arc3(j.hip, j.mid, j.neck, 1)); I.yoke.set(arc3(j.sh1, ik3.copy(j.neck).lerp(j.mid, .16), j.sh2, .8)); I.arm1.set(arc3(j.sh1, j.e1, j.h1, .62)); I.arm2.set(arc3(j.sh2, j.e2, j.h2, .62)); I.leg1.set(arc3(j.hp1, j.k1, j.f1, .55)); I.leg2.set(arc3(j.hp2, j.k2, j.f2, .55))
+    f.balls.forEach(b => { b.m.position.copy(j[b.j]); if (b.j[0] !== 'f') return; const n = b.j[1], flat = f.feet[n - 1].w; ik1.copy(j['k' + n]).sub(j[b.j]).normalize().lerp(UP, flat).normalize(); ik2.copy(FWD).addScaledVector(ik1, -ik1.x); if (ik2.lengthSq() < .02) ik2.set(0, 1, 0).addScaledVector(ik1, -ik1.y); ik2.normalize(); b.m.quaternion.setFromRotationMatrix(BASIS.makeBasis(ik2, ik1, ik3.crossVectors(ik2, ik1))); b.m.position.addScaledVector(ik2, .1) })
+    // The head keeps its eyes on the rival while the fighter is in control, and goes with the neck when not.
+    f.head.position.copy(j.head); f.loose = lerp(f.loose, f.ev && t >= HIT && o && hurtBy(o) || f.lay != null || f.hp <= 0 ? 1 : 0, cl(dt * 20)); { const look = o ? Math.atan2(o.P.y - f.P.y, Math.max(1.5, Math.hypot(o.P.x - f.P.x, o.P.z - f.P.z))) * .55 : 0; ik1.copy(j.head).sub(j.neck); const roll = Math.atan2(-ik1.x, ik1.y); f.head.rotation.set(0, (f.q[10] || 0) * DEG * -.2 * (1 - f.loose), lerp(roll * .3 + look, roll, f.loose)) }
+    f.belt.position.copy(j.hip).lerp(j.mid, .22); f.belt.quaternion.setFromUnitVectors(UP, ik1.copy(j.mid).sub(j.hip).normalize())
+    // Hair and headband drag behind the movement of the head.
+    const h = f.rig.localToWorld(ik3.copy(j.head)); f.headAt = f.headAt || h.clone(); const drag = dt > 1e-5 && stop <= 0 ? cl(((h.x - f.headAt.x) * (Math.cos(f.yaw) >= 0 ? 1 : -1)) / dt * .06, -.7, .7) : f.drag || 0; f.drag = lerp(f.drag || 0, drag, cl(dt * 12)); f.headAt.copy(h)
+    const up = f.sup; f.spikes.forEach((h, i) => { h.rotation.z = -h.userData.lean * (1 - up * .55) + f.drag * .7 + Math.sin(clock * (3 + up * 14) + i) * (.02 + up * .05); h.scale.set(1 + up * .15, 1 + up * .45, 1 + up * .15) })
+    f.tail.forEach((t, i) => { const a = t.geometry.attributes.position; for (let k = 0; k < a.count; k++) { const q = -a.getX(k); a.setZ(k, Math.sin(clock * 7 - q * 5 + i) * .11 * q); a.setY(k, (k < 9 ? .065 : -.065) - q * (.3 + i * .3) * (1 - Math.min(.9, Math.abs(f.drag) * 1.4)) + Math.sin(clock * 5 - q * 4 + i * 2) * .08 * q) } a.needsUpdate = true })
+    f.hairM.color.set('#1b1426').lerp(tmpC.set('#ffd21a'), up); f.hairM.emissive.set('#ffb000').multiplyScalar(up * .9); f.eyes.forEach(e => e.material.color.set('#0c0714').lerp(hot('#3affd0', 1.6), up)); f.g.updateMatrixWorld(true); smear(f, dt)
   }
-  function ghost(f, life = .4) { if (calm || !f.j.hip) return; const g = f.ghosts[f.gn = ((f.gn || 0) + 1) % 6]; g.l = g.life = life; const a = g.m.geometry.attributes.position; f.bones.forEach((b, i) => { a.setXYZ(i * 2, ...f.j[b.a].toArray()); a.setXYZ(i * 2 + 1, ...f.j[b.b].toArray()) }); a.needsUpdate = true; g.m.matrix.copy(f.rig.matrixWorld); g.m.matrixWorldNeedsUpdate = true; g.m.material.color.copy(hot(f.color || '#fff', 2.5)) }
+  /** The stroke a fast fist or foot leaves behind: it grows during the strike, stands through the freeze and is gone right after. */
+  function smear(f, dt) {
+    const e = phase === 'beat' && f.ev, run = e && (e.move === 'dash' || e.move === 'dodge'), k = e && (LIMB[e.move] || run && 'mid'), T = f.trail; if (!k || calm) { T.length = 0; return f.smear.show(false) } const now = run ? t > .1 && t < .34 : t > strikeAt(f) - .015 && t < HIT + .02
+    if (now) { const p = world(f, e.move === 'jab' && f.swap ? 'h2' : k); if (!T.length || T.at(-1).p.distanceTo(p) > .05) T.push({ p, l: .11 }) } if (stop <= 0) T.forEach(q => q.l -= dt * (now ? .3 : 1.6)); while (T.length && T[0].l <= 0) T.shift()
+    const long = T.length > 2 && T[0].p.distanceTo(T.at(-1).p) > .3; f.smear.show(long && f.g.visible); if (long) { f.smearM.color.copy(hot(f.color || '#fff', 1.15)).lerp(tmpC.set('#fff'), .25); f.smearM.opacity = .8 * cl(T.at(-1).l / .06); f.smear.set(along(T.map(q => q.p)), (run ? 1.7 : .6) + .4 * cl(T.length / 6)) }
+  }
+  // The limb that lands each blow, and the part of the rival it is meant for with that part's thickness.
+  const LIMB = { jab: 'h1', instinct: 'h2', scrap: 'h2', uppercut: 'h1', grab: 'h1', kick: 'f1', jump_kick: 'f1', sweep: 'f1' }, AIM = { sweep: ['f1', .08], kick: ['chest', .22], jump_kick: ['head', .33], grab: ['chest', .22] }
+  /** Where a blow lands: on its own target, or on the nearest part of the rival if that is out of reach. */
+  function contact(f, o) {
+    const m = f.ev.move, leg = LIMB[m][0] === 'f', root = world(f, leg ? 'hp1' : LIMB[m] === 'h2' ? 'sh2' : 'sh1'), far = (leg ? 81 : 64) * U, side = V3().copy(f.P).sub(o.P).setY(0).normalize(), at = ([part, z]) => (part === 'chest' ? chest(o) : world(o, part)).addScaledVector(side, z + .12)
+    const want = at(AIM[m] || ['head', .33]); if (want.distanceTo(root) <= far + .04) return want; return [['head', .33], ['chest', .22], ['hip', .18], ['k1', .1], ['k2', .1], ['f1', .1]].map(at).concat(want).sort((a, b) => a.distanceTo(root) - b.distanceTo(root))[0]
+  }
   /** Looks after hair, aura, shield and the marker under a flier. */
   function dress(s, dt, want, charging) {
     const f = F[s]; f.glow = lerp(f.glow, want, cl(dt * 6)); const size = .85 + f.power * .055 + charging * .3; f.auraU.a.value = f.glow; f.auraU.c.value.copy(tmpC.set(f.color || '#fff')).lerp(hot('#ffc21a', 1.5), f.sup * .85)
@@ -334,10 +360,10 @@ export function arena(mid, get) {
   const arts = {}
   /** The art on a card is the fighter's own strike pose, drawn by the same skeleton. */
   function art(m) {
-    if (arts[m]) return arts[m]; const pose = S[{ fly: 'rise' }[m] || m] || S.idle, j = joints([...pose, 0]), P = k => `${(j[k].x * 24).toFixed(1)},${(-j[k].y * 24).toFixed(1)}`, L = (...k) => `<polyline points="${k.map(P).join(' ')}"/>`, [hx, hy] = P('head').split(',').map(Number)
+    if (arts[m]) return arts[m]; const n = { fly: 'rise' }[m] || m, j = joints(posed(S[n] ? n : 'idle')), P = k => `${(j[k].x * 24).toFixed(1)},${(-j[k].y * 24).toFixed(1)}`, L = (...k) => `<polyline points="${k.map(P).join(' ')}"/>`, [hx, hy] = P('head').split(',').map(Number)
     const mark = { cheese_throw: '<path d="M44-52l16-7v12zM58-36l12-5v9z"/>', fondue: '<path d="M38-58L90-72v36L38-46z"/>', block: '<path d="M34-88q22 40 0 80" class="o"/>', parry: '<path d="M36-84q20 36 0 70M46-78q16 30 0 58" class="o"/>', fly: '<path d="M-26 4v-26M0 10v-20M26 4v-26" class="o"/>', dash: '<path d="M-80-50h40M-86-34h40M-78-18h34" class="o"/>', sidestep: '<path d="M-38 4q38 18 76 0m-10-8l10 8-12 7" class="o"/>', charge: '<path d="M-44 0q-16-50 10-98 0 30 34 -8 34 38 34 8 26 48 10 98" class="o"/>', dodge: '<path d="M-58-70l12 12M-64-40h16M-58-10l12-12" class="o"/>', nibble: '<path d="M22-68l20-9v15z"/>', uppercut: '<path d="M34-20q14-50 0-88" class="o"/>', kick: '<path d="M10-24q50 0 58-46" class="o"/>', sweep: '<path d="M-20 6q50 10 80-6" class="o"/>' }[m] || ''
     const spikes = `<path class="h" d="M${hx - 9} ${hy - 2}l-7-13 8 5 0-14 7 11 7-13 1 15 9-6-6 15z"/>`
-    return arts[m] = `<svg viewBox="-62 -112 124 122" aria-hidden="true"><g class="m">${mark}</g><g class="s">${L('hip', 'neck')}${L('sh2', 'e2', 'h2')}${L('hp2', 'k2', 'f2')}${L('sh1', 'e1', 'h1')}${L('hp1', 'k1', 'f1')}</g>${spikes}<circle cx="${hx}" cy="${hy}" r="9"/></svg>`
+    return arts[m] = `<svg viewBox="-62 -112 124 122" aria-hidden="true"><g class="m">${mark}</g><g class="s">${L('hip', 'mid', 'neck')}${L('sh2', 'e2', 'h2')}${L('hp2', 'k2', 'f2')}${L('sh1', 'e1', 'h1')}${L('hp1', 'k1', 'f1')}</g>${spikes}<circle cx="${hx}" cy="${hy}" r="9"/></svg>`
   }
   const rule = makeRules({ rules: get('/api/rules'), art, names: s => [F[s].name, F[other(s)].name] }), when = (w, saw) => /^after /.test(w) ? `<span>${esc(w)}</span>` : rule.cond(w, saw)
   const head = c => `<header><b>${c.name && c.at ? esc(c.name) : title(c.move)}</b><i>${icon('stamina')}${rule.data?.moves[c.move]?.cost ?? ''}</i></header>`
@@ -378,7 +404,7 @@ export function arena(mid, get) {
   rule.ready.then(() => { if (M && M.rounds[ri] && phase !== 'wait') decks(M.rounds[ri]) }).catch(() => { })
   const after = (sec, fn) => timers.push({ l: sec, fn }), cue = (k, at, fn) => { if (!cued[k] && t >= at) { cued[k] = 1; fn() } }
   function pop(s, p, cls = '', color = '#fff', size = 34, life = 1) { const el = document.createElement('div'); el.className = 'pop ' + cls; el.textContent = s; el.style.color = color; $('pops').append(el); if (pops.length > 22) pops.shift().el.remove(); pops.push({ el, p: p.clone(), l: life, life, size, rot: rnd(5, -5), rise: rnd(1.5, .8) }) }
-  function clear() { pops.forEach(p => p.el.remove()); pops = []; $('count').className = ''; melt = 0; timers = []; tale = []; pp.forEach(p => p.l = 0); rk.forEach(r => r.l = 0);[...rings.list, ...orbs.list, ...stars.list, ...F.a.ghosts, ...F.b.ghosts].forEach(r => { r.l = 0; r.m.visible = false }); craters.list.forEach(c => c.m.visible = false); shake = flash = inv = punch = lines = stop = 0; kickP.set(0, 0, 0); kickV.set(0, 0, 0); for (const s of SIDES) F[s].struck = F[s].buzz = 0 }
+  function clear() { pops.forEach(p => p.el.remove()); pops = []; $('count').className = ''; melt = 0; timers = []; tale = []; pp.forEach(p => p.l = 0); rk.forEach(r => r.l = 0);[...rings.list, ...orbs.list, ...stars.list].forEach(r => { r.l = 0; r.m.visible = false }); craters.list.forEach(c => c.m.visible = false); shake = flash = inv = punch = lines = stop = 0; kickP.set(0, 0, 0); kickV.set(0, 0, 0); for (const s of SIDES) F[s].struck = 0 }
   const put = (id, h) => { const el = $(id); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h } }, line = (a, b = '') => put('msg', a ? `<b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}` : '')
 
   async function poll() {
@@ -393,7 +419,7 @@ export function arena(mid, get) {
   }
   const done = {}
   const mark = () => document.querySelectorAll('#jump button').forEach(b => { const q = M.rounds[+b.dataset.i], known = q && done[b.dataset.i]; b.classList.toggle('wa', !!known && q.winner === 'a'); b.classList.toggle('wb', !!known && q.winner === 'b'); b.classList.toggle('ko', !!known && q.ko); b.classList.toggle('on', phase === 'end' ? b.dataset.i === 'end' : phase !== 'wait' && +b.dataset.i === ri) })
-  function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, nod: 0, nodV: 0, reach: 0, sup: 0, limp: 0, lay: null, rag: { w: 0, p: null, v: {} }, yaw: s === 'a' ? 0 : Math.PI }); f.P.set(X(x), 0, 0); f.jolt.set(0, 0, 0); f.joltV.set(0, 0, 0); f.q = [...S.idle, 0]; f.v.fill(0); f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
+  function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, key: null, shove: null, loose: 0, headAt: null, held: null, aim: null, reach: 0, sup: 0, lay: null, yaw: s === 'a' ? 0 : Math.PI }); f.P.set(X(x), 0, 0); f.q = posed('idle'); f.trail.length = 0; f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
   function begin(i) {
     ri = i; bi = -1; t = 0; skip = held = false; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
     for (const s of SIDES) { reset(s, s === 'a' ? 4 : 8); Object.assign(F[s], { hp: 100, st: 4, power: r.beats[0]?.[s].power == null ? 0 : i, rich: r.beats[0]?.[s].power != null }); if (r.taunts[s]) bubbles.push({ s, text: r.taunts[s] }) }
@@ -465,7 +491,7 @@ export function arena(mid, get) {
     const r = M.rounds[ri]; t = 0; hitDone = false; cued = {}; tale = []; phase = 'beat'
     watched[ri] = Math.max(watched[ri] ?? -1, bi - 1)
     if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; const down = e.move === 'stunned'; if (e.move === 'instinct' || e.move === 'scrap' || down) { nets[s].forEach(n => n.paint({ start: !down && 'now', lit: trip[s]?.lit, pipes: trip[s]?.pipes, now: down ? could(s, bi).from : null })); $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${down ? 'guard' : 'start'} show ${down ? 'none' : ''}" data-t="${down ? 'stunned' : 'start'}"><header><b>${title(e.move)}</b>${down ? '' : '<i>START</i>'}</header>${art(down ? 'kneel' : e.move)}${down ? '' : rule.stats(e.move)}<div class="if"><span class="any">${down ? 'loses this beat' : reason(s, e)}</span></div></div>` } say(s, down ? 'Stunned' : 'Plays ' + term(e.move) + (e.move === 'scrap' ? ': ' + reason(s, e) : '')) }
-    const b = r.beats[bi]; for (const s of SIDES) { const f = F[s]; f.was = f.stunned; f.ev = b[s]; f.spin = f.flip = 0; mark1(s, b[s]) } plan()
+    const b = r.beats[bi]; for (const s of SIDES) { const f = F[s]; f.was = f.stunned; f.swap = false; f.ev = b[s]; f.spin = f.flip = 0; mark1(s, b[s]) } plan()
     const loud = SIDES.some(s => b[s].dmg || b[s].boo || ATT(b[s])); dur = SIDES.some(s => b[s].move === 'fondue') ? 2.7 : SIDES.some(s => b[s].dmg >= 18) ? 1.7 : SIDES.some(s => b[s].dmg || b[s].boo) ? 1.35 : loud ? 1.12 : .92
     shot = SIDES.some(s => b[s].move === 'fondue') ? 9 : Math.floor(seeded(ri * 31 + bi) * 5); if (SIDES.some(s => b[s].via === 'then')) sound.play('chain')
     if (r.ko && bi === r.beats.length - 1) { slow = .5; dur = Math.max(dur, 1.9) }
@@ -489,11 +515,17 @@ export function arena(mid, get) {
   /** Works out where each fighter goes this beat: start, stand, contact point, end. Paths are continuous from beat to beat. */
   function plan() {
     for (const s of SIDES) { const f = F[s], e = f.ev; f.from = f.P.clone(); f.aloft = e.move === 'fly' || f.fly && !e.dive && e.move !== 'stunned'; f.mid = V3(X(e.at ?? e.x), f.aloft ? FLY : 0, (e.z || 0) * LZ); f.to = V3(X(e.x), e.air ? FLY : 0, (e.z || 0) * LZ); f.fly = !!e.air }
+    // One tile apart is closer than two guards are long: give the bodies a little room.
+    for (const k of ['mid', 'to']) { const a = F.a[k], b = F.b[k], w = b.clone().sub(a).setY(0), l = w.length(), room = 2.15; if (l < room && Math.abs(a.y - b.y) < 1) { if (l < .01) w.set(F.a.face, 0, 0); w.normalize().multiplyScalar((room - l) / 2); a.sub(w); b.add(w) } }
     const both = SIDES.every(s => touch(F[s].ev))
     for (const s of SIDES) {
       const f = F[s], o = F[other(s)], e = f.ev; f.con = f.mid.clone(); if (!melee(e)) continue; const d = f.mid.clone().sub(o.mid).setY(0); if (d.lengthSq() < .01) d.set(-f.face, 0, 0); d.normalize()
-      const r = { jab: 1, instinct: 1, scrap: 1, kick: 1.45, jump_kick: 1.35, sweep: 1.35, uppercut: .85, grab: .85 }[e.move]
-      if (touch(e)) { const c = both ? f.mid.clone().add(o.mid).multiplyScalar(.5) : o.mid; f.con.copy(c).addScaledVector(d, both ? r * .55 : r); f.con.y = Math.max(f.mid.y, o.mid.y) - (o.mid.y > f.mid.y ? .35 : 0) } else f.con.addScaledVector(d, e.result === 'stuffed' ? -.5 : -.9)
+if (touch(e)) {
+        // Both poses at the moment of contact are known, so the distance follows from them: arm or leg, plus how far the body leans in, plus its thickness.
+        const part = AIM[e.move] || ['head', .36], mine = joints(posed(e.move, TWIST[e.move]?.[1] || 0))[LIMB[e.move]], v = o.ev.move, his = joints(both ? posed(v, TWIST[v]?.[1] || 0) : e.result === 'blocked' ? posed('brace', 6) : e.result === 'parried' ? posed('parry', 45) : posed(FOLD[e.move] || 'hurt')), at = part[0] === 'chest' ? his.neck.clone().lerp(his.hip, .35) : his[part[0]], gap = Math.max(.7, mine.x + at.x + part[1] + .1)
+        f.gap = gap; f.con.copy(both ? f.mid.clone().add(o.mid).multiplyScalar(.5) : o.mid).addScaledVector(d, both ? gap * .5 : gap); f.con.y = Math.max(f.mid.y, o.mid.y) - (o.mid.y > f.mid.y ? .35 : 0) + (e.move === 'jump_kick' ? cl(at.y - mine.y, .1, 1.2) : 0)
+      } else f.con.addScaledVector(d, e.result === 'stuffed' ? -.5 : -.9)
+      if (both && s === 'b') { const lead = F.a.ev.dmg >= F.b.ev.dmg ? F.a : F.b, m = F.a.mid.clone().add(F.b.mid).multiplyScalar(.5); for (const q of [f, o]) { const y = q.con.y, w = q.mid.clone().sub(m).setY(0); if (w.lengthSq() < .01) w.set(-q.face, 0, 0); q.con.copy(m).addScaledVector(w.normalize(), lead.gap * .5); q.con.y = y } }
     }
   }
   function ending() { phase = 'end'; t = 0; bubbles = []; boomed = false; clear(); setScene(5); sun.color.set('#fff3d0'); hemi.color.set('#ffe9c0'); hemi.groundColor.set('#8a5aa0'); sceneI = -1; mark1('a'); mark1('b'); mark(); sound.music(0); sound.play('dragon'); for (const s of SIDES) { reset(s, s === 'a' ? 5 : 7); Object.assign(F[s], { power: 5, hp: 100 }) } }
@@ -504,7 +536,7 @@ export function arena(mid, get) {
   /** Why an attack reached nobody. p is the beat before. */
   function missed(b, p, s) {
     const o = other(s), e = b[s], v = b[o], up = q => b[q].move === 'fly' || !!p?.[q].air && !b[q].dive && b[q].move !== 'stunned'
-    return v.result === 'slipped' ? 'circled away' : Math.abs((e.z || 0) - (v.z || 0)) > (e.move === 'kick' ? 1 : 0) ? 'wrong lane' : up(o) && !up(s) || v.move === 'jump_kick' ? 'rival in the air' : 'too far away'
+    return v.result === 'slipped' ? 'circled away' : Math.abs((e.z || 0) - (v.z || 0)) > (e.move === 'kick' ? 1 : 0) ? 'wrong lane' : up(o) && !up(s) && ['jab', 'sweep', 'kick', 'grab', 'scrap', 'instinct'].includes(e.move) || v.move === 'jump_kick' && ['sweep', 'grab', 'cheese_throw'].includes(e.move) || v.move === 'fly' && e.move === 'jump_kick' ? 'rival in the air' : 'too far away'
   }
   /** The damage of one blow, step by step, as the engine worked it out. */
   function sum(d) {
@@ -556,16 +588,15 @@ export function arena(mid, get) {
   }
   /** Pushes a body: the direction and the place of the blow decide how it folds. */
   function react(f, o, move, power) {
-    const d = f.P.clone().sub(o.P).setY(0).normalize(), k = .6 + power; f.joltV.addScaledVector(d, 5 * k); const low = move === 'sweep', up = move === 'uppercut', gut = move === 'kick' || move === 'grab'; f.nodV += (up ? 16 : gut ? -9 : 12) * k
-    const kick = low ? [900, -500, 500, 300, -500, 200, 1100, 200, 900, 100, 200] : gut ? [900, 0, 500, -400, 500, -300, 300, -300, -200, 0, -300] : up ? [-900, 500, -900, -200, -700, 0, 400, -300, 200, -400, 300] : [-800, 0, -500, 300, -700, -200, 200, -200, -100, -200, 700]
-    kick.forEach((v, i) => { const q = v * k * rnd(1.15, .85); f.v[i] += q; f.q[i] += q * .026 }); f.jolt.addScaledVector(d, .1 + power * .2); f.nod = cl(f.nod + f.nodV * .02, -1, 1); f.struck = .05 + power * .06; f.buzz = .03 + power * .1 // the frozen frame shows the blow, not the moment before it
+    const d = f.P.clone().sub(o.P).setY(0).normalize(); f.lay = null; f.floor = 'down'; if (!trades(f, o)) strikeNow(f, FOLD[move] || 'hurt'); f.struck = .05 + power * .06; f.shove = { d, a: thrown(o) ? 0 : .15 + power * .35, t: 0 }
   }
   function impact() {
     const r = M.rounds[ri], b = r.beats[bi]; hitDone = true; watched[ri] = Math.max(watched[ri] ?? -1, bi); $('count').className = ''; tale = story(b)
+    for (const s of SIDES) if (melee(b[s])) strikeNow(F[s], b[s].move, TWIST[b[s].move]?.[1] || 0) // the attacker is exactly in the contact pose
     for (const s of SIDES) {
       const o = other(s), e = b[s], me = F[s], op = F[o], col = me.color, res = e.result, p = chest(op).lerp(world(me, e.move === 'kick' || e.move === 'jump_kick' || e.move === 'sweep' ? 'f1' : 'h1'), touch(e) ? .4 : 0), top = V3(op.P.x, op.P.y + 4, op.P.z), mine = y => V3(me.P.x, me.P.y + y, me.P.z)
       if (res === 'hit') { const strong = e.dmg >= 18, ki = e.move === 'fondue' || e.move === 'cheese_throw'; const h = weight(e.dmg), d = op.P.clone().sub(me.P).setY(0).normalize(); d.y = e.dive ? -.8 : { uppercut: 1.1, grab: -.6, sweep: -.25, jump_kick: -.2 }[e.move] || .12; slam(p, h, ki ? GOLD : col, d.normalize(), e.move, s); react(op, me, e.move, h); pop('-' + e.dmg, top, 'dmg', '#fff', 36 + Math.min(40, e.dmg)); if (e.move === 'scrap') pop('SECOND WIND', V3(me.P.x, me.P.y + 4.4, me.P.z), 'word', '#3fd0ff', 30); if (e.flank) pop('FLANKED', V3(op.P.x, op.P.y + 5, op.P.z), 'word', '#9ff', 34); if (e.dive) pop('DIVE!', V3(op.P.x, op.P.y + 5.6, op.P.z), 'word', '#9ff', 34); if (strong && (s === 'a' || !(b.a.result === 'hit' && b.a.dmg >= 18))) pop(WORDS[(bi + ri + e.dmg) % 8], V3(op.P.x, op.P.y + 5.1, op.P.z), 'word', GOLD, 58, 1.3) }
-      else if (res === 'blocked') { ring(p, '#9fe0ff', 2.6); orb(V3(op.P.x, op.P.y + 1.8, op.P.z), '#7fd4ff', 2.3); burst(p, 14, ['#bfe6ff'], 6); pop('BLOCK -' + e.dmg, top, '', '#bfe6ff', 28); op.joltV.addScaledVector(op.P.clone().sub(me.P).setY(0).normalize(), 3); { const h = weight(e.dmg * 2.5), d = op.P.clone().sub(me.P).setY(0).normalize(); star(p, '#9fe0ff', 1.6 + h * 1.6); spray(p, d.clone().multiplyScalar(-1), 8, ['#e8f7ff', '#7fd4ff'], 12); stop = Math.max(stop, .05 + h * .04); shake = Math.max(shake, .14 + h * .2); if (!calm) kickV.addScaledVector(d, 6 + h * 8); op.buzz = .04; sound.play('block', { h }, panOf(p)) } }
+      else if (res === 'blocked') { ring(p, '#9fe0ff', 2.6); orb(V3(op.P.x, op.P.y + 1.8, op.P.z), '#7fd4ff', 2.3); burst(p, 14, ['#bfe6ff'], 6); pop('BLOCK -' + e.dmg, top, '', '#bfe6ff', 28); strikeNow(op, 'brace', 6); op.shove = { d: op.P.clone().sub(me.P).setY(0).normalize(), a: .3 + cl(e.dmg / 20) * .3, t: 0 }; { const h = weight(e.dmg * 2.5), d = op.P.clone().sub(me.P).setY(0).normalize(); star(p, '#9fe0ff', 1.6 + h * 1.6); spray(p, d.clone().multiplyScalar(-1), 8, ['#e8f7ff', '#7fd4ff'], 12); stop = Math.max(stop, .05 + h * .04); shake = Math.max(shake, .14 + h * .2); if (!calm) kickV.addScaledVector(d, 6 + h * 8); sound.play('block', { h }, panOf(p)) } }
       else if (res === 'parry') { const q = me.P.clone().lerp(op.P, .4); q.y += 2.2; ring(q, '#fff', 4.5); ring(q, '#aef', 2.6, { life: .3 }); orb(q, '#9fd8ff', 2.4); burst(q, 60, ['#fff', col, '#aef'], 14); flash = Math.max(flash, .45); shake = Math.max(shake, .5); stop = .16; punch = 1; lines = .8; pop('COUNTER -' + e.dmg, top, 'dmg', '#fff', 46); react(op, me, 'jab', .8); star(q, '#bfefff', 3.4, .13); if (!calm) kickV.addScaledVector(op.P.clone().sub(me.P).setY(0).normalize(), 22); sound.play('parry', null, panOf(q)) }
       else if (res === 'dodged') { pop('VANISHED!', top, '', '#bfffd5', 30); sound.play('vanish') }
       else if (res === 'slipped') { pop('SLIPPED!', mine(4), '', '#bfffd5', 30); sound.play('vanish') }
@@ -573,8 +604,8 @@ export function arena(mid, get) {
       else if (res === 'whiff') { pop('miss', mine(3.6), '', '#ffffffb0', 22); if (e.move !== 'fondue') sound.play('swing') }
       else if (res === 'healed') { pop('+' + (e.hp - me.hp), mine(4), 'dmg', '#7cf25a', 46); burst(mine(1.6), 50, ['#7cf25a', GOLD], 4, { grav: 5, life: 1.2 }); ring(mine(0), '#7cf25a', 3, { flat: true }); sound.play('eat') }
       else if (res === 'interrupted') pop('SNACK RUINED', mine(4.6), '', '#ff4d6d', 28)
-      if (e.boo) { pop('BOO! -' + e.boo, mine(4.9), 'word', GOLD, 44, 1.2); burst(mine(2.6), 26, [GOLD, '#ff9f1c', '#e8a90c'], 7); me.nodV += 10; me.joltV.z += 4; shake = Math.max(shake, .2); cheer = 1; sound.play('boo'); if (e.hp <= 0) { pop('BURIED IN CHEESE', mine(3), 'word', '#fff2a0', 46, 1.8); for (let k = 0; k < 5; k++) after(k * .07, () => { burst(mine(3.4 - k * .5), 34, [GOLD, '#ff9f1c', '#e8a90c'], 6); debris(mine(1), 7, 6) }) } }
-      if (e.splat) after(.3, () => { const q = V3(X(e.x) - me.face * .9, 1.6, me.P.z); pop('WALL SPLAT', V3(X(e.x), 5.4, me.P.z), 'word', '#ff4d6d', 42, 1.1); burst(q, 60, [GOLD, '#fff'], 12); debris(q, 34, 10); ring(q, '#fff', 4.5); me.joltV.x += me.face * 7; me.nodV += 12; shake = Math.max(shake, .8); stop = Math.max(stop, .1); star(q, '#fff', 3.2, .13); if (!calm) kickV.x -= me.face * 26; me.struck = .06; sound.play('wall', null, panOf(q)) })
+      if (e.boo) { pop('BOO! -' + e.boo, mine(4.9), 'word', GOLD, 44, 1.2); burst(mine(2.6), 26, [GOLD, '#ff9f1c', '#e8a90c'], 7); shake = Math.max(shake, .2); cheer = 1; sound.play('boo'); if (e.hp <= 0) { pop('BURIED IN CHEESE', mine(3), 'word', '#fff2a0', 46, 1.8); for (let k = 0; k < 5; k++) after(k * .07, () => { burst(mine(3.4 - k * .5), 34, [GOLD, '#ff9f1c', '#e8a90c'], 6); debris(mine(1), 7, 6) }) } }
+      if (e.splat) after(.3, () => { const q = V3(X(e.x) - me.face * .9, 1.6, me.P.z); pop('WALL SPLAT', V3(X(e.x), 5.4, me.P.z), 'word', '#ff4d6d', 42, 1.1); burst(q, 60, [GOLD, '#fff'], 12); debris(q, 34, 10); ring(q, '#fff', 4.5); shake = Math.max(shake, .8); stop = Math.max(stop, .1); star(q, '#fff', 3.2, .13); if (!calm) kickV.x -= me.face * 26; me.struck = .06; sound.play('wall', null, panOf(q)) })
       if ((e.move === 'charge' || e.move === 'rest') && !b[o].dmg) { pop(me.rich ? 'POWER +1' : 'POWER UP', mine(4.6), 'word', col, 36); ring(mine(0), col, 4.5, { flat: true, life: .7 }); orb(mine(1.6), col, 2.4, .35); burst(mine(.3), 40, [col, '#fff'], 7, { grav: 6, life: 1 }); shake = Math.max(shake, .22) }
       if (e.move === 'fly') { ring(V3(me.P.x, 0, me.P.z), '#fff', 4, { flat: true }); debris(V3(me.P.x, .1, me.P.z), 8, 5) }
       if (e.limit) after(.45, () => { pop('LIMIT BREAK', mine(5.4), 'word', '#fff2a0', 54, 1.5); ring(mine(0), GOLD, 8, { flat: true, life: .9 }); orb(mine(1.8), GOLD, 5, .7); burst(mine(1), 90, [GOLD, '#fff'], 12, { grav: 4, life: 1.2 }); debris(mine(0), 26, 8); lines = Math.max(lines, .7); shake = Math.max(shake, .5); sound.play('power'); cheer = 1.4 })
@@ -587,57 +618,75 @@ export function arena(mid, get) {
   /* ---------- movement and poses ---------- */
   const inout = t => { t = cl(t); return t * t * (3 - 2 * t) }, bell = (t, a, b) => t <= a || t >= b ? 0 : Math.sin((t - a) / (b - a) * Math.PI)
   const hurtBy = o => o.ev.result === 'hit' || o.ev.result === 'parry', thrown = o => o.ev.result === 'hit' && (o.ev.dmg >= 18 && o.ev.move !== 'fondue' || o.ev.move === 'grab' || F[other(o === F.a ? 'a' : 'b')].ev.splat)
-  const FALL = .72 // the part of a throw that is flight; the rest is the bounce
+  const FALL = .74 // the part of a throw that is flight; the rest is lying still
   /** Back on the feet: lie, sit up, one knee, stand. Runs on its own clock, so it carries over from beat to beat. */
-  const getUp = f => f.lay < .22 ? [S.down, 13, 0] : f.lay < .5 ? [S.situp, 9, 14] : f.lay < .8 ? [S.kneel, 9.5, -10] : [S.crouch, 11, 0]
+  const getUp = f => f.lay < .24 ? [f.floor || 'down', .1, 'strike'] : f.lay < .48 ? ['situp', .2, 'calm'] : f.lay < .74 ? ['kneel', .2, 'calm'] : ['crouch', .16, 'calm']
   function falling(f, o, s, dt) {
     const e = f.ev, beaten = phase === 'beat' && e && t >= HIT && hurtBy(o), buried = phase === 'beat' && e?.boo && t >= HIT && f.hp <= 0, over = buried || beaten && (thrown(o) || f.stunned || f.hp <= 0) && !(o.ev.move === 'fondue' && t < .84), air = beaten && thrown(o)
-    if (phase === 'beat' && e && t < HIT && t > .02 && e.move !== 'stunned') f.lay = null
-    if (over && f.lay == null && t > (air ? HIT + .5 * FALL : o.ev.move === 'fondue' ? .88 : HIT + .2)) { f.lay = 0; if (!paused) { const h = f.hp <= 0 ? 1 : air ? .65 : .3; sound.play('thud', { h }, panOf(f.P)); shake = Math.max(shake, calm ? 0 : .12 + h * .4); if (!calm) kickV.y -= 5 + h * 12; ring(V3(f.P.x, 0, f.P.z), '#fff', f.hp <= 0 ? 5 : 2.6, { flat: true, life: .45 }); for (let i = 0; i < 16; i++) { const a = rnd(TAU); spark(V3(f.P.x + Math.cos(a) * .5, .12, f.P.z + Math.sin(a) * .5), V3(Math.cos(a) * rnd(5, 2), rnd(1.4, .3), Math.sin(a) * rnd(4, 1)), '#b9a88f', rnd(.9, .4), rnd(.8, .4), 0, 3) } } }
+    if (phase === 'beat' && e && t < HIT && t > .02) f.lay = null
+    if (over && f.lay == null && t > (air ? HIT + .5 * FALL : o.ev.move === 'fondue' ? .9 : HIT + sec(.4))) { f.lay = 0; if (!paused) { const h = f.hp <= 0 ? 1 : air ? .65 : .3; sound.play('thud', { h }, panOf(f.P)); shake = Math.max(shake, calm ? 0 : .1 + h * .3); if (!calm) kickV.y -= 4 + h * 9; ring(V3(f.P.x, 0, f.P.z), '#fff', f.hp <= 0 ? 5 : 2.6, { flat: true, life: .45 }); for (let i = 0; i < 16; i++) { const a = rnd(TAU); spark(V3(f.P.x + Math.cos(a) * .5, .12, f.P.z + Math.sin(a) * .5), V3(Math.cos(a) * rnd(5, 2), rnd(1.4, .3), Math.sin(a) * rnd(4, 1)), '#b9a88f', rnd(.9, .4), rnd(.8, .4), 0, 3) } } }
     if (f.lay != null && !f.stunned && (f.hp > 0 || phase === 'outro' && M.rounds[ri].winner === s && t > .7)) { // the winner of a double knockout gets up again
-      const was = f.lay; f.lay += dt; if (was < .22 && f.lay >= .22) sound.play('rise'); if (f.lay > .98) f.lay = null }
-    f.limp = f.lay != null ? f.lay < .22 ? 1 : 0 : over ? 1 : beaten && t < .66 ? .5 : phase === 'beat' && e?.boo && t >= HIT && t < .6 ? .4 : 0
-    f.muscle = f.hp <= 0 ? f.lay == null ? [11, 4] : [5, 1.6] : f.lay != null ? [9, 4] : air ? [15, 6] : over ? [12, 6] : [24, 12]
+      const was = f.lay; f.lay += dt; if (was < .24 && f.lay >= .24) sound.play('rise'); if (f.lay > .9) f.lay = null }
   }
+  const sec = x => x / dur, trades = (f, o) => touch(f.ev) && touch(o.ev) && f.ev.result === 'hit' && o.ev.result === 'hit'
+  /** When a fighter leaves the wind-up. The crossing is always short, whatever the distance: about a tenth of a second and a bit. */
+  const strikeAt = f => HIT - sec(f.ev.move === 'jump_kick' ? .2 : f.ev.move === 'kick' ? .14 : cl(.05 + f.from.distanceTo(f.con) * .022, .06, .16))
   function travel(f, o) { // Position on the path of this beat.
     const e = f.ev, m = e.move, hit = hurtBy(o), far = thrown(o), P = f.P; f.spin = f.flip = 0
     if (t < HIT) {
-      const back = melee(e) ? .28 * Math.sin(cl(t / .17) * Math.PI / 2) * (t < .17 ? 1 : 0) : 0, k = melee(e) ? cl((t - .17) / (HIT - .17)) ** 2.1 : inout(t / .36); P.lerpVectors(f.from, f.con, k)
-      if (back || melee(e) && t < .3) P.addScaledVector(ik1.copy(f.from).sub(f.con).setY(0).normalize(), .28 * Math.sin(cl(t / .2) * Math.PI / 2) * (1 - k))
-      const u = cl((t - .16) / (HIT - .16)); if (m === 'jump_kick') { P.y += Math.sin(u * Math.PI) ** .8 * 2; f.flip = -TAU * inout(u / .8) }
-      if (e.dive) P.y = lerp(f.from.y, f.con.y, u ** 3); if (m === 'kick') f.spin = -TAU * inout((t - .2) / .24); if (m === 'sidestep') { f.spin = f.face * TAU * inout(t / .36); P.y += bell(t, 0, .36) * .5 }
-      if (m === 'dodge' || m === 'retreat' || m === 'nibble') { f.flip = TAU * inout((t - .04) / .32); P.y += bell(t, .02, .37) * 1.5 } if (m === 'uppercut') f.spin = TAU * inout((t - .3) / .3)
-      if (f.spin && Math.abs(f.spin) >= TAU - .01) f.spin = 0; if (f.flip && Math.abs(f.flip) >= TAU - .01) f.flip = 0; return
+      if (melee(e)) {
+        const go = strikeAt(f), u = cl((t - go) / (HIT - go)), k = u ** 1.5; P.lerpVectors(f.from, f.con, k); if (t < go) P.addScaledVector(ik1.copy(f.from).sub(f.con).setY(0).normalize(), .22 * CURVE.snap(cl(t / sec(.16)))) // a small step back loads the blow
+        else P.addScaledVector(ik1.copy(f.from).sub(f.con).setY(0).normalize(), .22 * (1 - k)); if (m === 'jump_kick') P.y += Math.sin(u * Math.PI) * 1.1; if (m === 'kick') f.spin = u < 1 ? -TAU * u * u : 0; return
+      }
+      const far2 = f.from.distanceTo(f.con), w = m === 'dash' ? [.16, .07 + far2 * .02] : m === 'dodge' || m === 'retreat' ? [.12, .1] : m === 'sidestep' ? [.12, .13] : m === 'fly' ? [.2, .22] : m === 'nibble' ? [.06, .16] : [.06, .2]; P.lerpVectors(f.from, f.con, CURVE.snap(cl((t - w[0]) / sec(w[1])))); if (m === 'sidestep' || m === 'nibble') P.y += bell(t, w[0], w[0] + sec(w[1])) * .22; return
+    }
+    if (hit && o.ev.move === 'grab' && !trades(f, o)) { // held by both hands, lifted, thrown
+      const up = HIT + sec(.17); if (t < up && o.j.h1) { const a = world(o, 'h1').lerp(world(o, 'h2'), .5); P.set(lerp(P.x, a.x, .5), Math.max(0, lerp(P.y, a.y - 1.75, .5)), lerp(P.z, a.z, .5)); f.held = P.clone(); return }
+      const u = cl((t - up) / (.5 * FALL - sec(.17))), from = f.held || f.con; P.lerpVectors(from, f.to, u); P.y = lerp(from.y, f.to.y, u * u) + Math.sin(u * Math.PI) * 1.1; if (u < 1 && !e.splat) f.flip = -TAU * u; return
     }
     if (hit) {
-      const u = cl((t - HIT) / (far ? .5 : .3)), k = 1 - (1 - u) ** 2.4, land = cl(u / FALL), high = o.ev.move === 'uppercut' ? 2.7 : f.hp <= 0 ? 2.3 : 1.45; P.lerpVectors(f.con, f.to, k)
-      P.y = f.to.y > .1 ? f.to.y : lerp(f.con.y, 0, land * land) + (far ? Math.sin(land * Math.PI) * high + bell(u, FALL, 1) * .2 : 0)
-      if (far && land < 1) f.flip = (o.ev.move === 'grab' ? -TAU : TAU) * land * (e.splat || high < 1.5 && o.ev.move !== 'grab' ? 0 : 1)
-    }
-    else { const hold = o.ev.result === 'hit' ? 0 : melee(e) ? .16 : 0, u = inout((t - HIT - hold) / .32); P.lerpVectors(f.con, f.to, u); if (m === 'uppercut') { if (touch(e)) P.y += bell(t, HIT, .86) * 1.5; f.spin = TAU * inout((t - .3) / .3); if (f.spin >= TAU - .01) f.spin = 0 } }
+      const u = cl((t - HIT) / (far ? .5 : .24)), land = cl(u / FALL), up = o.ev.move === 'uppercut', high = up ? 2.6 : f.hp <= 0 ? 2 : 1.1; P.lerpVectors(f.con, f.to, far ? 1 - (1 - land) ** 1.7 : CURVE.snap(u))
+      P.y = f.to.y > .1 ? f.to.y : lerp(f.con.y, 0, land * land) + (far ? Math.sin(land * Math.PI) * high : 0)
+      if (far && land < 1 && up && !e.splat) f.flip = TAU * land
+    } else { const rest = o.ev.result === 'hit' ? 0 : melee(e) ? sec(.24) : 0, u = inout((t - HIT - rest) / .28); P.lerpVectors(f.con, f.to, u); if (m === 'uppercut' && touch(e)) P.y += bell(t, HIT, HIT + sec(.5)) * 1.1 }
   }
   /** The pose to chase right now, how hard to chase it, and the turn of the shoulders. */
+  const FOLD = { uppercut: 'launch', sweep: 'trip', kick: 'gut', grab: 'gut' } // how a body takes each blow; the rest snaps the head back
+  /** The pose of this moment: name, seconds to get there, how it moves, shoulder turn. */
   function goal(f, o, s) {
-    const bob = Math.sin(clock * 5 + (s === 'a' ? 0 : 2)), sway = Math.sin(clock * 1.7 + (s === 'a' ? 1 : 4)), base = (f.P.y > 1.2 ? S.hover : S.idle).slice(); base[0] += sway * 2.5; base[1] += bob * 3 + sway * 1.5; base[6] += sway * 3; base[8] += sway * 3; base[2] += bob * 6; base[4] -= bob * 5
-    if (phase === 'intro') return [t < 2.7 ? S.face : base, 9, 0]
+    const calmly = f.P.y > 1.2 ? 'hover' : 'idle', base = [calmly, .24, 'calm', 0]
+    if (phase === 'intro') return t < 2.7 ? ['face', .3, 'calm', 0] : ['idle', .16, 'snap', 0]
+    if (phase === 'beat' && f.ev?.move === 'stunned' && !(t >= HIT && hurtBy(o))) return t < .09 ? [f.floor || 'down', .1, 'calm', 0] : t < .2 ? ['situp', .14, 'calm', 0] : t < .29 ? ['kneel', .13, 'calm', 0] : t < .8 ? ['dizzy', .16, 'calm', 0] : base
     if (f.lay != null) return getUp(f)
-    if (phase === 'route') return [f.stunned ? S.down : base, 10, 0]
-    if (phase === 'outro') { const r = M.rounds[ri], w = r.winner; if (!r.ko && t < 1.5) return [base, 9, 0]; return !w ? [base, 9, 0] : w === s ? [S.win, 9, 0] : [r.ko ? S.down : S.sad, 8, 0] }
-    if (phase !== 'beat' || !f.ev) return [base, 10, 0]
-    const e = f.ev, m = e.move, tw = TWIST[m] || [0, 0], hit = t >= HIT && hurtBy(o)
-    if (m === 'stunned' && !hit) return [base, 10, 0]
-    if (hit) { const down = f.stunned || f.hp <= 0; if (o.ev.move === 'fondue' && t < .84) return [S.burn, 14, Math.sin(clock * 50) * 8]; if (thrown(o)) return [S.fly, 15, 20]; if (down) return t < .5 ? [S.hurt, 16, 0] : [S.down, 12, 0]; return t < .64 ? [['kick', 'grab', 'sweep'].includes(o.ev.move) ? S.gut : S.hurt, 10, 15] : [base, 10, 0] }
-    if (e.boo && t >= HIT && (t < .66 || f.hp <= 0)) return [f.hp <= 0 && t > .56 ? S.down : S.gut, 12, 20]
-    if (e.dive && t < HIT - .08) return [t < .16 ? S.hover : S.jump_kick0, 18, 0]
-    if (m === 'fly') return t < .16 ? [S.fly0, 24, 0] : t < .5 ? [S.rise, 16, 0] : [S.hover, 9, 0]
-    if (m === 'sidestep') return t < .4 ? [S.sidestep, 18, 0] : [base, 11, 0]
-    if (t < HIT - .07) { const w = (S[m + '0'] || S[m] || base).slice(); if (m === 'charge' || m === 'fondue' || m === 'rest') w[1] += Math.sin(clock * 60) * 3; return [w, 22, tw[0]] }
-    if (m === 'jab' && touch(e) && t < .66) { f.swap = Math.floor((t - HIT + .07) * 17) % 2 === 1; return [f.swap ? S.jab2 : S.jab, 60, f.swap ? -36 : 38] }
-    if (m === 'cheese_throw' && t < .62) { const q = Math.floor((t - HIT + .16) * 14) % 2; return [q ? S.cheese_throw2 : S.cheese_throw, 48, q ? -30 : 30] }
-    if (m === 'grab' && touch(e) && t > HIT + .06 && t < .74) return [S.toss, 20, 0]
-    if (m === 'parry' && e.result !== 'parry') return t < .7 ? [S.parry1, 14, tw[0]] : [base, 10, 0]
-    if (m === 'charge' || m === 'rest') { const w = S.charge.slice(); w[1] += Math.sin(clock * 55) * 2.5; return t < .82 ? [w, 24, 0] : [base, 10, 0] }
-    return t < (m === 'fondue' ? .84 : .68) ? [S[m] || base, 52, tw[1]] : [base, 10, 0]
+    if (phase === 'route') return f.stunned ? [f.floor || 'down', .1, 'calm', 0] : base
+    if (phase === 'outro') { const r = M.rounds[ri], w = r.winner; if (!r.ko && t < 1.5) return base; return !w ? base : w === s ? ['win', .22, 'snap', 0] : r.ko ? ['down', .2, 'fall', 0] : ['sad', .5, 'calm', 0] }
+    if (phase !== 'beat' || !f.ev) return base
+    const e = f.ev, m = e.move, tw = TWIST[m] || [0, 0], after = t - HIT, hit = after >= 0 && hurtBy(o)
+    if (hit && !(trades(f, o) && after < sec(.05))) {
+      if (o.ev.move === 'fondue' && t < .86) return ['burn', .05, 'snap', Math.sin(clock * 40) * 5]
+      const fold = FOLD[o.ev.move] || 'hurt', down = f.stunned || f.hp <= 0
+      if (thrown(o)) return after < sec(.04) ? [fold, .001, 'snap', 0] : after > .5 * FALL - sec(.06) ? [f.floor = fold === 'launch' ? 'sprawl' : 'down', .13, 'strike', 0] : [fold === 'launch' ? 'launch' : 'fly', .1, 'snap', 0]
+      if (down) return after < sec(.14) ? [fold, .001, 'snap', 0] : fold === 'trip' || after > sec(.3) ? ['down', .14, 'fall', 0] : ['kneel', .16, 'calm', 0]
+      return after < sec(.24) ? [fold, .001, 'snap', 0] : ['idle', .22, 'calm', 0]
+    }
+    if (e.boo && after >= 0 && (after < sec(.26) || f.hp <= 0)) return [f.hp <= 0 && after > sec(.2) ? 'down' : 'gut', .08, 'snap', 0]
+    if (melee(e)) {
+      const go = strikeAt(f), blow = HIT - sec(.05); if (after < 0) return t < go ? [m + '0', .15, 'snap', tw[0]] : t < blow && (f.from.distanceTo(f.con) > 1.3 || e.dive) && m !== 'kick' && m !== 'jump_kick' ? ['lunge', .05, 'snap', tw[0] * .6] : t < blow && m === 'jump_kick' ? ['jump_kick0', .06, 'snap', tw[0]] : t < HIT - sec(m === 'kick' ? .1 : .05) ? [m + '0', .1, 'snap', tw[0]] : [m, m === 'kick' ? .1 : .05, 'strike', tw[1]]
+      if (m === 'jab' && touch(e) && after < sec(.3)) { f.swap = Math.floor(after / sec(.075)) % 2 === 1; return [f.swap ? 'jab2' : 'jab', .035, 'snap', f.swap ? -36 : 38] }
+      if (m === 'grab' && touch(e) && e.result === 'hit' && after > sec(.03)) return after < sec(.42) ? ['toss', .15, 'calm', 0] : base
+      return after < sec(e.result === 'hit' ? .3 : .24) ? [m, .001, 'snap', tw[1]] : ['idle', .26, 'calm', 0]
+    }
+    if (m === 'fly') return t < .2 ? ['fly0', .12, 'snap', 0] : t < .5 ? ['rise', .1, 'snap', 0] : ['hover', .3, 'calm', 0]
+    if (m === 'dash') return t < .16 ? ['fly0', .1, 'snap', 0] : t < .16 + sec(.2) ? ['dash', .05, 'snap', 0] : base
+    if (m === 'sidestep') return t < .12 ? ['crouch', .08, 'snap', 0] : t < .12 + sec(.2) ? ['sidestep', .07, 'snap', 0] : base
+    if (m === 'dodge' || m === 'retreat') return t < .3 ? ['sidestep', .07, 'snap', 0] : t < .62 ? ['parry1', .1, 'snap', 0] : base
+    if (m === 'block') return after >= 0 && o.ev.result === 'blocked' && after < sec(.3) ? ['brace', .001, 'snap', 6] : t < .72 ? ['block', .1, 'snap', 10] : base
+    if (m === 'parry') return e.result === 'parry' ? after < 0 ? ['parry1', .1, 'snap', tw[0]] : after < sec(.34) ? ['parry', .001, 'snap', tw[1]] : base : t < .7 ? ['parry1', .1, 'snap', tw[0]] : base
+    if (m === 'cheese_throw') { if (t < HIT - sec(.2)) return ['cheese_throw0', .14, 'snap', tw[0]]; if (t < .62) { const q = Math.floor((t - HIT + sec(.2)) / sec(.095)) % 2; return [q ? 'cheese_throw2' : 'cheese_throw', .05, 'snap', q ? -30 : 30] } return base }
+    if (m === 'charge' || m === 'rest') return t < .16 ? ['charge0', .14, 'snap', 0] : t < .84 ? ['charge', .09, 'snap', 0] : base
+    if (m === 'fondue') return t < HIT - sec(.05) ? ['fondue0', .2, 'snap', tw[0]] : t < .86 ? ['fondue', .05, 'strike', tw[1]] : base
+    if (m === 'nibble') return t < .1 ? ['crouch', .06, 'snap', 0] : t < .84 ? ['nibble', .14, 'snap', 0] : base
+    return base
   }
   function zone(f, e) { // Lights up the ground that an attack is about to cover.
     const reach = { jab: 2, instinct: 2, scrap: 2, sweep: 2, kick: 3, uppercut: 2, grab: 2, jump_kick: 5, cheese_throw: 9, fondue: 5 }[e.move], on = phase === 'beat' && reach && t < HIT + .06; f.zone.visible = !!on; if (!on) return
@@ -657,17 +706,16 @@ export function arena(mid, get) {
         if (m === 'charge' || m === 'rest') { cue('r' + s, .04, () => sound.play('power')); if (Math.random() < dt * 50) levitate(f.P.x, f.P.z) }
         if (m === 'fondue') { cue('f' + s, 0, () => sound.play('charge', Math.min(4, dur * HIT / speed / PACE))); if (t < HIT && Math.random() < dt * 70) levitate(f.P.x, f.P.z); if (e.result !== 'stuffed') cue('b' + s, HIT - .04, () => sound.play('beam', Math.min(4, dur * .4 / speed / PACE))) }
         if (m === 'cheese_throw') cue('c' + s, .24, () => sound.play('blast'))
-        const quick = f.from.distanceTo(f.con) > 1.6 || f.spin || f.flip; if (quick && t > .08 && t < .62) { f.gt = (f.gt || 0) - dt; if (f.gt <= 0) { ghost(f, .3); f.gt = .035 } }
         if (m === 'dash' && t < .36) for (let i = 0; i < 2; i++) spark(V3(f.P.x, f.P.y + .15, f.P.z + rnd(.4, -.4)), V3(-f.face * rnd(6, 2), rnd(3), rnd(1, -1)), '#cdbfae', .5, .5, 0)
         if (thrown(o) && t > HIT && t < .8) spark(V3(f.P.x, f.P.y + 1.4, f.P.z), V3(rnd(1, -1), rnd(1, -1), rnd(1, -1)), '#ffffff', .5, .35, 0)
         f.planted = !(t > .12 && t < .7 && ['kick', 'jump_kick', 'sweep', 'uppercut', 'dash', 'dodge', 'sidestep', 'fly', 'nibble', 'retreat'].includes(m)) && !(t >= HIT && hurtBy(o) && (thrown(o) || f.stunned || f.hp <= 0)) && !(m === 'stunned' && t < .6)
-        f.reach = lerp(f.reach, touch(e) && t > HIT - .07 && t < (m === 'jab' ? .64 : m === 'grab' ? .5 : .56) ? 1 : 0, cl(dt * 26))
-        if (m === 'jab' && touch(e) && e.result !== 'parried' && t > HIT && t < .64) cue('j' + s + Math.floor(t * 17), HIT, () => { const q = world(o, 'head'); burst(q, 7, ['#fff', f.color], 6); star(q, f.color, 1.1, .08); o.nodV += rnd(9, 5); o.jolt.x += f.face * .05; sound.play('tap', null, panOf(q)) })
+        f.reach = touch(e) && t >= HIT - sec(.02) && t < HIT + sec(m === 'jab' ? .3 : .06) ? 1 : lerp(f.reach, 0, cl(dt * 24)); if (f.reach > .99 && (t < HIT + .02 || m === 'jab')) f.aim = contact(f, o)
+        if (m === 'jab' && touch(e) && e.result !== 'parried' && t > HIT && t < .64) cue('j' + s + Math.floor(t * 17), HIT, () => { const q = world(o, 'head'); burst(q, 7, ['#fff', f.color], 6); star(q, f.color, 1.1, .08); sound.play('tap', null, panOf(q)) })
       } else { f.reach = 0; if (phase === 'outro') { f.P.y = lerp(f.P.y, 0, cl(dt * 7)); f.planted = M.rounds[ri].winner === s || !M.rounds[ri].ko } }
       f.g.visible = !hide; zone(f, e || {})
       const want = Math.atan2(-(o.P.z - f.P.z), o.P.x - f.P.x); if (!f.flip) f.yaw += near(f.yaw, want) * cl(dt * 12)
-      falling(f, o, s, dt); if (f.lay != null || f.limp > .6) f.planted = false
-      const [p, w, tw] = goal(f, o, s); chase(f, [...p, tw], w, dt)
+      falling(f, o, s, dt); if (f.lay != null) f.planted = false
+      const [n, d, curve, tw] = goal(f, o, s), br = Math.sin(clock * 2.1 + (s === 'a' ? 0 : 2)), rest = n === 'idle' || n === 'hover' || n === 'face' || n === 'dizzy', buzz = n === 'charge' || n === 'fondue0' ? Math.sin(clock * 70) * 1.6 : 0; pose(f, n, d, curve || 'calm', tw || 0, rest ? [br * .8, br * 1.3, br * -2, br * 2, br * -1.6, br * 2, 0, 0, 0, 0, 0, br * 2] : [0, buzz], dt)
       const target = phase === 'end' ? M.winner === s || !M.winner ? 1 : 0 : phase === 'outro' ? M.rounds[ri].winner === s ? 1 : 0 : phase === 'intro' ? 0 : f.hp > 0 && (f.limit || f.power >= 7) ? 1 : 0; f.sup = lerp(f.sup, target, cl(dt * 7))
     }
     for (const s of SIDES) {
@@ -706,7 +754,7 @@ export function arena(mid, get) {
     const w = M.winner, land = 1.5; big.visible = dragon.visible = rays.visible = true; rays.material.uniforms.a.value = .5 * ease((t - land) / .8); dark = lerp(dark, .75, cl(dt * 3)); skyU.dark.value = dark; hideBeams()
     for (let i = 0; i < DN; i++) { const q = clock * .42 - i * .062, r = 11 + Math.sin(q * .7) * 2, m = segs[i]; m.position.set(Math.cos(q) * r, 8.4 + Math.sin(q * 2.1) * 2.6, -8 + Math.sin(q) * 5.5); if (i) m.lookAt(segs[i - 1].position) } { const q = clock * .42 + .062; segs[0].lookAt(Math.cos(q) * 11, 8.4 + Math.sin(q * 2.1) * 2.6, -8 + Math.sin(q) * 5.5) }
     const drop = t < land ? lerp(24, 7, (t / land) ** 2) : 7 + Math.sin(clock * 1.6) * .18; big.position.set(0, drop, 0); big.rotation.set(.15, Math.sin(clock * .7) * .7, clock * .25)
-    SIDES.forEach(s => { const f = F[s], won = !w || w === s, x = w ? won ? 6 : 8.7 : s === 'a' ? 4.9 : 7.1; f.P.set(X(x), 0, 0); f.yaw = won && w ? -.35 : w ? Math.PI : s === 'a' ? 0 : Math.PI; f.planted = true; f.reach = f.limp = 0; f.lay = null; f.zone.visible = f.shield.visible = false; f.g.visible = true; f.sup = lerp(f.sup, won ? 1 : 0, cl(dt * 4)); const p = (won ? S.win : S.sad).slice(); if (won && !w) p[4] = 150; p[1] += Math.sin(clock * 5) * 2; chase(f, [...p, 0], 7, dt); build(f, dt); dress(s, dt, won ? .95 : .05, 0); if (!won && t > land) wedge(V3(X(x) - 1.3, .25, .5), .6, .4) })
+    SIDES.forEach(s => { const f = F[s], won = !w || w === s, x = w ? won ? 6 : 8.7 : s === 'a' ? 4.9 : 7.1; f.P.set(X(x), 0, 0); f.yaw = won && w ? -.35 : w ? Math.PI : s === 'a' ? 0 : Math.PI; f.planted = true; f.reach = 0; f.lay = null; f.zone.visible = f.shield.visible = false; f.g.visible = true; f.sup = lerp(f.sup, won ? 1 : 0, cl(dt * 4)); pose(f, won ? w ? 'win' : 'win2' : 'sad', .4, 'calm', 0, [0, Math.sin(clock * 3) * 1.6], dt); build(f, dt); dress(s, dt, won ? .95 : .05, 0); if (!won && t > land) wedge(V3(X(x) - 1.3, .25, .5), .6, .4) })
     if (t > land && !boomed) { boomed = true; const p = V3(0, 6, 0); burst(p, 280, [GOLD, '#ff9f1c', '#fff'], 20, { life: 1.8 }); orb(p, GOLD, 10, 1); ring(p, '#fff', 14, { life: 1 }); ring(p, GOLD, 18, { flat: true, life: 1.2 }); debris(V3(), 50, 11); if (!calm) { shake = 1.1; flash = .9 } cheer = 3; sound.play('impact', { move: 'fondue', h: 1, side: 'a' }); sound.play('win'); sound.play('cheer') }
     if (t > land && !calm && !paused && Math.random() < dt * 40) spark(V3(rnd(12, -12), 11, rnd(3, -5)), V3(rnd(1, -1), -2, 0), [GOLD, '#ff9f1c', (F[w || 'a']).color][Math.random() * 3 | 0], .4, 4, -.6, .3)
     if (t > land) cheer = Math.max(cheer, .8)
@@ -738,7 +786,6 @@ export function arena(mid, get) {
     for (const r of rings.list) { r.m.visible = r.l > 0; if (r.l <= 0) continue; r.l -= dt; const k = 1 - cl(r.l / r.life); r.m.scale.setScalar(.2 + r.size * ease(k)); r.m.material.color.copy(r.c).multiplyScalar((1 - k) ** 1.5); if (!r.flat) r.m.quaternion.copy(camera.quaternion) }
     for (const r of orbs.list) { r.m.visible = r.l > 0; if (r.l <= 0) continue; r.l -= dt; const k = 1 - cl(r.l / r.life); r.m.scale.setScalar(.2 + r.size * ease(k)); r.m.material.uniforms.a.value = (1 - k) ** 1.4 }
     for (const r of stars.list) { r.m.visible = r.l > 0; if (r.l <= 0) continue; r.l -= dt; const k = 1 - cl(r.l / r.life); r.m.scale.setScalar(r.size * (.55 + .45 * ease(cl(k * 3)))); r.m.material.uniforms.a.value = (1 - k) ** .7; r.m.quaternion.copy(camera.quaternion) }
-    for (const s of SIDES) for (const g of F[s].ghosts) { g.m.visible = g.l > 0; if (g.l > 0) { g.l -= dt; g.m.material.opacity = cl(g.l / g.life) * .7 } }
     seats.forEach((q, i) => { const y = q.y + Math.abs(Math.sin(clock * (5 + q.k * 4) + q.k * 9)) * (.06 + cl(cheer, 0, 1.4) * .5);[[0, 0], [-.32, .42], [.32, .42]].forEach(([dx, dy], k) => crowd[k].setMatrixAt(i, M4.makeTranslation(q.x + dx, y + dy, q.z))) }); crowd.forEach(m => m.instanceMatrix.needsUpdate = true)
     if (worldI() === 5 && !calm && Math.random() < dt * 24) spark(V3(rnd(3, -3), 30, -76), V3(rnd(5, -5), rnd(15, 7), 0), '#ff8a1a', 2.6, 2.4, -9, .2)
     const w = worldI(); alive[w]?.forEach(fn => fn(clock)); edge.color.copy(hot(melt > .3 ? '#ff5a1a' : [GOLD, '#3fd0ff', '#ff5a4d', '#7dffa6', '#b9a4ff', '#ff8a1a'][w], 1.25 + melt * (1.2 + Math.sin(clock * 6) * .5)))
@@ -779,7 +826,7 @@ export function arena(mid, get) {
     if (phase === 'beat' && slow < 1 && hitDone) slow = Math.min(1, slow + dt * .5)
     if (phase === 'intro') { cue('deal1', .05, () => sound.play('deal')); cue('deal2', 1.35, () => sound.play('deal')); cue('fight', 2.7, () => { sound.play('fight'); punch = calm ? 0 : .8 }); if (t > 3.4) { line(''); next() } }
     else if (phase === 'route') { if (travelSpark()) fight() }
-    else if (phase === 'beat') { if (!hitDone && t >= HIT) impact(); if (nets && t > .74 && !cued.near && M.rounds[ri].beats[bi + 1]) { cued.near = 1; for (const s of SIDES) if (!M.rounds[ri].beats[bi][s].stunned) { const c = could(s, bi + 1); say(s, 'Next: ' + c.text); nets[s].forEach(n => n.paint({ start: c.start && 'near', near: c.near, now: c.from })) } } if (t >= 1) { for (const s of SIDES) F[s].P.copy(F[s].to); next() } }
+    else if (phase === 'beat') { if (!hitDone && t >= HIT) { impact(); fighters(0) } /* both bodies take their contact pose before either limb aims */  if (nets && t > .74 && !cued.near && M.rounds[ri].beats[bi + 1]) { cued.near = 1; for (const s of SIDES) if (!M.rounds[ri].beats[bi][s].stunned) { const c = could(s, bi + 1); say(s, 'Next: ' + c.text); nets[s].forEach(n => n.paint({ start: c.start && 'near', near: c.near, now: c.from })) } } if (t >= 1) { for (const s of SIDES) F[s].P.copy(F[s].to); next() } }
     else if (phase === 'outro' && t > stay) { if (ri + 1 < M.rounds.length) begin(ri + 1); else if (M.status === 'done') ending(); else { phase = 'wait'; ri++; mark(); sound.music(0) } }
     timers.forEach(q => q.l -= dt); const due = timers.filter(q => q.l <= 0); timers = timers.filter(q => q.l > 0); due.forEach(q => q.fn())
     wn = 0; boltN = 0; wedges.forEach(w => w.visible = false)
@@ -842,9 +889,9 @@ export function arena(mid, get) {
   function seek(r, b, to) { // Show one beat of one round. Also used to check single frames.
     if (r === 'end') { ending(); while (t < to) step(1 / 60); hud(); return draw() }
     sound.hush = true; begin(r); clear(); line(''); const beats = M.rounds[r].beats
-    if (b) for (const s of SIDES) { const f = F[s], q = beats[b - 1][s]; reset(s, q.x); Object.assign(f, { hp: q.hp, st: q.st, power: q.power ?? 0, z: q.z || 0, fly: !!q.air, stunned: q.stunned, limit: beats.slice(0, b).some(k => k[s].limit) }); f.P.set(X(q.x), q.air ? FLY : 0, (q.z || 0) * LZ); f.q = [...(q.stunned ? S.down : q.air ? S.hover : S.idle), 0]; if (q.stunned) f.lay = 0 }
+    if (b) for (const s of SIDES) { const f = F[s], q = beats[b - 1][s]; reset(s, q.x); Object.assign(f, { hp: q.hp, st: q.st, power: q.power ?? 0, z: q.z || 0, fly: !!q.air, stunned: q.stunned, limit: beats.slice(0, b).some(k => k[s].limit) }); f.P.set(X(q.x), q.air ? FLY : 0, (q.z || 0) * LZ); f.q = posed(q.stunned ? 'down' : q.air ? 'hover' : 'idle'); f.key = null; if (q.stunned) f.lay = 0 }
     bi = b - 1; next(); if (phase === 'route') { t = 99; travelSpark(); fight() } view(1); let n = 0; while (t < to && bi === b && n++ < 600) step(1 / 60); sound.hush = false; hud(); draw()
   }
-  window.__arena = { route: (r, b, sec) => { seek(r, b, .01); bi = b - 1; next(); while (phase === 'route' && t < sec) step(1 / 60); hud(); draw() }, seek, pause, step, draw, joints: s => { const o = {}; for (const k in F[s].j) o[k] = world(F[s], k).toArray(); return o }, state: () => ({ camera: camera.position.toArray(), held, speed, turns, phase, ri, bi, t, quality, bloom: bloom?.enabled, beats: M?.rounds[ri]?.beats.length }), info: () => renderer?.info.render }
+  window.__arena = { route: (r, b, sec) => { seek(r, b, .01); bi = b - 1; next(); while (phase === 'route' && t < sec) step(1 / 60); hud(); draw() }, seek, pause, step, draw, joints: s => { const o = {}; for (const k in F[s].j) o[k] = world(F[s], k).toArray(); return o }, state: () => ({ poses: SIDES.map(s => F[s].key?.n), root: SIDES.map(s => F[s].P.toArray()), camera: camera.position.toArray(), held, speed, turns, phase, ri, bi, t, quality, bloom: bloom?.enabled, beats: M?.rounds[ri]?.beats.length }), info: () => renderer?.info.render }
   setScene(0); resize(); poll(); requestAnimationFrame(frame)
 }
