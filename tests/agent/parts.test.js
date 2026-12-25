@@ -42,17 +42,17 @@ test('simulate lays cards on the boards of the match', () => {
 test('simulate names every idea and every reply, the safest idea first', () => {
   const input = { cards: { nothing: [], 'jab wall': [jab], leap: [kick] }, opponent_cards: { same: [], jab: [jab] } }
   const { best, ideas } = trial(input)
-  assert.deepEqual(Object.keys(ideas).at(-1), 'nothing')
-  assert.equal(Object.keys(ideas)[0], best)
-  assert.deepEqual(Object.keys(ideas[best]), ['wins', 'vs same', 'vs jab'])
+  assert.equal(ideas.at(-1).idea, 'nothing')
+  assert.equal(ideas[0].idea, best)
+  assert.deepEqual(Object.keys(ideas[0]), ['idea', 'wins', 'vs same', 'vs jab'])
+  const wall = ideas.find(({ idea }) => idea === 'jab wall')
   const one = trial({ cards: [jab] })
-  assert.equal(ideas['jab wall']['vs same'], `${one.result} +${one.margin}${one.knocked_out ? ' KO' : ''}`)
-  assert.equal(ideas['jab wall']['vs jab'], 'draw 0')
-  assert.deepEqual(Object.keys(trial({ cards: [[jab], []], opponent_cards: [kick] }).ideas).sort(), [
-    'idea 1',
-    'idea 2',
-  ])
-  assert.deepEqual(Object.keys(trial({ cards: [jab], opponent_cards: { a: [], b: [kick] } }).ideas), ['your cards'])
+  assert.equal(wall['vs same'], `${one.result} +${one.margin}${one.knocked_out ? ' KO' : ''}`)
+  assert.equal(wall['vs jab'], 'draw 0')
+  const names = input => trial(input).ideas.map(({ idea }) => idea)
+  assert.deepEqual(names({ cards: [[], [jab]], opponent_cards: [] }), ['idea 2', 'idea 1'])
+  assert.deepEqual(names({ cards: [jab], opponent_cards: { a: [], b: [kick] } }), ['your cards'])
+  assert.deepEqual(names({ cards: { 1: [], 2: [jab] } }), ['2', '1'], 'also when the names are numbers')
 })
 
 test('simulate says which idea is wrong', () => {
@@ -159,9 +159,7 @@ test('after a double knockout the margin says how much further the other one fel
   const boards = Array.from({ length: 24 }, () => improvise([], 1, random))
   const named = Object.fromEntries(boards.map((board, i) => [`b${i}`, board]))
   const { ideas } = trial({ cards: named, opponent_cards: named, my_board: [], opponent_board: [], round: 1 })
-  const doubles = Object.values(ideas)
-    .flatMap(row => Object.values(row))
-    .filter(fight => fight.endsWith('double KO'))
+  const doubles = ideas.flatMap(row => Object.values(row)).filter(fight => fight.endsWith('double KO'))
   assert.ok(doubles.some(fight => fight.startsWith('won')))
   for (const fight of doubles) assert.match(fight, /^(won \+[1-9]|lost -[1-9]|draw 0)/)
 })

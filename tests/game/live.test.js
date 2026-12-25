@@ -106,7 +106,7 @@ test('two players meet, fight six rounds, and one of them stops and comes back',
   assert.deepEqual(bob, result, 'both saw the same match')
 
   const lobby = (await createLedger({ origin }).recent()).find(({ match }) => match === id)
-  assert.deepEqual(replay(await verify(lobby.rows), { now: strangers.now() }), result, 'the lobby sees it too')
+  assert.deepEqual(replay(await verify(lobby.rows, origin), { now: strangers.now() }), result, 'the lobby sees it too')
   assert.ok(Math.abs(strangers.now() - Date.now()) < 1500)
 })
 

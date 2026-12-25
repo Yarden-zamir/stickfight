@@ -444,7 +444,7 @@ const stories = {
     const first = who.page.url()
     if (site) {
       const id = first.split('/m/')[1]
-      for (const row of site.rows) if (row.data.match === id) row.createdAt -= 6 * 60_000
+      for (const row of site.rows) if (row.data.match === id) row.createdAt -= 295_000 // more, and it would be too far from its own `at` to count
       await who.page.reload() // an open page reads only new rows, so it would not notice
       await who.page.waitForFunction(url => location.href !== url, { timeout: patience(15) }, first)
       await who.alone()

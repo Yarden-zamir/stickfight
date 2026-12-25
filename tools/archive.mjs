@@ -125,6 +125,14 @@ async function allRows(site) {
   }
 }
 
+/** What the moves of this site are signed for. Without the right answer every match would look like rubbish. */
+async function signedFor(address) {
+  const answer = await fetch(new URL('/site.json', address), { headers: agent, signal: AbortSignal.timeout(30_000) })
+  const { site } = answer.ok ? await answer.json() : {}
+  if (typeof site !== 'string') throw Error(`${address} has no /site.json, so its moves cannot be checked`)
+  return site
+}
+
 /** Whether the site already serves the frozen match. */
 async function isServed(site, id) {
   const answer = await fetch(new URL(`/matches/${id}.json`, site), {
@@ -157,6 +165,7 @@ async function main() {
   if (opt.delete && !opt.card) throw Error('--delete needs --card ID, the id of the site card (kitshn show stickfight)')
   const { isMatchId, verify, replay } = await import('../src/game/protocol.js')
 
+  const signed = await signedFor(opt.site)
   const { now, rows } = await allRows(opt.site)
   const groups = Map.groupBy(rows, r => String(r.data?.match))
   const served = await servedOf(opt.site, [...groups.keys()].filter(isMatchId))
@@ -167,7 +176,7 @@ async function main() {
       gone.push({ id, group })
       continue
     }
-    const match = replay(await verify(group), { now })
+    const match = replay(await verify(group, signed), { now })
     if (match?.status === 'done' && match.b) {
       if (await writeMatch(match, opt.dir)) archived++
       console.log(`${id}: not on the site yet. Commit and deploy, then run this again with --delete`)

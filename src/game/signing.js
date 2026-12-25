@@ -26,22 +26,26 @@ export async function createIdentity() {
   return { key: encode(await crypto.subtle.exportKey('raw', pair.publicKey)), secret: d }
 }
 
-const signedText = data => new TextEncoder().encode(canon({ ...data, sig: undefined }))
+/** What is signed names the site, so that a move means nothing on another copy of it. The row itself does not say it. */
+function signedText(data, site) {
+  if (typeof site !== 'string' || !site) throw new TypeError('a signature needs the site that it is for')
+  return new TextEncoder().encode(`${site}\n${canon({ ...data, sig: undefined })}`)
+}
 
-export async function sign({ key, secret }, data) {
+export async function sign({ key, secret }, data, site) {
   const point = decode(key)
   const jwk = { kty: 'EC', crv: 'P-256', x: encode(point.slice(1, 33)), y: encode(point.slice(33)), d: secret }
   const privateKey = await crypto.subtle.importKey('jwk', jwk, CURVE, false, ['sign'])
-  return { ...data, sig: encode(await crypto.subtle.sign(ALGORITHM, privateKey, signedText(data))) }
+  return { ...data, sig: encode(await crypto.subtle.sign(ALGORITHM, privateKey, signedText(data, site))) }
 }
 
-/** A function that tells whether a move was signed with this key. It never throws. */
-export async function signatureCheck(key) {
+/** A function that tells whether a move was signed with this key for this site. It never throws. */
+export async function signatureCheck(key, site) {
   const publicKey = await crypto.subtle.importKey('raw', decode(key), CURVE, false, ['verify']).catch(() => null)
   return async data => {
     if (!publicKey || typeof data.sig !== 'string' || !/^[\w-]{86}$/.test(data.sig)) return false
     try {
-      return await crypto.subtle.verify(ALGORITHM, publicKey, decode(data.sig), signedText(data))
+      return await crypto.subtle.verify(ALGORITHM, publicKey, decode(data.sig), signedText(data, site))
     } catch {
       return false
     }

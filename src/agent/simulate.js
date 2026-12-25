@@ -68,12 +68,10 @@ function compare(ideas, replies, round) {
     return { name, fights, wins, worst }
   })
   rows.sort((x, y) => y.wins - x.wins || margin(y.worst) - margin(x.worst))
-  const line = ({ fights, wins }) => ({
+  const line = ({ name, fights, wins }) => ({
+    idea: name || 'your cards',
     wins: `${wins} of ${fights.length}`,
     ...Object.fromEntries(fights.map(fight => [`vs ${fight.reply || 'their board'}`, cell(fight)])),
   })
-  return {
-    best: rows[0].name || 'your cards',
-    ideas: Object.fromEntries(rows.map(row => [row.name || 'your cards', line(row)])),
-  }
+  return { best: rows[0].name || 'your cards', ideas: rows.map(line) }
 }

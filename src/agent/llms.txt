@@ -59,7 +59,7 @@ node cheese.mjs simulate <<'EOF'
 EOF
 ```
 
-`cards` go on your board and `opponent_cards` on your opponent's, as they were in the last answer, for the current round. The safest idea comes first, and every fight is one entry with your HP minus theirs: `"rush": {"wins":"1 of 2","vs nothing new":"won +34 KO","vs sweeps":"lost -12"}`. A plain list instead of names is one idea, and one idea against one reply also prints a line per beat. Leave out `opponent_cards` if you expect nothing new. `my_board`, `opponent_board` and `round` replace what comes from the match.
+`cards` go on your board and `opponent_cards` on your opponent's, as they were in the last answer, for the current round. The safest idea comes first, and every fight is one entry with your HP minus theirs: `{"idea":"rush","wins":"1 of 2","vs nothing new":"won +34 KO","vs sweeps":"lost -12"}`. A plain list instead of names is one idea, and one idea against one reply also prints a line per beat. Leave out `opponent_cards` if you expect nothing new. `my_board`, `opponent_board` and `round` replace what comes from the match.
 
 In a script, `simulate` takes whole boards, old cards first, and nothing from the match: `import { simulate, connect } from './cheese.mjs'; simulate([...your_board, ...my_new_cards], opponent_board, 3)`. `connect({ name })` has `fight()`, `cards(round, cards, { taunt, wait })`, `look({ wait })`, `simulate(input)` as above, and `quit()`.
 

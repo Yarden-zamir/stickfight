@@ -9,7 +9,7 @@ const TIMEOUT = 15_000
 const FEW = 10 // rows to ask for when most of a match is known
 const KNOWN = 30 // matches whose rows are kept
 const OPEN_PAGES = 3
-const OPENS = 20 // open matches that a player gets to see, the newest ones
+const OPENS = 60 // open matches that a player gets to see, the newest ones
 
 /**
  * The named query `recent`: the matches with moves among the last 1000 rows, newest first, as many as fit in 500 rows.
@@ -45,7 +45,11 @@ export class LedgerError extends Error {
   }
 }
 
-export function createLedger({ origin, fetch = globalThis.fetch, pause = sleep }) {
+/** The site that moves are signed for. The build knows it, also when the page is opened under another address. */
+const builtFor = origin => (typeof __SITE__ === 'undefined' ? new URL(origin).origin : __SITE__)
+
+/** `origin` is where to ask, `site` what the moves are signed for. */
+export function createLedger({ origin, site = builtFor(origin), fetch = globalThis.fetch, pause = sleep }) {
   const clock = createClock()
   const known = new Map() // match id -> all rows seen so far, oldest first. Rows never change
 
@@ -94,11 +98,12 @@ export function createLedger({ origin, fetch = globalThis.fetch, pause = sleep }
       const page = await persist(() => request(`${COLLECTION}?${query}`))
       yield page.rows.map(toRow)
       cursor = page.cursor
-      limit = PAGE
+      limit = Math.min(PAGE, 2 * limit)
     } while (cursor)
   }
 
   return {
+    site,
     now: clock.now,
     earliest: clock.earliest,
 
@@ -147,17 +152,20 @@ export function createLedger({ origin, fetch = globalThis.fetch, pause = sleep }
       return [...matches.values()]
     },
 
-    async opens(room) {
-      const found = []
+    /** Only what is `wanted` counts, so nobody can fill the places with matches that this player could never join. */
+    async opens(room, wanted = () => true) {
+      const found = new Map() // by match, because a copy of an `open` is worth nothing
       let pagesLeft = OPEN_PAGES
       for await (const page of pages({ kind: 'open', room })) {
         const fresh = page.filter(row => row.createdAt > clock.now() - WAIT)
         for (const row of fresh) {
-          if (found.length < OPENS && (await verify([row])).length) found.push(row)
+          if (found.size === OPENS) break
+          if (!found.has(row.data.match) && wanted(row.data) && (await verify([row], site)).length)
+            found.set(row.data.match, row)
         }
-        if (fresh.length < page.length || found.length === OPENS || !--pagesLeft) break
+        if (fresh.length < page.length || found.size === OPENS || !--pagesLeft) break
       }
-      return found.reverse()
+      return [...found.values()]
     },
   }
 }

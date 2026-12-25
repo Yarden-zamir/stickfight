@@ -2,10 +2,13 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { VERSION, improvise } from '../../src/engine/index.js'
 import { createPlayer } from '../../src/game/player.js'
-import { REVEAL, STALE, TURN, WAIT, createIdentity, replay, sign, verify } from '../../src/game/protocol.js'
+import { REVEAL, STALE, TURN, WAIT, createIdentity, replay } from '../../src/game/protocol.js'
+import * as protocol from '../../src/game/protocol.js'
 import { createBell, follow } from '../../src/game/watch.js'
-import { createSite, memoryStore } from '../site.js'
+import { ORIGIN, createSite, memoryStore } from '../site.js'
 
+const sign = (me, data) => protocol.sign(me, data, ORIGIN)
+const verify = rows => protocol.verify(rows, ORIGIN)
 const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
 const KICK = [{ at: 'A2', move: 'kick', out: 'right' }]
 const SECOND = 1000
@@ -124,9 +127,26 @@ test('rooms are apart, and matches of other rules or about to expire are not joi
   const old = createSite()
   const eve = await createIdentity()
   old.append(
-    await sign(eve, { match: 'e'.repeat(16), kind: 'open', name: 'Eve', key: eve.key, rules: VERSION - 1, room: '' }),
+    await sign(eve, {
+      match: 'e'.repeat(16),
+      kind: 'open',
+      at: old.time,
+      name: 'Eve',
+      key: eve.key,
+      rules: VERSION - 1,
+      room: '',
+    }),
   )
-  old.append({ match: 'd'.repeat(16), kind: 'open', name: 'Forged', key: eve.key, rules: VERSION, room: '', sig: 'x' })
+  old.append({
+    match: 'd'.repeat(16),
+    kind: 'open',
+    at: old.time,
+    name: 'Forged',
+    key: eve.key,
+    rules: VERSION,
+    room: '',
+    sig: 'x',
+  })
   const id = await newPlayer(old).start({ name: 'Ann' })
   assert.equal((await state(old, id)).a.name, 'Ann')
 })
@@ -353,7 +373,8 @@ const stranger = async (site, name = 'Eve') => {
   return {
     ...me,
     post,
-    open: match => post({ match, kind: 'open', name, key: me.key, rules: VERSION, room: '' }),
+    open: (match, more) =>
+      post({ match, kind: 'open', at: site.time, name, key: me.key, rules: VERSION, room: '', ...more }),
     join: (match, more) => post({ match, kind: 'join', name, key: me.key, ...more }),
   }
 }
@@ -445,6 +466,52 @@ test('watch looks twice before it believes that time is over', async () => {
   assert.deepEqual(await follows([won]), ['forfeit'])
 })
 
+test('strangers cannot hide a waiting match behind others', async () => {
+  const room = 'cheese-abcdefgh23456789'
+  const wrong = { room: protocol.roomId(room), door: '0'.repeat(64) }
+  const floods = {
+    'false doors after the host': [room, 0, 70, wrong],
+    'false doors before the host': [room, 9, 0, wrong],
+    'other rules in the room': [room, 0, 70, { ...wrong, rules: VERSION - 1 }],
+    'other rules in the queue': ['', 0, 70, { rules: VERSION - 1 }],
+  }
+  for (const [name, [where, before, after, more]] of Object.entries(floods)) {
+    const site = createSite()
+    const eve = await stranger(site)
+    const flood = async count => {
+      for (let i = 0; i < count; i++) await eve.open(newId(), more)
+    }
+    await flood(before)
+    const id = await newPlayer(site).start({ name: 'Host', room: where })
+    await flood(after)
+    assert.equal(await newPlayer(site).start({ name: 'Friend', room: where }), id, name)
+    assert.equal(site.rows.filter(row => row.data.kind === 'join').length, 1, name)
+  }
+})
+
+test('when the newest open matches are over, older ones get their turn', async () => {
+  const site = createSite()
+  const eve = await stranger(site)
+  const id = await newPlayer(site).start({ name: 'Host' })
+  for (let i = 0; i < 25; i++) {
+    const match = newId()
+    await eve.open(match)
+    await eve.post({ match, kind: 'close', seat: 'a' })
+  }
+  assert.equal(await newPlayer(site).start({ name: 'Guest' }), id)
+})
+
+test('the moves of a player mean nothing on a copy of the site', async () => {
+  const [site, copy] = [createSite(), createSite({ origin: 'https://copy.test' })]
+  const victim = newPlayer(site)
+  const id = await victim.start({ name: 'Victim' })
+  await victim.cancel(id)
+  copy.append(site.rows[0].data)
+  const guest = newPlayer(copy)
+  assert.notEqual(await guest.start({ name: 'Guest' }), id)
+  await assert.rejects(guest.sync(id), { code: 'missing' })
+})
+
 test('strangers cannot make an honest player work without end', async () => {
   const count = site => {
     const cost = { gets: 0, posts: 0 }
@@ -453,7 +520,8 @@ test('strangers cannot make an honest player work without end', async () => {
   }
   const forged = createSite()
   const { key } = await createIdentity()
-  for (let i = 0; i < 300; i++) forged.append({ match: newId(), kind: 'open', room: '', rules: VERSION, key })
+  for (let i = 0; i < 300; i++)
+    forged.append({ match: newId(), kind: 'open', at: forged.time, room: '', rules: VERSION, key })
   let cost = count(forged)
   await newPlayer(forged).start({ name: 'Host' })
   assert.ok(cost.gets < 10, `${cost.gets} reads for unsigned opens`)

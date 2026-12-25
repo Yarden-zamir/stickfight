@@ -82,6 +82,7 @@ export function createPractice({ store, random = Math.random }) {
 
   function show(id, game) {
     const match = replay(game.rows)
+    if (!match) throw missing(id) // saved by an older version of the page
     return { ...match, match: id, house: true, deadline: null, b: { ...match.b, name: HOUSE, color: HOUSE_COLOR } }
   }
 
@@ -95,7 +96,7 @@ export function createPractice({ store, random = Math.random }) {
     const id = PREFIX + match
     const game = add(
       { match, style: Math.floor(random() * OPENINGS.length), rows: [] },
-      { kind: 'open', ...fighter, key: YOU, rules: VERSION, room: '' },
+      { kind: 'open', at: Date.now(), ...fighter, key: YOU, rules: VERSION, room: '' },
       { kind: 'join', name: 'The house', color: HOUSE_COLOR, key: RAT },
     )
     await store.set(id, game)

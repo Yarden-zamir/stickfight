@@ -5,6 +5,7 @@ import { isSmall } from './canon.js'
 import { tidyCard } from './clean.js'
 import { look } from './look.js'
 import {
+  WAIT,
   cleanColor,
   cleanTaunt,
   createIdentity,
@@ -22,6 +23,7 @@ const CURRENT = 'current'
 const SETTLE = 60 // two new tabs may both make an identity. After this pause, both use the one that was saved last
 const MAX_LOOKS = 30 // matches that one `start` reads at most, whatever strangers have posted
 const MAX_JOINS = 8 // times that somebody else may be faster before a player waits in a match of their own
+const AT_ONCE = 20 // of the newest open matches are weighed against each other. Then come older ones
 const JOIN_MARGIN = 10_000 // a match that is about to expire is not worth joining
 const LATE_MARGIN = 500 // the clock of the site is only estimated
 const SHOW_MARGIN = 15_000 // so close to the deadline, a show could come after a `late` and reveal cards for nothing
@@ -88,7 +90,7 @@ export function createPlayer({ ledger, store }) {
 
   // ---------- writing ----------
 
-  const post = async (me, data, options) => ledger.post(await sign(me, data), options)
+  const post = async (me, data, options) => ledger.post(await sign(me, data, ledger.site), options)
 
   async function identity() {
     if (!(await store.get(IDENTITY))) {
@@ -158,14 +160,22 @@ export function createPlayer({ ledger, store }) {
     return (await look(ledger, id))?.status !== 'live'
   }
 
-  /** The oldest match in the room that waits for a rival and has not been tried yet. `tried` is also the budget. */
-  async function findOpen(room, tried) {
-    for (const { data } of await ledger.opens(room)) {
-      if (tried.has(data.match) || data.rules !== VERSION) continue
-      if (tried.size >= MAX_LOOKS) return null
-      const match = await look(ledger, data.match)
-      if (match?.status === 'waiting' && match.deadline - ledger.now() > JOIN_MARGIN) return match
-      tried.add(data.match)
+  /**
+   * A match in the room that waits for a rival and has not been tried yet: the oldest of the newest ones, so that two
+   * players choose the same. If those are all over, older ones follow. `tried` is also the budget.
+   */
+  async function findOpen(roomName, tried) {
+    const room = roomId(roomName)
+    const wanted = ({ match, rules, door }) => rules === VERSION && (!room || door === roomDoor(match, roomName))
+    const newest = (await ledger.opens(room, wanted)).map(row => row.data.match)
+    while (newest.length) {
+      for (const id of newest.splice(0, AT_ONCE).reverse()) {
+        if (tried.has(id)) continue
+        if (tried.size >= MAX_LOOKS) return null
+        const match = await look(ledger, id)
+        if (match?.status === 'waiting' && match.deadline - ledger.now() > JOIN_MARGIN) return match
+        tried.add(id)
+      }
     }
     return null
   }
@@ -181,7 +191,7 @@ export function createPlayer({ ledger, store }) {
     let mine = null
     let joins = 0
     for (;;) {
-      const target = joins < MAX_JOINS ? await findOpen(room, tried) : null
+      const target = joins < MAX_JOINS ? await findOpen(roomName, tried) : null
       if (mine) {
         if (!target || target.match === mine) return mine
         if (!(await takeBack(mine, me))) return mine
@@ -200,8 +210,13 @@ export function createPlayer({ ledger, store }) {
       }
       mine = hex(16)
       const door = room && { door: roomDoor(mine, roomName) }
+      const at = ledger.now()
       await remember(mine, me, room)
-      await post(me, { match: mine, kind: 'open', ...fighter, key: me.key, rules: VERSION, room, ...door })
+      await post(
+        me,
+        { match: mine, kind: 'open', at, ...fighter, key: me.key, rules: VERSION, room, ...door },
+        { until: at + WAIT },
+      )
     }
   }
 

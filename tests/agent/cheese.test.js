@@ -126,5 +126,5 @@ test('simulate uses the boards of the match', async () => {
   const input = JSON.stringify({ cards: { leap: HAND, wait: [] }, opponent_cards: [[], HAND] })
   const many = await run(dir, ['simulate'], { env, input })
   assert.equal(many.best, 'leap')
-  assert.match(many.ideas.leap['vs reply 1'], /^won \+\d+/)
+  assert.match(many.ideas[0]['vs reply 1'], /^won \+\d+/)
 })

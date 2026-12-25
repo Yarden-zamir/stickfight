@@ -34,7 +34,7 @@ const START = 'Start one with: fight --name "Your Name"'
 export function createSession({ dir, as, site, command, beats = false, fetch: request = fetch }) {
   const home = join(dir, as)
   const own = fileStore(home)
-  const ledger = createLedger({ origin: site, fetch: named(request) })
+  const ledger = createLedger({ origin: site, site: new URL(site).origin, fetch: named(request) })
   const player = createPlayer({ ledger, store: fileStore(join(home, 'player')) })
   const practice = createPractice({ store: fileStore(join(home, 'practice')), random: Math.random })
   const sideOf = id => (isPractice(id) ? practice : player)

@@ -102,13 +102,13 @@ test('what is archived is never written again, and new rows under its id are onl
   /** A whole match under this id: b gives up. */
   const play = async (id, [a, b], names) => {
     const moves = [
-      [a, { kind: 'open', name: names[0], key: a.key, rules: VERSION, room: '' }],
+      [a, { kind: 'open', at: Date.now(), name: names[0], key: a.key, rules: VERSION, room: '' }],
       [b, { kind: 'join', name: names[1], key: b.key }],
       [b, { kind: 'quit', seat: 'b' }],
     ]
     for (const [me, move] of moves) {
       const createdAt = Math.max(Date.now() - 5000, (site.rows.at(-1)?.createdAt ?? 0) + 1)
-      site.rows.push({ id: `row${createdAt}`, createdAt, data: await sign(me, { match: id, ...move }) })
+      site.rows.push({ id: `row${createdAt}`, createdAt, data: await sign(me, { match: id, ...move }, site.origin) })
     }
   }
   try {
@@ -135,6 +135,18 @@ test('what is archived is never written again, and new rows under its id are onl
   } finally {
     site.close()
     await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('without knowing what the moves were signed for, the archive touches nothing', async () => {
+  const site = await startSite()
+  site.files.delete('/site.json')
+  const tool = fileURLToPath(new URL('../../tools/archive.mjs', import.meta.url))
+  try {
+    const run = promisify(execFile)(process.execPath, [tool, '--site', site.origin, '--dir', tmpdir()])
+    await assert.rejects(run, error => /no \/site\.json/.test(error.stderr) && !error.stdout)
+  } finally {
+    site.close()
   }
 })
 

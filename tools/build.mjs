@@ -16,13 +16,14 @@ export async function buildSite({ site = SITE, out = from('dist') } = {}) {
   const put = (path, content) => writeFile(join(out, path), content)
   await rm(out, { recursive: true, force: true })
   await mkdir(join(out, 'rules'), { recursive: true })
-  await Promise.all([page(out), player(site, out), texts(site, put), oldRules(out, put), archive(out, put)])
+  await Promise.all([page(site, out), player(site, out), texts(site, put), oldRules(out, put), archive(out, put)])
   await cp(from('src/web/hero.jpg'), join(out, 'hero.jpg'))
+  await put('site.json', JSON.stringify({ site })) // for the archive tool, which has to check the signatures
   await put('_headers', '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n')
 }
 
 /** index.html, with every script and style it names bundled under a hashed name. */
-async function page(out) {
+async function page(site, out) {
   const html = await readFile(from('src/web/index.html'), 'utf8')
   const local = /\b(src|href)="\/?(?:\.\/)?([\w./-]+\.(?:js|css))"/g
   const names = [...new Set([...html.matchAll(local)].map(m => m[2]))]
@@ -39,6 +40,7 @@ async function page(out) {
     minify: true,
     metafile: true,
     format: 'esm',
+    define: { __SITE__: JSON.stringify(site) }, // moves are signed for it
     target: 'es2022',
     loader: { '.txt': 'text', '.jpg': 'file', '.svg': 'file' },
     external: ['/hero.jpg'],

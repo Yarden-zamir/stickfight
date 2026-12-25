@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createClock } from '../../src/game/ledger.js'
 import { WAIT, createIdentity, sign } from '../../src/game/protocol.js'
-import { createSite } from '../site.js'
+import { ORIGIN, createSite } from '../site.js'
 
 const id = n => n.toString(16).padStart(16, '0')
 
@@ -18,32 +18,29 @@ test('match reads all pages, oldest first', async () => {
   assert.deepEqual(Object.keys(rows[0]), ['id', 'createdAt', 'data'])
 })
 
-test('opens: the newest signed ones of the room, oldest first', async () => {
+test('opens: the newest signed ones of the room, each match once', async () => {
   const site = createSite()
   const ann = await createIdentity()
   const room = id(7)
   const open = async (n, more) => {
-    const data = { match: id(n), kind: 'open', key: ann.key, rules: 3, room: '', ...more }
-    site.append(await sign(ann, data))
+    const data = { match: id(n), kind: 'open', at: site.time, key: ann.key, rules: 3, room: '', ...more }
+    return site.append(await sign(ann, data, ORIGIN))
   }
+  const ids = async (...args) => (await site.ledger().opens(...args)).map(row => row.data.match)
   await open(1)
   site.time += WAIT
-  for (let n = 2; n < 40; n++) await open(n)
+  for (let n = 2; n < 80; n++) await open(n)
   await open(300, { room, door: 'a'.repeat(64) })
   await open(301, { room })
-  for (let n = 0; n < 250; n++)
-    site.append({ match: id(500 + n), kind: 'open', key: ann.key, rules: 3, room: '', sig: 'x' })
+  const { data } = await open(80)
+  for (let n = 0; n < 250; n++) site.append(n % 2 ? data : { ...data, match: id(500 + n), sig: 'x' })
   let gets = 0
   site.before = async () => void gets++
-  const found = await site.ledger().opens('')
-  assert.deepEqual([found.length, found[0].data.match, found.at(-1).data.match], [20, id(20), id(39)])
+  const newest = Array.from({ length: 60 }, (_, i) => id(80 - i))
+  assert.deepEqual(await ids(''), newest)
   assert.equal(gets, 2)
-  const inRoom = await site.ledger().opens(room)
-  assert.deepEqual(
-    inRoom.map(row => row.data.match),
-    [id(300)],
-    'an open in a room needs a door',
-  )
+  assert.deepEqual(await ids(room), [id(300)], 'an open in a room needs a door')
+  assert.deepEqual(await ids('', ({ match }) => match < id(5)), [id(4), id(3), id(2)], 'only what is wanted counts')
 })
 
 test('match: later looks ask only for what is new', async () => {
@@ -59,8 +56,13 @@ test('match: later looks ask only for what is new', async () => {
   site.append({ match: id(1), n: 600 })
   assert.deepEqual(await numbers(), upTo(601))
   assert.deepEqual(asked, ['10', '10'])
-  for (let n = 601; n < 1000; n++) site.append({ match: id(1), n })
-  assert.deepEqual(await numbers(), upTo(1000))
+  asked.length = 0
+  for (let n = 601; n < 612; n++) site.append({ match: id(1), n })
+  assert.deepEqual(await numbers(), upTo(612))
+  assert.deepEqual(asked, ['10', '20'], 'one more than ten does not cost a page of 200')
+  for (let n = 612; n < 1100; n++) site.append({ match: id(1), n })
+  assert.deepEqual(await numbers(), upTo(1100))
+  assert.deepEqual(asked.slice(2), ['10', '20', '40', '80', '160', '200'])
   site.rows.length = 0
   site.append({ match: id(1), n: 0 })
   assert.deepEqual(await numbers(), [0], 'the owner has deleted the old rows')

@@ -5,7 +5,10 @@ import { VERSION } from '../../src/engine/index.js'
 import { isSmall } from '../../src/game/canon.js'
 import * as protocol from '../../src/game/protocol.js'
 
-const { REVEAL, STALE, TURN, WAIT, canon, createIdentity, replay, sealHash, sha256, sign, verify } = protocol
+const { REVEAL, STALE, TURN, WAIT, canon, createIdentity, replay, sealHash, sha256 } = protocol
+const SITE = 'https://cheese.test'
+const sign = (me, data) => protocol.sign(me, data, SITE)
+const verify = rows => protocol.verify(rows, SITE)
 const MATCH = '0123456789abcdef'
 const T0 = 1_800_000_000_000
 const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
@@ -28,7 +31,17 @@ function game() {
     },
     open: (more = {}) =>
       g.push(
-        { match: MATCH, kind: 'open', name: 'Ann', color: '#ff4d6d', key: ann.key, rules: VERSION, room: '', ...more },
+        {
+          match: MATCH,
+          kind: 'open',
+          at: T0,
+          name: 'Ann',
+          color: '#ff4d6d',
+          key: ann.key,
+          rules: VERSION,
+          room: '',
+          ...more,
+        },
         0,
       ),
     join: (more = {}, at) =>
@@ -86,7 +99,10 @@ test('names, colors, rooms', () => {
     'Ｈｏｕｓｅ Ｒａｔ',
   ])
     assert.deepEqual([protocol.isName(name), protocol.cleanName(name)], [false, 'Nameless'], name)
-  for (const name of ['Mouse Rat', 'House Cat', 'Ратмир', 'Ann Lee']) assert.ok(protocol.isName(name), name)
+  for (const name of ['House Rat II', 'House Rat 2', 'House-Rat.iv', 'Ⲏouse Rat', 'House Ꭱat', 'HOUSE RAТ ІІ'])
+    assert.equal(protocol.isName(name), false, name)
+  for (const name of ['House Rattler', 'Ratatouille', 'Mouse Rat', 'House Cat', 'Ратмир', 'Ann Lee'])
+    assert.ok(protocol.isName(name), name)
   assert.equal(protocol.cleanName('  Ann\u200b \u3164  Lee '), 'Ann Lee')
   assert.equal(protocol.cleanTaunt('ㅤ<img src=x>\n\u202e  hey\u2066 '), 'img srcx hey')
   assert.equal(protocol.cleanColor('#123456'), '#418cd7')
@@ -346,9 +362,9 @@ test('seats: a second join, the same key twice and a forged open change nothing'
     ),
   })
   const g = game()
-  g.push({ match: MATCH, kind: 'open', name: 'Eve', key: ann.key, rules: VERSION, room: '', by: eve }, 0) // forged
-  g.push({ match: MATCH, kind: 'open', name: 'Ann', key: ann.key, rules: VERSION, room: '' })
-  g.push({ match: MATCH, kind: 'open', name: 'Eve', key: eve.key, rules: VERSION, room: '', by: eve })
+  g.push({ match: MATCH, kind: 'open', at: T0, name: 'Eve', key: ann.key, rules: VERSION, room: '', by: eve }, 0) // forged
+  g.push({ match: MATCH, kind: 'open', at: T0, name: 'Ann', key: ann.key, rules: VERSION, room: '' })
+  g.push({ match: MATCH, kind: 'open', at: T0, name: 'Eve', key: eve.key, rules: VERSION, room: '', by: eve })
   g.join({ key: ann.key, by: ann })
   g.join({ key: bob.key, by: eve }) // forged
   g.join().join({ name: 'Eve', key: eve.key, by: eve })
@@ -379,9 +395,50 @@ test('two fighters with the same name can be told apart', () => {
   assert.ok(names(long, long)[1].endsWith(' II') && names(long, long)[1].length <= 24)
 })
 
+test('the second fighter always has another name', () => {
+  for (const name of ['abcdefghijklmnopqrstu II', 'Ann II', 'abcdefghijklmnopqrst III', 'II', 'Ann III']) {
+    const m = game().open({ name }).join({ name }).state()
+    assert.notEqual(m.a.name, m.b.name)
+    assert.ok(m.b.name.length <= 24 && /I$/.test(m.b.name), m.b.name)
+  }
+  const twins = [
+    ['Pepe', 'Рере'],
+    ['ANN', 'ᎪNN'],
+    ['Milo', 'MiІo'],
+    ['Bill', 'BiIl'],
+    ['Max', 'Mах'],
+    ['Vim', 'Ѵim'],
+    ['Nena', 'Νena'],
+    ['Cyd', 'Ⲥyd'],
+  ]
+  for (const [a, b] of twins) assert.match(game().open({ name: a }).join({ name: b }).state().b.name, / II$/, b)
+  assert.equal(game().open({ name: 'Ann' }).join({ name: 'Bob' }).state().b.name, 'Bob')
+})
+
+test('a move counts only on the site that it was signed for', async () => {
+  const other = 'https://copy.test'
+  const data = game().open().rows[0].data
+  const row = data => [{ id: '1', createdAt: T0, data }]
+  const signed = await protocol.sign(ann, data, SITE)
+  assert.deepEqual(Object.keys(signed), [...Object.keys(data), 'sig'], 'the row does not carry the site')
+  assert.equal((await protocol.verify(row(signed), SITE)).length, 1)
+  assert.deepEqual(await protocol.verify(row(signed), other), [])
+  assert.deepEqual(await protocol.verify(row({ ...signed, site: SITE }), other), [])
+  await assert.rejects(protocol.verify(row(signed)), TypeError)
+  await assert.rejects(protocol.sign(ann, data), TypeError)
+})
+
+test('an open counts only around the time that it names, so nobody can post it again later', async () => {
+  const signed = await sign(ann, game().open().rows[0].data)
+  const at = async createdAt => (await verify([{ id: '1', createdAt, data: signed }])).length
+  assert.deepEqual([await at(T0), await at(T0 + WAIT), await at(T0 - WAIT)], [1, 1, 1])
+  assert.deepEqual([await at(T0 + WAIT + 1), await at(T0 - WAIT - 1)], [0, 0])
+  for (const bad of [undefined, null, 'now', {}, `${T0}`]) assert.equal(game().open({ at: bad }).state(), null)
+})
+
 test('a seat signs only its own moves: nobody seats a rival, and no later row changes the past', async () => {
   const at = (row, i) => ({ id: `${i}`, createdAt: T0 + i, data: row })
-  const open = { match: MATCH, kind: 'open', name: 'Ann', key: ann.key, rules: VERSION, room: '' }
+  const open = { match: MATCH, kind: 'open', at: T0, name: 'Ann', key: ann.key, rules: VERSION, room: '' }
   const join = { match: MATCH, kind: 'join', name: 'Bob', key: bob.key }
   const rows = await Promise.all([
     sign(ann, open),

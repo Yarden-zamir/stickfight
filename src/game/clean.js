@@ -6,7 +6,7 @@ const NAMELESS = 'Nameless'
 const NAME = /^[\p{L}\p{N}_][\p{L}\p{N}_ .-]{0,22}[\p{L}\p{N}_]$/u
 const NAME_LENGTH = 24
 export const MAX_TAUNT = 80
-const SECOND = ' II'
+const NUMBERS = [' II', ' III'] // for the second player. Two, because the first one may be called like the first
 const COLORS = ['#ff4d6d', '#3ec6ff', '#7cf25a', '#c77dff', '#ff9f1c', '#2ee6c5', '#ff70d9']
 
 const cut = (text, length) => [...text].slice(0, length).join('')
@@ -24,24 +24,51 @@ const tidy = (text, unwanted) =>
 const tidyName = text => tidy(text, /[^\p{L}\p{N}_ .-]/gu)
 const tidyWords = text => tidy(text, /[^\p{L}\p{N}_ '!?.,-]/gu)
 
-// Letters and digits that look like those of the house. Not every script, but the ones on common keyboards.
-const LOOKALIKES = { h: 'һհнηʜ', o: 'оοօ0ᴏ', u: 'υսʋᴜ', s: 'ѕꜱ5', e: 'еεє3ᴇ', r: 'гʀ', a: 'аαɑ4ᴀ', t: 'тτ7ᴛ' }
+// Letters and digits that look like a Latin letter: Cyrillic, Greek, Armenian, Coptic, Cherokee, Lisu, small capitals.
+// Capitals are listed where they look like another letter than their small form. The list is long, but not complete.
+const LOOKALIKES = {
+  a: 'аαⲁꭺꓮᴀɑ4',
+  b: 'вьβⲃᏼꮟꓐʙ8',
+  c: 'сϲⲥꮯꓚᴄ',
+  d: 'ԁꭰꮷꓓꓒᴅ',
+  e: 'еєзεⲉꭼꓰᴇəǝɛ3',
+  f: 'ϝꓝғ',
+  g: 'ցꮐᏻꓖɡɢ9',
+  h: 'нһΗհⲏꮋꓧʜ',
+  i: 'іιⲓꭵꮖꓲıɩɪlӏǀʟ1ⳑꮮꓡ',
+  j: 'јյꭻꓙᴊȷ',
+  k: 'кκⲕꮶꓗᴋ',
+  m: 'мΜⲙꮇꓟᴍ',
+  n: 'пΝηոⲛꓠɴ',
+  o: 'оοσօⲟꓳᴏ0',
+  p: 'рρⲣꮲꓑᴘ',
+  q: 'ԛզ',
+  r: 'гꭱꮢꓣʀ',
+  s: 'ѕꮥꮪꓢꜱ5',
+  t: 'тτⲧꭲꓔᴛ7',
+  u: 'υսμꓴᴜʋ',
+  v: 'ѵνꮩꓦᴠ',
+  w: 'ԝωꮃꮤꓪᴡ',
+  x: 'хχⲭꓫ',
+  y: 'уΥүⲩꭹꮍꓬʏ',
+  z: 'ζⲍꮓꓜᴢ2',
+}
 const PLAIN = new Map(Object.entries(LOOKALIKES).flatMap(([plain, others]) => [...others].map(char => [char, plain])))
 
 /** What a name looks like at a glance: no case, no accents, no spaces, no look-alikes. */
 const glance = name =>
-  [
-    ...name
-      .normalize('NFKD')
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]/gu, ''),
-  ]
-    .map(char => PLAIN.get(char) ?? char)
-    .join('')
+  Array.from(name.normalize('NFKD').replace(/[^\p{L}\p{N}]/gu, ''), char => {
+    const small = char.toLowerCase()
+    return PLAIN.get(char) ?? PLAIN.get(small) ?? small
+  }).join('')
+
+/** The house, alone or with a number behind it. */
+const isHouse = name =>
+  [name, name.replace(/[ ._-]*(\p{N}+|[ivx]+)$/iu, '')].some(part => /^houserati*$/.test(glance(part)))
 
 /** The rule for a new name: 2 to 24 letters, digits, single spaces or _ . - that start and end with a letter, digit or _ */
 export const isName = value =>
-  typeof value === 'string' && NAME.test(value) && tidyName(value) === value && glance(value) !== glance(HOUSE)
+  typeof value === 'string' && NAME.test(value) && tidyName(value) === value && !isHouse(value)
 
 /** A name that obeys the rule, whatever somebody wrote. */
 export function cleanName(value) {
@@ -51,11 +78,12 @@ export function cleanName(value) {
   return isName(name) ? name : NAMELESS
 }
 
-/** The name of the second player of a match. Who has the same name as the first, or one that looks like it, gets a II. */
+/** The name of the second player of a match. Who has the same name as the first, or one that looks like it, gets a number. */
 export function nameBeside(first, value) {
   const name = cleanName(value)
   if (glance(name) !== glance(first)) return name
-  return `${cut(name, NAME_LENGTH - SECOND.length).replace(/[ .-]+$/, '')}${SECOND}`
+  const numbered = NUMBERS.map(number => cut(name, NAME_LENGTH - number.length).replace(/[ .-]+$/, '') + number)
+  return numbered.find(other => glance(other) !== glance(first))
 }
 
 export const cleanTaunt = value =>

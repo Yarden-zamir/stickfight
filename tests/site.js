@@ -65,7 +65,9 @@ export function memoryStore(entries = new Map()) {
   }
 }
 
-export function createSite({ origin = 'https://cheese.test' } = {}) {
+export const ORIGIN = 'https://cheese.test'
+
+export function createSite({ origin = ORIGIN } = {}) {
   const { rows, append, answer } = createCollection(() => ++site.time)
   const reply = (body, status = 200, headers = {}) =>
     new Response(JSON.stringify(body), { status, headers: { Date: new Date(site.time).toUTCString(), ...headers } })
@@ -111,7 +113,7 @@ const TYPES = {
 /** `files` maps an address to JSON. Everything else comes from the folder `dir`, as the recipe says with `spa`. */
 export async function startSite({ port = 0, dir } = {}) {
   const { rows, answer } = createCollection(Date.now)
-  const files = new Map()
+  const files = new Map() // see below, once the address is known
 
   async function respond(request) {
     const url = new URL(request.url, `http://${request.headers.host}`)
@@ -134,7 +136,9 @@ export async function startSite({ port = 0, dir } = {}) {
       .end(type ? body : JSON.stringify(body))
   })
   await new Promise(resolve => server.listen(port, '127.0.0.1', resolve))
-  return { origin: `http://127.0.0.1:${server.address().port}`, rows, files, close: () => server.close() }
+  const origin = `http://127.0.0.1:${server.address().port}`
+  if (!dir) files.set('/site.json', { site: origin }) // the build makes it otherwise
+  return { origin, rows, files, close: () => server.close() }
 }
 
 /** Somebody opens an address. Scripts, also `fetch`, say that they do something else, and get a 404 for a missing file. */

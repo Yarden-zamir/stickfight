@@ -54,8 +54,11 @@ function ordered(rows) {
     .sort((x, y) => x.createdAt - y.createdAt)
 }
 
-export const isOpen = ({ data }) =>
+/** The `open` says when it was made. Without that, somebody could post it again after its rows were deleted. */
+export const isOpen = ({ data, createdAt }) =>
   data.kind === 'open' &&
+  Number.isFinite(data.at) &&
+  Math.abs(createdAt - data.at) <= WAIT &&
   isMatchId(data.match) &&
   isKey(data.key) &&
   Number.isSafeInteger(data.rules) &&
@@ -69,18 +72,22 @@ const isJoin = ({ data, createdAt }, open) =>
   (open.data.room === '' || (isHash(data.pass) && sha256(data.pass) === open.data.door))
 
 /**
- * The rows that were signed by the seats they speak for. The first valid `open` decides which match this is and who has
+ * The rows that were signed by the seats they speak for, for this `site` (its origin). The first valid `open` decides which match this is and who has
  * seat a, the first valid `join` who has seat b. The result holds one `open`, at most one `join`, and otherwise only
  * moves that a seat may sign: so nobody can bring a second `join` past this check, and `replay` seats the same two keys.
  */
-export async function verify(rows) {
+export async function verify(rows, site) {
+  if (!site) throw new TypeError('verify needs the site that the rows come from')
   const sorted = ordered(rows)
-  const signedByItself = async row => (await signatureCheck(row.data.key))(row.data)
+  const signedByItself = async row => (await signatureCheck(row.data.key, site))(row.data)
   const open = await findFirst(sorted, async row => isOpen(row) && (await signedByItself(row)))
   if (!open) return []
   const later = sorted.slice(sorted.indexOf(open) + 1).filter(row => row.data.match === open.data.match)
   const join = await findFirst(later, async row => isJoin(row, open) && (await signedByItself(row)))
-  const checks = { a: await signatureCheck(open.data.key), b: join && (await signatureCheck(join.data.key)) }
+  const checks = {
+    a: await signatureCheck(open.data.key, site),
+    b: join && (await signatureCheck(join.data.key, site)),
+  }
   const isSeated = ({ data }, i) => data.seat === 'a' || (data.seat === 'b' && join && i > later.indexOf(join))
   const signed = await Promise.all(
     later.map(

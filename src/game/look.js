@@ -8,7 +8,7 @@ import { replay, verify } from './protocol.js'
 export async function look(ledger, id) {
   const asked = Date.now()
   const rows = await ledger.match(id)
-  return replay(await verify(rows), { now: ledger.earliest(asked) })
+  return replay(await verify(rows, ledger.site), { now: ledger.earliest(asked) })
 }
 
 /** The latest matches for a list, newest first. */
@@ -16,6 +16,6 @@ export async function lookRecent(ledger) {
   const asked = Date.now()
   const lists = await ledger.recent()
   const now = ledger.earliest(asked)
-  const matches = await Promise.all(lists.map(async ({ rows }) => replay(await verify(rows), { now })))
+  const matches = await Promise.all(lists.map(async ({ rows }) => replay(await verify(rows, ledger.site), { now })))
   return matches.filter(Boolean)
 }
