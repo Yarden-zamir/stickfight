@@ -69,31 +69,3 @@ export function createCrowd({ T3, scene, toon, seeded }) {
     thrower(x, n) { const near = seats.filter(s => s.on && Math.abs(s.x - x) < 7 && s.z < -6); return near[(n * 11 + 5) % near.length] || seats[0] },
   }
 }
-
-/** What a mouse could say about the beat that just happened. Returns the best fitting lines with their weight: 1 is always worth saying. */
-export function remarks({ r, i, n, move, mood, pick }) {
-  const out = [], say = (w, side, ...lines) => out.push({ w, side, text: pick(lines) })
-  if (i < 0) { say(.8, null, 'Ooh, it starts!', "I'm just here for the snacks.", `My money is on ${n.a}!`, `${n.b} looks ready!`, 'Down in front!', 'Shhh! They woke up!'); return out }
-  const b = r.beats[i]; if (!b) return out
-  if (i === r.beats.length - 1) { if (r.ko) say(1, r.winner, 'DID YOU SEE THAT?!', 'KO! KO! KO!', 'Best seat in the house!', "I'm never washing this ear!"); else say(1, null, "That's it?!", 'Who even won?', 'My babysitter was cheaper!'); return out }
-  for (const s of ['a', 'b']) {
-    const o = s === 'a' ? 'b' : 'a', e = b[s], v = b[o], N = n[s], O = n[o], m = mood[s], two = r.beats.slice(Math.max(0, i - 2), i).filter(x => x[s].move === e.move).length === 2
-    if (e.boo) { say(1, null, 'Bullseye!', 'That was my lunch. Worth it.', 'Now DO something!', 'We did warn you!', 'I never miss!'); continue }
-    if (m.level === 3) { say(1, null, 'Ready... aim...', `Last chance, ${N}!`, "Don't make me throw this!", 'My arm is getting tired!', 'We are SO ready!'); continue }
-    if (m.level === 2) { say(.95, null, 'BORING!', 'My nap was better!', 'I skipped dinner for this!', 'Is this a staring contest?', ...(e.move === 'charge' || e.move === 'rest' ? ['We get it, you glow!', 'Less glowing, more punching!'] : e.move === 'nibble' ? ['Stop snacking, start smacking!'] : e.move === 'block' ? ['Nice wall. Now hit something!'] : e.move === 'fly' ? ['Land the plane!'] : ['dash', 'sidestep', 'dodge', 'retreat'].includes(e.move) ? ["It's a fight, not a jog!"] : [])); continue }
-    if (e.limit) say(.9, s, 'Uh oh. UH OH.', `${N} is glowing. Run!`, 'Is it hot in here?')
-    if (e.hp > 0 && e.hp <= 15 && v.dmg) say(.85, s, `${N} can barely stand!`, `Hang in there, ${N}!`, "I can't look!")
-    if (v.splat || e.splat) say(.7, null, 'Mind the wall!', 'Who will pay for that wall?')
-    if (e.result === 'hit') {
-      if (e.dmg >= 24) say(.9, s, 'OOOF!', "That's gotta hurt!", 'I felt that in my tail!', 'Somebody call a vet!', 'Again! Again!')
-      const L = { uppercut: ['To the moon!', 'Bye bye!', 'Check the ceiling!'], sweep: ['Mind the ankles!', 'Whoops-a-daisy!'], grab: ['Put them down!', 'Free flight!'], fondue: ["That's one hot dip!", 'Bit warm in here!'], jab: ['So many fists!', 'I counted ten!'], jump_kick: ['Special delivery!', 'Boot to the snoot!'], kick: ['Foot, meet tummy!', 'What a kick!'], cheese_throw: ['Hey, throwing is OUR job!'], scrap: [`Is ${N} making this up?`, 'Improv night!'] }[e.move]; if (L) say(e.dmg >= 14 ? .6 : .35, s, ...L); if (e.flank) say(.5, s, 'Behind you! ...too late.')
-    }
-    if (v.result === 'hit' && e.result === 'hit' && s === 'a') say(.6, null, "They're BOTH losing!", 'Ow. And ow.')
-    if (e.result === 'whiff') say(e.move === 'fondue' ? .95 : .45, o, ...(e.move === 'fondue' ? ['You missed. With a LASER.', 'So much fondue, wasted!'] : ['The air never stood a chance.', `${O} is over THERE!`, 'Swing and a miss!']))
-    if (e.result === 'parry') say(.8, s, 'Return to sender!', 'NOPE!', 'Uno reverse!'); if (e.result === 'dodged') say(.45, o, 'Where did they go?!', 'Now you see me...')
-    if (e.result === 'blocked') say(.3, o, `Good block, ${O}!`, 'Knock knock!'); if (e.result === 'healed') say(.6, null, 'Hey, share that!', 'Is that MY lunch?'); if (e.result === 'interrupted') say(.7, null, 'Nooo, the snack!', 'So rude!')
-    if (e.stunned && e.hp > 0) say(.35, o, 'Five more minutes...', 'Count the birdies!'); if (two && e.move !== 'stunned') say(.4, null, `${move(e.move)}? AGAIN?`, 'We have seen that one!'); if (e.move === 'fly' && e.air) say(.35, s, 'No fair, I want wings!'); if (e.move === 'charge') say(.25, s, "They're glowing. Do we worry?")
-  }
-  if (i === 11) say(.9, null, "Here we go!", 'Finish it! FINISH IT!', 'This is the good part!'); if (i === 15) say(1, null, 'OVERTIME?! I have work tomorrow!', 'More fight, same price!')
-  return out.sort((x, y) => y.w - x.w)
-}
