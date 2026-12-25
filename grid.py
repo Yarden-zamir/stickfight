@@ -103,6 +103,7 @@ class Runner(E.Fighter):
     def __init__(self, board, x, face, rnd):
         super().__init__([], x, face, rnd)
         self.deck = board
+        self.explain, self.could = False, []    # could: every card that this beat might have played, None for instinct
         self.at, self.worked, self.path, self.visits = None, True, [], {}   # at: the card where the spark waits
         self.cells = {cell(c["at"]): i for i, c in enumerate(board)}   # the last card on a cell is the top one
 
@@ -113,9 +114,20 @@ class Runner(E.Fighter):
         (x, y), (dx, dy) = cell(c["at"]), SIDES[go]
         return self.cells.get((x + dx, y + dy))
 
+    def options(self, i, opp, seen=frozenset(), restarted=False):
+        """Every outcome of this beat, whatever the gates decide. Moves that are impossible right now are passed through."""
+        if i is None:
+            return {None} if restarted or cell(START) not in self.cells else self.options(self.cells[cell(START)], opp, seen, True)
+        if i in seen:
+            return {None}
+        c, seen = self.deck[i], seen | {i}
+        if "if" in c:
+            return set().union(*(self.options(n, opp, seen, restarted) for n in {self.behind(i, w) for w in (*range(len(c["if"])), "else")}))
+        return {i} if self.cannot(c["move"], opp) is None else self.options(self.behind(i, "miss" if "miss" in c else "out"), opp, seen, restarted)
+
     def choose(self, opp, beat, rnd):
         """Follows the pipes to the next move. self.path tells the way: every card passed and the exit taken."""
-        self.skipped, self.path = [], []
+        self.skipped, self.path, self.could = [], [], []
         if self.stunned:
             return "stunned", None
         env, seen, i, restarted = self.view(opp, beat, rnd), set(), None, False
@@ -123,6 +135,8 @@ class Runner(E.Fighter):
             way = "out" if self.worked or "miss" not in self.deck[self.at] else "miss"
             self.path.append(dict(card=self.at, exit=way))
             i = self.behind(self.at, way)
+        if self.explain:
+            self.could = sorted(self.options(i, opp), key=lambda n: (n is None, n))
         while True:
             if i is None:
                 if restarted:
@@ -139,7 +153,9 @@ class Runner(E.Fighter):
                 env["visits"] = self.visits.get(i, 0)
                 self.visits[i] = env["visits"] + 1
                 way = next((n for n, t in enumerate(c["if"]) if E.holds(E.parse_cond(t["test"]), env)), "else")
-                self.path.append(dict(card=i, exit=way))
+                looked = c["if"][:way + 1] if way != "else" else c["if"]
+                fields = [x for t in looked for part in E.parse_cond(t["test"]) for f, op, v in part for x in (f, v) if isinstance(x, str)]
+                self.path.append(dict(card=i, exit=way, saw={f: env[f] for f in fields}))
             else:
                 why = self.cannot(c["move"], opp)
                 if why is None:
@@ -177,7 +193,11 @@ def improvise(board, rnd, rand):
         at = START if START not in top else rand.choice(spots)
         taken.add(at)
         if kind == "move":
-            new.append(dict(at=at, move=rand.choice(E.CARDS), out=aim(at), miss=aim(at)))
+            out, miss = aim(at), aim(at)
+            new.append(dict(at=at, move=rand.choice(E.CARDS), out=out) | (dict(miss=miss) if miss != out else {}))
         else:
-            new.append({"at": at, "if": [dict(test=t, go=aim(at)) for t in rand.sample(TESTS, rand.choice([1, 2]))], "else": aim(at)})
+            x, y = cell(at)
+            ways = [s for s, (dx, dy) in SIDES.items() if 0 <= x + dx < COLS and 0 <= y + dy < ROWS]
+            rand.shuffle(ways)   # at least two, so every branch leads somewhere else
+            new.append({"at": at, "if": [dict(test=t, go=go) for t, go in zip(rand.sample(TESTS, rand.choice([1, 2])), ways[1:])], "else": ways[0]})
     return new

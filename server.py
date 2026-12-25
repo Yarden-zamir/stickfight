@@ -119,7 +119,7 @@ def play(m):
         p["missed"] = p["missed"] + 1 if got.get("missed") else 0
         p["deck"] = p["deck"] + [dict(k, round=n) for k in got["cards"]]  # laid on the board, old cards untouched
         p["said"], p["pending"] = got["taunt"], None
-    r = E.run_round(G.Board(m["a"]["deck"]), G.Board(m["b"]["deck"]), n)
+    r = E.run_round(G.Board(m["a"]["deck"]), G.Board(m["b"]["deck"]), n, explain=True)
     prize = E.WEDGES[n - 1] + m["pot"]
     r.update(prize=prize, bonus=0, taunts={s: m[s]["said"] for s in SIDE}, decks={s: m[s]["deck"] for s in SIDE})
     if r["winner"]:
@@ -202,8 +202,8 @@ def on_top(deck):
 
 def by_cell(deck, e):
     """One fighter's beat with cells instead of card numbers."""
-    way = lambda p: dict(at="START") if p["card"] is None else dict(at=deck[p["card"]]["at"], **{k: p[k] for k in ("exit", "why") if p.get(k) is not None})
-    return {k: v for k, v in e.items() if k not in ("card", "path", "skipped")} | dict(at_cell=None if e["card"] is None else deck[e["card"]]["at"], path=[way(p) for p in e.get("path", [])])
+    way = lambda p: dict(at="START") if p["card"] is None else dict(at=deck[p["card"]]["at"], **{k: p[k] for k in ("exit", "saw", "why") if p.get(k) is not None})
+    return {k: v for k, v in e.items() if k not in ("card", "path", "skipped", "could")} | dict(at_cell=None if e["card"] is None else deck[e["card"]]["at"], path=[way(p) for p in e.get("path", [])])
 
 def card_report(r, s):
     """What each visible card of one side did this round."""
@@ -224,7 +224,7 @@ def card_report(r, s):
         if me["card"] in row:
             k = row[me["card"]]
             k["played"] += 1
-            k["worked"] += me["result"] in E.WORKED if me["result"] or me["move"] in ("parry", "sidestep") else not op["dmg"] + me.get("boo", 0)
+            k["worked"] += bool(me.get("worked"))
             k["damage"] += me["dmg"]
             k["taken"] += op["dmg"] + me.get("boo", 0)
     return list(row.values())

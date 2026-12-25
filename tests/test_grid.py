@@ -14,7 +14,7 @@ class Grid(unittest.TestCase):
         board = [Q("A2", ("distance > 9", "right"), ("distance > 3 and my_stamina >= 4", "up"), other="down"), M("A1", "dash", "up"), M("A3", "jab", "down")]
         r = fight(board)
         self.assertEqual(moves(r, 2), ["dash", "jab"])
-        self.assertEqual(r[0]["a"]["path"], [dict(card=None), dict(card=0, exit=1), dict(card=1, exit=None)])
+        self.assertEqual(r[0]["a"]["path"], [dict(card=None), dict(card=0, exit=1, saw=dict(distance=4, my_stamina=4)), dict(card=1, exit=None)])
 
     def test_miss_exit(self):
         board = [M("A2", "sweep", "up", miss="down"), M("A1", "jab"), M("A3", "charge")]
@@ -34,6 +34,22 @@ class Grid(unittest.TestCase):
         loop = [Q("A2", ("distance > 0", "right")), Q("B2", ("distance > 0", "left"))]
         self.assertEqual(moves(fight(loop), 1), ["instinct"])
         self.assertEqual(moves(fight([]), 1), ["instinct"])
+
+    def test_block_works_only_when_it_blocks(self):
+        board = [M("A2", "block", "up", miss="down"), M("A1", "jab"), M("A3", "charge")]
+        self.assertEqual(moves(fight(board, [M("A2", "cheese_throw")]), 2), ["block", "jab"])
+        self.assertEqual(moves(fight(board, [M("A2", "charge")]), 2), ["block", "charge"])
+
+    def test_could_always_names_the_played_card(self):
+        R = random.Random(8)
+        for _ in range(60):
+            b = [[], []]
+            for n in range(1, 7):
+                b = [x + G.clean_cards(G.improvise(x, n, R), n) for x in b]
+                for k in E.run_round(G.Board(b[0]), G.Board(b[1]), n, explain=True)["beats"]:
+                    for s in "ab":
+                        if k[s]["move"] != "stunned":
+                            self.assertIn(k[s]["card"], k[s]["could"])
 
     def test_new_card_covers_old_one(self):
         old = G.clean_cards([M("A2", "jab")])

@@ -29,8 +29,8 @@ export function makeBoard(el, deck, { mini = false, html }) {
   }
   const go = p => { spark.style.transform = `translate(${p[0]}px,${p[1]}px)`; const box = el.parentElement; if (!mini && box.scrollWidth > box.clientWidth + 4) box.scrollLeft += (p[0] - box.clientWidth / 2 - box.scrollLeft) * .12 }
   /** Every move that the next beat could reach from a card, whatever the gates say. */
-  function reach(from, worked) {
-    const cards = new Set, pipes = new Set, seen = new Set, visit = i => { if (i == null) { if (seen.has('s')) return; seen.add('s'); return visit(top[START]) } if (seen.has(i)) return; seen.add(i); if (!deck[i].if) return cards.add(i); for (const [way] of exits(deck[i])) { pipes.add(i + '-' + way); visit(next(i, way)) } }
+  function reach(from, worked, could) { // could: what the engine says was possible; other moves are passed through
+    const cards = new Set, pipes = new Set, seen = new Set, visit = i => { if (i == null) { if (seen.has('s')) return; seen.add('s'); return visit(top[START]) } if (seen.has(i)) return; seen.add(i); if (!deck[i].if) { if (!could || could.includes(i)) return cards.add(i); const w = deck[i].miss ? 'miss' : 'out'; pipes.add(i + '-' + w); return visit(next(i, w)) } for (const [way] of exits(deck[i])) { pipes.add(i + '-' + way); visit(next(i, way)) } }
     if (from == null || top[deck[from].at] !== from) visit(null); else { const way = worked === false && deck[from].miss ? 'miss' : 'out'; pipes.add(from + '-' + way); visit(next(from, way)) }
     return { cards, pipes }
   }
@@ -38,7 +38,7 @@ export function makeBoard(el, deck, { mini = false, html }) {
   /** The way of the spark as points, from the path that the engine reported. */
   function route(path, from) {
     const r = [{ p: from == null ? home : mid(from) }], ends = k => pipe[k] || [home, home]; let key = null // same length on every board, also before it has a size
-    path.forEach((q, n) => { if (q.card == null) { if (key) r.push({ p: ends(key)[1], key }); r.push({ p: home, jump: !!key, start: true }); key = 's'; return } if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); if (n || from == null) r.push({ p: mid(q.card), card: q.card, exit: q.exit, why: q.why }); key = q.exit == null ? null : q.card + '-' + q.exit }); if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); return r
+    path.forEach((q, n) => { if (q.card == null) { if (key) r.push({ p: ends(key)[1], key }); r.push({ p: home, jump: !!key, start: true }); key = 's'; return } if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); if (n || from == null) r.push({ p: mid(q.card), card: q.card, exit: q.exit, why: q.why, saw: q.saw }); key = q.exit == null ? null : q.card + '-' + q.exit }); if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); return r
   }
   function paint({ near, lit = new Map, now = null, pipes = new Set } = {}) {
     rest = now

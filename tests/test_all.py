@@ -230,7 +230,7 @@ class Api(unittest.TestCase):
             self.assertEqual({k["round"] for k in v["your_board"]}, {n})
             self.assertEqual((q["round"], q["damage_taken"]), (n, sum(k["opponent"]["dmg"] for k in v["last_round"])))
             self.assertEqual((q["your_cards"][0]["exits"], q["opponent_added"][0]["move"]), ({"else": q["your_cards"][0]["passed"]}, "jump_kick"))
-            self.assertEqual(v["last_round"][0]["you"]["path"], [dict(at="START"), {"at": "A2", "exit": "else"}, dict(at="B2")])
+            self.assertEqual(v["last_round"][0]["you"]["path"], [dict(at="START"), {"at": "A2", "exit": "else", "saw": {"distance": 4}}, dict(at="B2")])
             self.assertTrue(q["notes"])
             sim = self.call("/api/simulate", dict(my_board=v["your_board"], opponent_board=v["opponent_board"], round=n))[1]
             way = lambda beats: [(k["you"]["move"], k["you"]["path"], k["you"]["hp"], k["opponent"]["hp"]) for k in beats]

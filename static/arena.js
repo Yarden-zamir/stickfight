@@ -259,7 +259,7 @@ export function arena(mid, get) {
   new ResizeObserver(resize).observe(stage)
 
   /* ---------- cards ---------- */
-  const human = w => esc(w).replace(/\bopp_/g, 'foe ').replace(/\bmy_/g, 'my ').replace(/_/g, ' ').replace(/&#60;=/g, '≤').replace(/&#62;=/g, '≥').replace(/==/g, 'is').replace(/!=/g, 'is not').replace(/ is true/g, '').replace(/\bmy air/g, 'I fly').replace(/\bfoe air/g, 'foe flies')
+  const human = w => esc(w).replace(/\bopp_/g, 'foe ').replace(/\bmy_/g, 'my ').replace(/_/g, ' ').replace(/,(?=\S)/g, ', ').replace(/&#60;=/g, '≤').replace(/&#62;=/g, '≥').replace(/==/g, 'is').replace(/!=/g, 'is not').replace(/ is true/g, '').replace(/\bmy air/g, 'I fly').replace(/\bfoe air/g, 'foe flies')
   const title = m => (NAMES[m] || m).replace(/\b(\w)(\w*)/g, (_, a, b) => a + b.toLowerCase()), arts = {}
   /** The art on a card is the fighter's own strike pose, drawn by the same skeleton. */
   function art(m) {
@@ -270,7 +270,8 @@ export function arena(mid, get) {
   }
   const oldCard = (c, i, cls = '') => `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" title="${esc(tips[c.move] || '')}"><header><b>${title(c.move)}</b><i>${costs[c.move] ?? ''}</i></header>${art(c.move)}<div class="if">${c.when?.length ? c.when.map(w => `<span>${human(w)}</span>`).join('') : '<span class="any">always</span>'}</div>${c.then ? `<div class="ch y">✓ ${title(c.then)}</div>` : ''}${c.else ? `<div class="ch n">✗ ${title(c.else)}</div>` : ''}<footer>${c.name ? esc(c.name) : ''}<u>R${c.round}</u></footer></div>`
   // A gate shows its tests in order; a move shows where the spark leaves. Matches from before the boards keep their old cards.
-  const card = (c, i, cls = '', take) => c.if ? `<div class="cd gate ${cls}" data-i="${i}"><header><b>${c.name ? esc(c.name) : 'Gate'}</b><i>${c.at}</i></header><div class="brs">${exits(c).map(([w, go], n) => `<div class="br w${w} ${String(take) === String(w) ? 'take' : ''}" data-b="${w}"><u>${ARROW[go]}</u><span>${w === 'else' ? 'else' : (n ? 'else ' : '') + 'if ' + human(c.if[w].test)}</span></div>`).join('')}</div></div>`
+  const seen = o => o ? Object.entries(o).map(([k, v]) => `${human(k)} ${/power/.test(k) ? (v + 1) * 1000 : v === true ? '✓' : v === false ? '✗' : human(String(v))}`).join(' · ') : ''
+  const card = (c, i, cls = '', take, saw) => c.if ? `<div class="cd gate ${cls}" data-i="${i}"><header><b>${c.name ? esc(c.name) : 'Gate'}</b><i>${c.at}</i></header><div class="brs">${exits(c).map(([w, go], n) => `<div class="br w${w} ${String(take) === String(w) ? 'take' : ''}" data-b="${w}"><u>${w === 'else' ? 'E' : w + 1}</u><s>${ARROW[go]}</s><span>${w === 'else' ? 'else' : (n ? 'else ' : '') + 'if ' + human(c.if[w].test)}</span></div>`).join('')}</div>${saw ? `<div class="saw">${seen(saw)}</div>` : ''}</div>`
     : !c.at ? oldCard(c, i, cls) : `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" title="${esc(tips[c.move] || '')}"><header><b>${title(c.move)}</b><i>${costs[c.move] ?? ''}</i></header>${art(c.move)}<footer>${c.miss ? `<span class="ok">✓${ARROW[c.out]}</span><span class="ko">✗${ARROW[c.miss]}</span>` : `<span>then ${ARROW[c.out]}</span>`}<u>R${c.round}</u></footer></div>`
 
   /* ---------- playback ---------- */
@@ -326,25 +327,26 @@ export function arena(mid, get) {
   }
   /** Where the spark waits: the card of the last beat that was not lost to a stun, and whether that move worked. */
   function waits(s, n = bi) { const b = M.rounds[ri].beats, o = other(s); for (let k = n - 1; k >= 0; k--) { const e = b[k][s]; if (e.move === 'stunned') continue; const p = b[n]?.[s].path?.[0]; return [e.card, p?.card === e.card && e.card != null ? p.exit !== 'miss' : true] } return [null, true] }
-  const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], near = net.reach(from, worked), deck = M.rounds[ri].decks[s]; return { from, near, text: [...near.cards].map(i => title(deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || 'Instinct' } }
-  let trip = {}, tripLen = 0
+  const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], can = M.rounds[ri].beats[n][s].could, near = net.reach(from, worked, can), deck = M.rounds[ri].decks[s]; return { from, near, text: (can || [...near.cards]).map(i => i == null ? 'Instinct' : title(deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || 'Instinct' } }
+  let trip = {}, tripEnd = 0
   function ways() { // The sparks run through the pipes before the blow: gates first, then the move.
-    phase = 'route'; t = 0; tripLen = 0; const b = M.rounds[ri].beats[bi]
-    for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; tripLen = Math.max(tripLen, trip[s].r[0].length - 1); nets[s].forEach((n, k) => { n.paint({ near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
+    phase = 'route'; t = 0; tripEnd = 0; const b = M.rounds[ri].beats[bi]
+    for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; const legs = trip[s].r[0]; let at = legs.some(q => q.exit != null && !q.why) ? .14 : .05; trip[s].at = legs.map((q, i) => i ? at += HOP : at); trip[s].go = trip[s].at.slice()
+      let gates = 0; legs.forEach((q, i) => { const rest = q.card == null || q.exit == null || !i ? 0 : q.why ? .1 : gates++ ? .22 : .42; if (rest) { trip[s].go[i] += rest; for (let n = i + 1; n < legs.length; n++) { trip[s].at[n] += rest; trip[s].go[n] += rest } } }); tripEnd = Math.max(tripEnd, trip[s].at.at(-1)); nets[s].forEach((n, k) => { n.paint({ near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
   }
   const say = (s, text) => { for (const id of ['q', 'k']) { const el = $(id + s); if (el && el.textContent !== text) el.textContent = text } }
-  const LOOK = .34, HOP = .085
+  const HOP = .06 // seconds per pipe; the spark rests on a gate long enough to read it
   function travelSpark() {
-    const u = Math.max(0, (t - LOOK) / HOP), b = M.rounds[ri].beats[bi]
+    const b = M.rounds[ri].beats[bi]
     for (const s of SIDES) {
-      const T = trip[s]; if (!T) continue; const legs = T.r, last = legs[0].length - 1, k = Math.min(Math.floor(u), last)
-      if (t >= LOOK) for (; T.done <= k; T.done++) {
-        const q = legs[0][T.done]; if (q.key) T.pipes.add(q.key); if (q.start) T.pipes.add('s'); if (q.card != null) { T.lit.set(q.card, q); const c = M.rounds[ri].decks[s][q.card]; $('c' + s).querySelector('.play').innerHTML = (q.why ? `<div class="combo n">${esc(q.why.replace(/, had.*/, ''))}</div>` : '') + card(c, q.card, 'show', c.if ? q.exit : null); if (c.if) sound.play('tick', q.exit === 'else' ? 0 : q.exit + 1) }
-        nets[s].forEach(n => n.paint({ lit: T.lit, pipes: T.pipes, now: q.card != null && q.exit == null ? q.card : null }))
+      const T = trip[s]; if (!T) continue; const legs = T.r, last = legs[0].length - 1, k = Math.max(0, T.at.findLastIndex(x => x <= t))
+      if (t >= T.at[0]) for (; T.done <= k; T.done++) {
+        const q = legs[0][T.done]; if (q.key) T.pipes.add(q.key); if (q.start) T.pipes.add('s'); if (q.card != null) { T.lit.set(q.card, q); const c = M.rounds[ri].decks[s][q.card]; $('c' + s).querySelector('.play').innerHTML = (q.why ? `<div class="combo n">${esc(q.why.replace(/, had.*/, ''))}</div>` : '') + card(c, q.card, 'show', c.if ? q.exit : null, q.saw); if (c.if) sound.play('tick', q.exit === 'else' ? 0 : q.exit + 1) }
+        const done = q.card != null && q.exit == null; nets[s].forEach(n => n.paint({ near: done ? null : T.near, lit: T.lit, pipes: T.pipes, now: done ? q.card : null }))
       }
-      const v = Math.min(1, u - k); legs.forEach((r, n) => { const p = r[k].p, q = r[k + 1]; nets[s][n].go(q && t >= LOOK ? q.jump ? p : [p[0] + (q.p[0] - p[0]) * v, p[1] + (q.p[1] - p[1]) * v] : p) })
+      const v = k < last ? cl((t - T.go[k]) / HOP) : 0; legs.forEach((r, n) => { const p = r[k].p, q = r[k + 1]; nets[s][n].go(q ? q.jump ? p : [p[0] + (q.p[0] - p[0]) * v, p[1] + (q.p[1] - p[1]) * v] : p) })
     }
-    return t > LOOK + tripLen * HOP + .16
+    return t > tripEnd + .08
   }
   function fight() {
     const r = M.rounds[ri]; t = 0; hitDone = false; cued = {}; tale = []; phase = 'beat'
@@ -573,7 +575,7 @@ export function arena(mid, get) {
     $('nx').classList.toggle('go', held); const fighting = phase === 'beat' || phase === 'route', show = phase === 'intro' || fighting || phase === 'outro', r = M?.rounds[ri]; $('hud').hidden = !show; $('msg').classList.toggle('low', phase === 'end' || phase === 'outro'); $('msg').classList.toggle('top', phase === 'intro' && t < 2.7); $('ca').hidden = $('cb').hidden = !fighting && !(phase === 'outro' && stage.clientWidth > 700); put('cap', fighting ? tale.map(x => `<p>${x}</p>`).join('') : '')
     if (show) {
       const prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
-      for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); pw.textContent = f.rich ? `POWER ${(f.power + 1) * 1000}` : ''; pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
+      for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); pw.textContent = f.rich ? `STAMINA ${f.st} · POWER ${(f.power + 1) * 1000}` : ''; pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
         const l = $('m' + s), name = phase === 'beat' && f.ev ? NAMES[f.ev.move] ?? '' : ''; if (l.textContent !== name) l.textContent = name; if (name) place(l, V3(f.P.x, f.P.y - .35, f.P.z + .5), -50); const b = bubbles.find(q => q.s === s), u = $('u' + s), on = phase === 'intro' && b && (s === 'a' ? t < 1.35 : t >= 1.35 && t < 2.7); u.hidden = !on; if (on) { if (u.textContent !== b.text) u.textContent = b.text; place(u, V3(f.P.x + f.face * 1.6, 3.5, 0), -50) } }
       const la = $('ma'), lb = $('mb'); if (la.textContent && lb.textContent) { const p = la.getBoundingClientRect(), q = lb.getBoundingClientRect(), left = p.left <= q.left, over = (left ? p.right - q.left : q.right - p.left) + 10; if (over > 0 && Math.abs(p.top - q.top) < p.height) { la.style.transform = `translateX(${(left ? -over : over) / 2}px) ` + la.style.transform; lb.style.transform = `translateX(${(left ? over : -over) / 2}px) ` + lb.style.transform } }
       $('rn').textContent = 'ROUND ' + r.round; $('bt').textContent = fighting ? `beat ${bi + 1} / 16` : SCENES[ri % 6].name; $('pr').textContent = `${r.prize} wedge${r.prize > 1 ? 's' : ''} at stake`

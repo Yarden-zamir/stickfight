@@ -257,6 +257,8 @@ def land(att, df, move, dmove):
 def run_round(deck_a, deck_b, rnd=1, explain=False):
     """Fight one round. Decks are top-first lists. Returns {start, beats, winner, ko, hp, dealt}."""
     f = [getattr(d, "fighter", Fighter)(d, x, face, rnd) for d, x, face in ((deck_a, 4, 1), (deck_b, 8, -1))]  # a grid.Board brings its own
+    for me in f:
+        me.explain = explain
     beats = []
     for beat in range(1, BEATS + 1):
         picks = [f[0].choose(f[1], beat, rnd), f[1].choose(f[0], beat, rnd)]
@@ -265,6 +267,8 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
         for i in (0, 1):
             if hasattr(f[i], "path"):
                 ev[i]["path"] = f[i].path
+                if explain:
+                    ev[i]["could"] = f[i].could
             if f[i].follow:
                 ev[i]["via"] = f[i].follow[2]
             if explain:
@@ -391,10 +395,10 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             me.last, me.result = mv[i], ev[i]["result"] or "none"
             # Chain: a card names the move after it, one for when it worked and one for when it did not.
             card = None if picks[i][1] is None or me.follow else me.deck[picks[i][1]]
-            works = ev[i]["result"] in WORKED if ev[i]["result"] or mv[i] in ("parry", "sidestep") else not hurt[i]
+            works = ev[1 - i]["result"] == "blocked" if mv[i] == "block" else ev[i]["result"] in WORKED if ev[i]["result"] or mv[i] in ("parry", "sidestep") else not hurt[i]
             way = "then" if works else "else"
             if mv[i] != "stunned":
-                me.worked = works
+                me.worked = ev[i]["worked"] = works
             me.follow = (card[way], picks[i][1], way) if card and card.get(way) else None
             was = me.stunned
             me.stunned = stun[i] and not was and me.immune == 0
