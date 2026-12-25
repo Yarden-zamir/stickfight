@@ -100,13 +100,6 @@ export function arena(mid, get) {
   const floodU = { t: clockU, a: { value: 0 } }, floodShape = new T3.Shape([[-60, -40], [60, -40], [60, 24], [-60, 24]].map(q => new T3.Vector2(...q))); floodShape.holes.push(new T3.Path([[-RX, -RZ], [-RX, RZ], [RX, RZ], [RX, -RZ]].map(q => new T3.Vector2(q[0], -q[1]))))
   const flood = new T3.Mesh(new T3.ShapeGeometry(floodShape).rotateX(-Math.PI / 2), new T3.ShaderMaterial({ uniforms: floodU, transparent: true, depthWrite: false, fog: false, vertexShader: 'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 q;uniform float t,a;${NOISE}
     void main(){vec2 d=max(abs(q)-vec2(${RX.toFixed(2)},${RZ.toFixed(2)}),0.);float far=length(d),f=fbm(q*.55+vec2(t*.25,-t*.4)),b=smoothstep(.62,.7,fbm(q*1.1-vec2(t*.3,t*.2)));vec3 c=mix(vec3(.95,.36,.02),vec3(1.35,.95,.28),smoothstep(.3,.72,f))+b*.35;float rise=smoothstep(26.*(1.-a)+1.,26.*(1.-a)-3.,26.-far*1.3);gl_FragColor=vec4(c,a*rise*smoothstep(34.,14.,far)*.95);}` })); flood.position.y = .05; flood.visible = false; scene.add(flood); let melt = 0
-  // The lab's shrinking ring: lava from both ends, tile by tile, and a blinking stretch that goes next.
-  const melted = { left: 0, right: 0, edge: RX }, bay = [-1, 1].map(q => { const lavaM = new T3.ShaderMaterial({ uniforms: { t: clockU }, fog: false, vertexShader: 'varying vec2 q;void main(){vec4 w=modelMatrix*vec4(position,1.);q=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}', fragmentShader: `varying vec2 q;uniform float t;${NOISE}void main(){float f=fbm(q*.8+vec2(t*.3,-t*.45));vec3 c=mix(vec3(.8,.22,.01),vec3(1.4,.82,.2),smoothstep(.34,.7,f));gl_FragColor=vec4(c,1.);}` }), pool = new T3.Mesh(new T3.PlaneGeometry(1, RZ * 2).rotateX(-Math.PI / 2), lavaM), rim = new T3.Mesh(new T3.BoxGeometry(.16, .12, RZ * 2), new T3.MeshBasicMaterial({ color: '#fff0a0', fog: false })), warn = new T3.Mesh(new T3.PlaneGeometry(TILE, RZ * 2).rotateX(-Math.PI / 2), new T3.MeshBasicMaterial({ color: hot('#ff6a1a', 1.3), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5 })); for (const m of [pool, rim, warn]) { m.visible = false; scene.add(m) } return { q, pool, rim, warn } })
-  function shrink(dt) {
-    const r = M?.rounds[ri], on = under('ring') && r && (phase === 'beat' || phase === 'route' || phase === 'outro'), b = on ? r.beats[Math.min(bi, r.beats.length - 1)] : null, done = b && (phase === 'outro' || closed && phase === 'beat') ? b.ring : on && bi > 0 ? r.beats[Math.min(bi, r.beats.length) - 1].ring : [0, 12], next = b ? b.ring : [0, 12]
-    bay.forEach(({ q, pool, rim, warn }, k) => { const n = k ? 12 - done[1] : done[0], key = k ? 'right' : 'left', m = k ? 12 - next[1] : next[0]; melted[key] = on ? lerp(melted[key], n, cl(dt * 7)) : 0; const w = melted[key] ? RX - (6 - melted[key] + .5) * TILE : 0; pool.visible = rim.visible = w > .02; pool.scale.x = Math.max(.01, w); pool.position.set(q * (RX - w / 2), .07, 0); rim.position.set(q * (RX - w), .1, 0); warn.visible = m > n; warn.position.set(q * (6 - n) * TILE, .06, 0); warn.material.opacity = .3 + .3 * Math.sin(clock * 16) })
-    melted.edge = RX - Math.max(0, bay[0].pool.scale.x); return on && done[0] > 0
-  }
   const mice = createCrowd({ T3, scene, toon, seeded }), fans = { a: 0, b: 0 }, temper = { a: 0, b: 0 }, roofTex = {}, groundMat = new T3.MeshStandardMaterial({ roughness: .95 }), maps = createMaps({ T3, scene, toon, glow, hot, seeded, wheel, rockGeo, VUV, NOISE, clockU, groundMat, calm }); void roofTex
 
   let sceneI = -1
@@ -384,7 +377,7 @@ export function arena(mid, get) {
     return arts[m] = `<svg viewBox="-62 -112 124 122" aria-hidden="true"><g class="m">${mark}</g><g class="s">${L('hip', 'mid', 'neck')}${L('sh2', 'e2', 'h2')}${L('hp2', 'k2', 'f2')}${L('sh1', 'e1', 'h1')}${L('hp1', 'k1', 'f1')}</g>${spikes}<circle cx="${hx}" cy="${hy}" r="9"/></svg>`
   }
   const rule = makeRules({ rules: get('/api/rules'), art, names: s => [F[s].name, F[other(s)].name] }), when = (w, saw) => /^after /.test(w) ? `<span>${esc(w)}</span>` : rule.cond(w, saw)
-  const head = c => `<header><b>${c.name && c.at ? esc(c.name) : title(c.move)}</b>${rule.pays() ? `<i>${icon(rule.pays())}${rule.data?.moves[c.move]?.cost ?? ''}</i>` : ''}</header>`
+  const head = c => `<header><b>${c.name && c.at ? esc(c.name) : title(c.move)}</b><i>${icon('stamina')}${rule.data?.moves[c.move]?.cost ?? ''}</i></header>`
   const oldCard = (c, i, cls = '') => `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" data-t="card">${head(c)}${art(c.move)}<div class="if">${c.when?.length ? c.when.map(w => when(w)).join('') : '<span class="any">always</span>'}</div>${c.then ? `<div class="ch y">✓ ${title(c.then)}</div>` : ''}${c.else ? `<div class="ch n">✗ ${title(c.else)}</div>` : ''}<footer>${c.name ? esc(c.name) : ''}<u>R${c.round}</u></footer></div>`
   // A gate shows its conditions in order; a move shows where the spark leaves. Matches from before the boards keep their old cards.
   // take: the way the spark went. Conditions above it were false, the ones below were never looked at.
@@ -404,7 +397,7 @@ export function arena(mid, get) {
   const KEYS = { prev: ['prev', 'Previous beat', 'Left arrow'], play: ['play', 'Play or pause', 'Space, or click the fight'], next: ['next', 'Next beat', 'Right arrow'], turns: ['turns', 'Turn by turn', 'Stops after every beat until you ask for the next one. T'], speed: ['speed', 'Speed', 'Up and down arrows'], sound: ['sound', 'Sound on or off', 'M'], volume: ['sound', 'Volume', ''], music: ['music', 'Music on or off', 'Effects stay on'], full: ['full', 'Full screen', 'F'] }
   function explain(key, d, s) {
     if (key.startsWith('key:')) { const [ic, a, b] = KEYS[key.slice(4)]; return { icon: ic, title: a, html: b ? `<p>${b}</p>` : '' } }
-    if (key === 'card') return d.fake ? null : aboutCard(s, +d.i)
+    if (key === 'card') return aboutCard(s, +d.i)
     if (key === 'crowd' && d.x && F[d.x]?.mood?.level) { const f = F[d.x], m = f.mood, base = rule.explain('crowd', {}, s), n = esc(f.name); return { ...base, icon: ['', 'bored', 'cross', 'mad'][m.level], title: ['', 'The crowd grumbles', 'The crowd is annoyed', 'Cheese at the ready'][m.level], html: `<p><b>${n}</b> has let ${m.n} beat${m.n > 1 ? 's' : ''} pass without a real attack. ${m.level === 3 ? 'The next one gets cheese.' : `It forgives ${m.limit}.`}</p>${base.html}` } }
     if (key === 'dmg') return sum(d)
     if (key === 'beat' && d.b != null) { const i = +d.b, b = i <= (watched[ri] ?? -1) && M.rounds[ri].beats[i], hot = i > 15 ? 'overtime' : i > 11 ? 'meltdown' : ''; return { icon: 'beat', title: `Beat ${i + 1}`, html: (b ? `<ol class="ways">${SIDES.map(q => `<li><i class="dot2 ${q}"></i><div><b>${esc(F[q].name)}</b> <button class="tl" data-t="move:${b[q].move}">${title(b[q].move)}</button>${b[q].result ? ` · ${b[q].result}` : ''}${b[q].dmg ? `<span class="to">${icon('damage')}${hurt(i, q, b[q].dmg)} damage</span>` : ''}${b[q].boo ? `<span class="to">${icon('crowd')} ${rule.link(`${b[q].boo} from the crowd`, '')}</span>` : ''}</div></li>`).join('')}</ol>` : '<p>Not watched yet. Click to jump here.</p>') + (hot ? `<p>${rule.link(hot === 'overtime' ? 'Part of overtime.' : 'Part of the meltdown.', '')}</p>` : '') } }
@@ -449,18 +442,10 @@ export function arena(mid, get) {
   function clear() { hushMice(); final = false; take.list = []; take.route = null; pops.forEach(p => p.el.remove()); pops = []; $('count').className = ''; melt = 0; timers = []; tale = []; pp.forEach(p => p.l = 0); rk.forEach(r => r.l = 0);[...rings.list, ...orbs.list, ...stars.list].forEach(r => { r.l = 0; r.m.visible = false }); craters.list.forEach(c => c.m.visible = false); shake = flash = inv = punch = lines = stop = 0; kickP.set(0, 0, 0); kickV.set(0, 0, 0); for (const s of SIDES) F[s].struck = 0 }
   const put = (id, h) => { const el = $(id); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h } }, line = (a, b = '') => put('msg', a ? `<b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}` : '')
 
-  let bench = null
-  /** Practice matches: the rules of this match, and the workbench for whoever started it. */
-  function lab() {
-    stage.classList.toggle('nost', under('bar') || under('big')); const box = $('labp'); if (box.hidden) { box.hidden = false; box.innerHTML = `<h2><span>Lab: ${esc(M.lab.lines.map(l => l.name).join(' + ') || "today's rules")}</span><a href="/lab">All rules and demos</a></h2>${M.lab.lines.map(l => `<p><b>${esc(l.name)}.</b> ${esc(l.line)}</p>`).join('')}` }
-    const key = keep('lab:' + mid); if (!key) return
-    if (!bench) { bench = {}; import('./editor.js' + V).then(({ createBench }) => { bench = createBench({ el: $('bench'), mid, key, makeBoard, card, art, icon, title, KIND, stats: m => rule.stats(m), esc, boardOf, match: () => M, ready: () => phase === 'wait' || !M.rounds.length, got: m => { M.rounds = m.rounds; Object.assign(M, { status: m.status, round: m.round, lab: m.lab, a: m.a, b: m.b }); if (phase === 'wait') begin(M.rounds.length - 1); if (paused) pause(false); $('player').scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }) }, skip: () => { clear(); line(''); ri = M.rounds.length; phase = 'wait'; sound.music(0) } }); setInterval(() => bench.show?.(), 500) }) }
-  }
   async function poll() {
     try {
-      M = await get(`/api/match/${mid}/replay`); M.old = M.rounds.length > 0 && !M.rounds.some(r => r.beats.some(b => b.a.stall || b.b.stall)); await rule.use(M.start, M.old); if (M.lab) rule.lab(M.lab.numbers)
+      M = await get(`/api/match/${mid}/replay`); M.old = M.rounds.length > 0 && !M.rounds.some(r => r.beats.some(b => b.a.stall || b.b.stall)); await rule.use(M.start, M.old)
       for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, s === 'b' ? apart(M.a.color, M.b.color) : M.a.color); $('n' + s).textContent = M[s].name; $('v2' + s).textContent = short(s) }
-      if (M.lab) lab()
       document.title = M.b ? `${M.a.name} vs ${M.b.name} | The Big Cheese` : 'The Big Cheese'
       const tabs = M.rounds.length + M.status; if ($('jump').dataset.k !== tabs) $('jump').dataset.k = tabs, $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}" data-t="round" aria-label="Round ${i + 1}">${i + 1}</button>`).join('') + (M.status === 'done' ? `<button data-i="end" data-t="crown" aria-label="Finale">${icon('crown')}</button>` : ''); mark()
       if (phase === 'wait') { if (M.rounds.length > ri) begin(ri); else if (M.status === 'done') ending() }
@@ -469,7 +454,7 @@ export function arena(mid, get) {
   }
   const done = {}
   const mark = () => document.querySelectorAll('#jump button').forEach(b => { const q = M.rounds[+b.dataset.i], known = q && done[b.dataset.i]; b.classList.toggle('wa', !!known && q.winner === 'a'); b.classList.toggle('wb', !!known && q.winner === 'b'); b.classList.toggle('ko', !!known && q.ko); b.classList.toggle('on', phase === 'end' ? b.dataset.i === 'end' : phase !== 'wait' && +b.dataset.i === ri) })
-  function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, key: null, shove: null, loose: 0, headAt: null, held: null, aim: null, floor: 'down', floorT: 1, reach: 0, sup: 0, lay: null, yaw: s === 'a' ? 0 : Math.PI, hit: null, fall: null, flinch: null, push: null, now: null, out: [], in: [], stance: null, mood: null, cheesed: false, fell: 0 }); f.P.set(X(x), 0, 0); f.to = f.P.clone(); f.drift = V3(); f.roam = V3(); f.q = posed('idle'); f.trail.length = 0; f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
+  function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, key: null, shove: null, loose: 0, headAt: null, held: null, aim: null, floor: 'down', floorT: 1, reach: 0, sup: 0, lay: null, yaw: s === 'a' ? 0 : Math.PI, hit: null, fall: null, flinch: null, push: null, now: null, out: [], in: [], stance: null, mood: null, cheesed: false }); f.P.set(X(x), 0, 0); f.to = f.P.clone(); f.drift = V3(); f.roam = V3(); f.q = posed('idle'); f.trail.length = 0; f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
   function begin(i) {
     ri = i; bi = -1; t = 0; skip = held = false; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
     for (const s of SIDES) { reset(s, s === 'a' ? 4 : 8); Object.assign(F[s], { hp: 100, st: 4, power: r.beats[0]?.[s].power == null ? 0 : i, rich: r.beats[0]?.[s].power != null }); if (r.taunts[s]) bubbles.push({ s, text: r.taunts[s] }) }
@@ -477,13 +462,11 @@ export function arena(mid, get) {
   }
   const piped = r => ['a', 'b'].some(s => r.decks[s].some(c => c.at)) || !!r.beats[0]?.a.path
   let nets = null
-  /* ---------- the lab: matches under other rules ---------- */
-  const under = k => !!M?.lab?.rules.includes(k), boardOf = s => ({ wide: c => under('big') && ['uppercut', 'fondue'].includes(c.move), enter: under('shared') && s === 'b' ? 'D2' : 'A2' }), whose = c => c.by ? ' by-' + c.by : ''
   function decks(r) {
     if (!piped(r)) { nets = null; return oldDecks(r) } nets = { a: [], b: [] }
     for (const s of SIDES) {
       const n = new Set(r.decks[s].map(c => c.at)).size; $('d' + s).innerHTML = `<h2><span>${esc(F[s].name)}</span><span class="could" id="q${s}" data-t="next"></span></h2><div class="scroll"><div class="full"></div></div>`; $('c' + s).innerHTML = '<div class="hand small"></div><div class="next" data-t="next" id="k' + s + '"></div><div class="play"></div>'
-      nets[s] = [makeBoard($('d' + s).querySelector('.full'), r.decks[s], { ...boardOf(s), start: `<b>START</b>${art('scrap')}${rule.stats('scrap')}`, html: (c, i) => card(c, i, (c.round === r.round ? 'new' : '') + whose(c)) }), makeBoard($('c' + s).querySelector('.small'), r.decks[s], { ...boardOf(s), mini: true, start: art('scrap'), html: (c, i) => c.if ? `<i class="gate${whose(c)}" data-i="${i}" data-t="card">${icon('gate')}</i>` : `<i class="k-${KIND[c.move]}${whose(c)}" data-i="${i}" data-t="card">${art(c.move)}</i>` })]
+      nets[s] = [makeBoard($('d' + s).querySelector('.full'), r.decks[s], { start: `<b>START</b>${art('scrap')}${rule.stats('scrap')}`, html: (c, i) => card(c, i, c.round === r.round ? 'new' : '') }), makeBoard($('c' + s).querySelector('.small'), r.decks[s], { mini: true, start: art('scrap'), html: (c, i) => c.if ? `<i class="gate" data-i="${i}" data-t="card">${icon('gate')}</i>` : `<i class="k-${KIND[c.move]}" data-i="${i}" data-t="card">${art(c.move)}</i>` })]
       nets[s].count = n
     }
   }
@@ -530,7 +513,6 @@ export function arena(mid, get) {
   }
   function ways() { // The sparks run through the pipes before the blow: gates first, then the move.
     phase = 'route'; t = 0; tripEnd = Math.max(0, ...SIDES.map(s => F[s].lay != null && !F[s].stunned && F[s].hp > 0 ? .84 - F[s].lay : 0)); const b = M.rounds[ri].beats[bi]
-    for (const s of SIDES) nets[s].forEach(n => n.spent(b[s].spent || []))
     for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, start: c.start && 'near', get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; const legs = trip[s].r[0]; let at = legs.some(q => q.exit != null && !q.why) ? .14 : .05; trip[s].at = legs.map((q, i) => i ? at += HOP : at); trip[s].go = trip[s].at.slice()
       let gates = 0; legs.forEach((q, i) => { const rest = q.card == null || q.exit == null || !i ? 0 : q.why ? .1 : gates++ ? .22 : .42; if (rest) { trip[s].go[i] += rest; for (let n = i + 1; n < legs.length; n++) { trip[s].at[n] += rest; trip[s].go[n] += rest } } }); tripEnd = Math.max(tripEnd, trip[s].at.at(-1)); nets[s].forEach((n, k) => { n.paint({ start: c.start && 'near', near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
   }
@@ -553,7 +535,6 @@ export function arena(mid, get) {
     const r = M.rounds[ri]; t = 0; cued = {}; phase = 'beat'; closed = false; played = 0; dur = SPAN
     watched[ri] = Math.max(watched[ri] ?? -1, bi - 1)
     if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; const down = e.move === 'stunned'; if (e.move === 'scrap' || down) { nets[s].forEach(n => n.paint({ start: !down && 'now', lit: trip[s]?.lit, pipes: trip[s]?.pipes, now: down ? could(s, bi).from : null })); $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${down ? 'guard' : 'start'} show ${down ? 'none' : ''}" data-t="${down ? 'stunned' : 'start'}"><header><b>${title(e.move)}</b>${down ? '' : '<i>START</i>'}</header>${art(down ? 'kneel' : e.move)}${down ? '' : rule.stats(e.move)}<div class="if"><span class="any">${down ? 'loses this beat' : reason(s, e)}</span></div></div>` } say(s, down ? 'Stunned' : 'Plays ' + term(e.move) + (e.move === 'scrap' ? ': ' + reason(s, e) : '')) }
-    if (nets && under('laps')) for (const s of SIDES) { const e = r.beats[bi][s]; nets[s].forEach(n => n.spent(e.move === 'scrap' ? [] : [...e.spent, ...(e.card == null ? [] : [e.card])])) }
     const b = r.beats[bi]; score = compose(b, r.beats[bi - 1], [M.match, ri, bi].join())
     for (const s of SIDES) { const f = F[s]; Object.assign(f, { ev: b[s], spin: 0, flip: 0, hit: null, fall: null, now: null, held: null, mark: null, combo: 0, smearOf: null, dice: dice(M.match, ri, bi, s), out: score.list.filter(c => c.by === s && c.limb), in: score.list.filter(c => c.to === s), H: score.at[s] ?? .3 }); mark1(s, b[s]) } plan()
     final = r.ko && bi === r.beats.length - 1; direct(); if (SIDES.some(s => b[s].via === 'then')) sound.play('chain')
@@ -565,7 +546,7 @@ export function arena(mid, get) {
     const r = M.rounds[ri], n = Math.max(16, r.beats.length > 16 && (watched[ri] ?? -1) >= 15 ? 20 : 16), seen = watched[ri] ?? -1, key = [ri, n, seen, bi, phase === 'outro', phase === 'intro'].join(); if ($('track').dataset.k === key) return; $('track').dataset.k = key
     $('track').style.setProperty('--n', n); $('track').innerHTML = Array.from({ length: n }, (_, i) => {
       const b = r.beats[i], known = b && i <= seen, bar = s => known && b[s].dmg ? `<i class="${s}" style="height:${Math.min(46, 9 + b[s].dmg * .8)}%"></i>` : known && b[other(s)].boo ? `<i class="${s} crowd" style="height:${Math.min(46, 9 + b[other(s)].boo * .8)}%"></i>` : '', ko = known && r.ko && i === r.beats.length - 1, tip = known ? `Beat ${i + 1}: ${SIDES.map(s => `${F[s].name} ${title(b[s].move)}${b[s].dmg ? ' −' + b[s].dmg : ''}${b[s].boo ? ' (booed −' + b[s].boo + ')' : ''}`).join(' · ')}` : `Beat ${i + 1}`
-      return `<button data-b="${i}" class="${i === bi && phase !== 'intro' && phase !== 'outro' ? 'now' : ''} ${known ? 'seen' : ''} ${under('ring') ? i > 3 && i % 2 === 0 ? 'melt' : '' : under('bar') ? '' : i > 11 ? 'melt' : ''} ${i > 15 ? 'extra' : ''}" ${seen >= r.beats.length - 1 && !b ? 'disabled' : ''} data-t="beat" aria-label="${esc(tip)}">${bar('a')}${bar('b')}${ko ? '<em>K.O.</em>' : ''}<u>${i + 1}</u></button>` }).join('')
+      return `<button data-b="${i}" class="${i === bi && phase !== 'intro' && phase !== 'outro' ? 'now' : ''} ${known ? 'seen' : ''} ${i > 11 ? 'melt' : ''} ${i > 15 ? 'extra' : ''}" ${seen >= r.beats.length - 1 && !b ? 'disabled' : ''} data-t="beat" aria-label="${esc(tip)}">${bar('a')}${bar('b')}${ko ? '<em>K.O.</em>' : ''}<u>${i + 1}</u></button>` }).join('')
   }
   function best(r) {
     if (nets) for (const s of SIDES) { say(s, 'Round result'); nets[s].forEach(n => n.paint()) }
@@ -651,9 +632,7 @@ export function arena(mid, get) {
       else if (e.result === 'healed') out.push(`${n} eats magic cheese <em class="g">+${e.hp - F[s].hp}</em>`)
       else if (e.result === 'interrupted') out.push(`${n}'s snack is ruined`)
       else if ((e.move === 'charge' || e.move === 'rest') && !v.dmg) out.push(`${n} powers up`)
-      else if (e.move === 'windup') out.push(e.result ? `${n}'s ${term(e.next)} is broken off` : `${n} winds up ${term(e.next)}`)
-      if (e.out) out.push(`${n} falls out of the ring!`)
-      if (e.move === 'fly' && e.air) out.push(`${n} takes to the sky`)
+      else if (e.move === 'fly' && e.air) out.push(`${n} takes to the sky`)
       if (e.boo) out.push(`The crowd pelts ${n} for stalling${booed(bi, s, e.boo)}`)
       if (!e.boo && mood(M.rounds[ri], bi, s).level === 3) out.push(`Last warning for ${n}: attack!`)
       if (e.limit) out.push(`${n} breaks the limit!`)
@@ -715,15 +694,13 @@ export function arena(mid, get) {
     const r = M.rounds[ri], b = r.beats[bi]; closed = true; watched[ri] = Math.max(watched[ri] ?? -1, bi); $('count').className = ''; tale = story(b); tempers(bi); { const l = Math.max(F.a.mood.level, F.b.mood.level); if (l > 1 && !SIDES.some(s => b[s].boo)) sound.play('grumble', { h: l / 3 }) } chatter(bi)
     for (const s of SIDES) {
       const e = b[s], f = F[s], o = other(s), was = f.power, up = y => V3(f.P.x, f.P.y + y, f.P.z), col = f.color
-      if (e.result === 'stuffed') pop(e.move === 'windup' ? 'BROKEN!' : 'STUFFED', up(4.2), '', '#ff9f1c', 30); if (e.result === 'interrupted') pop('SNACK RUINED', up(4.6), '', '#ff4d6d', 28); if (e.move === 'scrap' && e.result === 'hit' && rule.data?.scrap_stamina) pop('SECOND WIND', up(4.4), 'word', '#3fd0ff', 30)
+      if (e.result === 'stuffed') pop('STUFFED', up(4.2), '', '#ff9f1c', 30); if (e.result === 'interrupted') pop('SNACK RUINED', up(4.6), '', '#ff4d6d', 28); if (e.move === 'scrap' && e.result === 'hit' && rule.data?.scrap_stamina) pop('SECOND WIND', up(4.4), 'word', '#3fd0ff', 30)
       if (e.result === 'healed') { pop('+' + (e.hp - f.hp), up(4), 'dmg', '#7cf25a', 46); burst(up(1.6), 50, ['#7cf25a', GOLD], 4, { grav: 5, life: 1.2 }); ring(up(0), '#7cf25a', 3, { flat: true }); sound.play('eat') }
       if ((e.move === 'charge' || e.move === 'rest') && !b[o].dmg) { pop('POWER +1', up(4.6), 'word', col, 36); ring(up(0), col, 4.5, { flat: true, life: .7 }); orb(up(1.6), col, 2.4, .35); burst(up(.3), 40, [col, '#fff'], 7, { grav: 6, life: 1 }); shove(.2) }
-      if (e.fee) pop('−' + e.fee + ' effort', up(4.9), '', '#ffc9b8', 22)
-      if (e.out) { f.fell = .001; sound.play('splat', { h: 1 }, panOf(f.P)); cheer = 1.4; shove(.5) }
       if (e.limit) after(.3, () => { pop('LIMIT BREAK', up(5.4), 'word', '#fff2a0', 54, 1.5); ring(up(0), GOLD, 8, { flat: true, life: .9 }); orb(up(1.8), GOLD, 5, .7); burst(up(1), 90, [GOLD, '#fff'], 12, { grav: 4, life: 1.2 }); debris(up(0), 26, 8); lines = Math.max(lines, .7); shove(.4); sound.play('power'); cheer = 1.4 })
       Object.assign(f, { hp: e.hp, st: e.st, stunned: e.stunned, power: e.power ?? 0 }); if (e.limit) f.limit = true; if (was < 9 && f.power >= 9) after(.6, () => { pop("IT'S OVER 9000!", up(6), 'word', GOLD, 48, 1.6); sound.play('power') })
     }
-    if (final) { const l = F[other(r.winner)], p = V3(l.P.x, l.P.y + 1.6, l.P.z); flash = .5; shake = 1; stop = .3; inv = .1; punch = 1.3; lines = 1; orb(p, GOLD, 9, .8); ring(p, GOLD, 16, { life: 1.1 }); ring(p, '#fff', 20, { flat: true, life: 1.2 }); burst(p, 150, ['#fff', GOLD, '#ff4d6d'], 30, { life: 1.6 }); debris(p, 50, 14); crater(p.x, 3.6, p.z); mice.wave(); line(SIDES.some(s => b[s].out) ? 'RING OUT!' : 'K.O.'); after(1.5, () => line('')); cheer = 2; sound.music(0); sound.play('ko') }
+    if (final) { const l = F[other(r.winner)], p = V3(l.P.x, l.P.y + 1.6, l.P.z); flash = .5; shake = 1; stop = .3; inv = .1; punch = 1.3; lines = 1; orb(p, GOLD, 9, .8); ring(p, GOLD, 16, { life: 1.1 }); ring(p, '#fff', 20, { flat: true, life: 1.2 }); burst(p, 150, ['#fff', GOLD, '#ff4d6d'], 30, { life: 1.6 }); debris(p, 50, 14); crater(p.x, 3.6, p.z); mice.wave(); line('K.O.'); after(1.5, () => line('')); cheer = 2; sound.music(0); sound.play('ko') }
     if (calm) { shake = flash = inv = punch = lines = 0 }
   }
   const shove = v => { shake = Math.max(shake, calm ? 0 : v) }
@@ -779,7 +756,6 @@ export function arena(mid, get) {
       if (n === 'trip') return age < sec(.17) ? [n, .001, 'snap', turn, mod, id] : age < sec(.32) ? ['crouch', .1, 'fall', 0] : base // feet gone, a short fall, caught on bent knees
       return age < sec(c.last ? .2 : .3) ? [n, .001, 'snap', turn, mod, id] : base
     }
-    if (m === 'windup') return t < score.end - .02 ? [e.next + '0', .16, 'snap', (TWIST[e.next] || [0])[0]] : base
     if (melee(e)) {
       const go = strikeAt(f); if (e.result === 'stuffed') return t < .3 ? [m + '0', .14, 'snap', tw[0]] : base
       if (t < go) return [m + '0', .13, 'snap', tw[0]]; const k = f.out.findIndex(q => t < q.t + sec(q.last ? m === 'sweep' ? .06 : m === 'kick' ? .1 : .15 : .045)), q = f.out[k]; if (!q && m === 'sweep' && t < H + sec(.26)) return ['crouch', .09, 'snap', 0] /* the leg snaps back under the body */; if (!q) return m === 'grab' && e.result === 'hit' && t < H + sec(.42) ? ['toss', .15, 'calm', 0] : base; if (m === 'grab' && t > q.t + sec(.03) && e.result === 'hit') return ['toss', .15, 'calm', 0]
@@ -822,7 +798,6 @@ export function arena(mid, get) {
         if (['dash', 'jump_kick', 'dodge'].includes(m)) cue('v' + s, .05, () => { sound.play(m === 'dash' ? 'dash' : 'vanish'); ring(V3(f.P.x, f.P.y + 1.7, f.P.z), '#fff', 1.7, { life: .25 }) })
         if (melee(e)) for (const c of f.out) cue('s' + s + c.i, c.t - sec(c.of > 1 ? .09 : .16), () => sound.play('swing', { h: c.of > 1 && !c.last ? .12 : HEFT[m] || .3, d: (c.of > 1 ? .09 : .16) / speed / PACE }, panOf(f.P))); if (m === 'fly') cue('u' + s, .1, () => sound.play('dash')); if (m === 'sidestep' || m === 'nibble') cue('u' + s, .03, () => sound.play('swing'))
         if (m === 'charge' || m === 'rest') { cue('r' + s, .03, () => sound.play('power')); if (Math.random() < dt * 50) levitate(f.P.x, f.P.z) }
-        if (m === 'windup') { cue('w' + s, .02, () => { sound.play('charge', .5); pop('WINDING UP', V3(f.P.x, f.P.y + 4.2, f.P.z), 'word', f.color, 30, .9) }); if (Math.random() < dt * 40) levitate(f.P.x, f.P.z) }
         if (m === 'fondue' && e.result !== 'stuffed') { cue('f' + s, 0, () => sound.play('charge', Math.min(4, f.H * SPAN / speed / PACE))); if (t < f.H && Math.random() < dt * 70) levitate(f.P.x, f.P.z); cue('b' + s, f.H - .03, () => sound.play('beam', Math.min(4, (last + .1 - f.H) * SPAN / speed / PACE))) }
         if (m === 'cheese_throw' && e.result !== 'stuffed') for (const c of f.out) cue('c' + s + c.i, c.t - sec(.26), () => sound.play('blast'))
         if (m === 'dash' && t < .28) for (let i = 0; i < 2; i++) spark(V3(f.P.x, f.P.y + .15, f.P.z + rnd(.4, -.4)), V3(-f.face * rnd(6, 2), rnd(3), rnd(1, -1)), '#cdbfae', .5, .5, 0)
@@ -830,9 +805,8 @@ export function arena(mid, get) {
         if (f.push?.lengthSq() > .004 && f.P.y < .1 && !paused) spark(V3(f.P.x, .1, f.P.z + rnd(.3, -.3)), V3(rnd(1, -1), rnd(1.2, .3), rnd(1, -1)), '#cdbfae', .5, .5, 0, 3) // heels skid
         f.planted = !(melee(e) && !f.hit && t > strikeAt(f) - .02 && t < (['kick', 'jump_kick', 'uppercut', 'sweep'].includes(m) ? last + .3 : f.H - .01)) && !(['dash', 'dodge', 'sidestep', 'fly', 'nibble', 'retreat'].includes(m) && t < .3) && !f.fall && !(f.hit?.move === 'sweep' && t < f.hit.t + sec(.28)) && !(m === 'stunned' && t < .2)
         const near2 = f.out.find(c => c.kind !== 'miss' && c.kind !== 'caught' && t >= c.t - sec(.015) && t < c.t + sec(c.last ? .06 : .04)); if (near2 && melee(e)) { f.now = near2; f.reach = 1; f.aim = contact(f, o, near2) } else f.reach = lerp(f.reach, 0, cl(dt * 30))
-      } else { f.reach = 0; if (phase === 'route') footwork(f, dt); if (phase === 'outro' && !f.fell) { f.P.y = lerp(f.P.y, 0, cl(dt * 7)); f.planted = M.rounds[ri].winner === s || !M.rounds[ri].ko } }
-      if (f.fell) { f.fell += dt; const side = f.P.x > 0 ? 1 : -1, rim = side * (melted.edge + .9); f.P.x = lerp(f.P.x, side * Math.max(Math.abs(rim), Math.abs(f.P.x)), cl(dt * 5)); f.P.y = Math.max(-3.4, f.fell * 2.2 - f.fell * f.fell * 7); f.planted = false; if (Math.random() < dt * 60) spark(V3(f.P.x + rnd(.8, -.8), .1, f.P.z + rnd(.6, -.6)), V3(rnd(2, -2), rnd(7, 3), rnd(2, -2)), '#ff9a2a', .7, .8) }
-      f.g.visible = !hide && !(f.fell > .95); zone(f, e || {})
+      } else { f.reach = 0; if (phase === 'route') footwork(f, dt); if (phase === 'outro') { f.P.y = lerp(f.P.y, 0, cl(dt * 7)); f.planted = M.rounds[ri].winner === s || !M.rounds[ri].ko } }
+      f.g.visible = !hide; zone(f, e || {})
       const want = Math.atan2(-(o.P.z - f.P.z), o.P.x - f.P.x); if (!f.flip) f.yaw += near(f.yaw, want) * cl(dt * 12)
       falling(f, o, s, dt); if (f.lay != null) f.planted = false
       const [n, d, curve, tw, mod, id] = goal(f, o, s), br = Math.sin(clock * 2.1 + (s === 'a' ? 0 : 2)), rest = n === 'idle' || n === 'hover' || n === 'face' || n === 'dizzy', buzz = n === 'charge' || n === 'fondue0' ? Math.sin(clock * 70) * 1.6 : 0; pose(f, n, d, curve || 'calm', tw || 0, rest ? [br * .8, br * 1.3, br * -2, br * 2, br * -1.6, br * 2, 0, 0, 0, 0, 0, br * 2] : [0, buzz], dt, mod, id)
@@ -962,7 +936,7 @@ export function arena(mid, get) {
       if (w === 3 && Math.random() < dt * 6) spark(V3(rnd(16, -16), rnd(5, .6), rnd(1, -13)), V3(rnd(.7, -.7), rnd(.6, -.3), 0), '#eaff9a', .26, 3.6, 0, .1)
       if (w === 4 && Math.random() < dt * .35) spark(V3(rnd(40, 0), 34, -85), V3(-34, -11, 0), '#ffffff', 2, 1.5, 0, 0)
     }
-    const sinking = shrink(dt); melt = lerp(melt, heat() > 1 || sinking ? 1 : 0, cl(dt * 1.1)); floodU.a.value = melt; flood.visible = melt > .02; if (melt > .4 && !calm && Math.random() < dt * 26) { const side = Math.random() < .5 ? -1 : 1; spark(V3(side * rnd(13, RX + .3), .1, rnd(4, -5)), V3(0, rnd(4.5, 2), 0), '#ffb02e', .34, 1.3, -3, .3) }
+    melt = lerp(melt, heat() > 1 ? 1 : 0, cl(dt * 1.1)); floodU.a.value = melt; flood.visible = melt > .02; if (melt > .4 && !calm && Math.random() < dt * 26) { const side = Math.random() < .5 ? -1 : 1; spark(V3(side * rnd(13, RX + .3), .1, rnd(4, -5)), V3(0, rnd(4.5, 2), 0), '#ffb02e', .34, 1.3, -3, .3) }
     if (worldI() === 5 && !calm && Math.random() < dt * 14) spark(V3(rnd(14, -14), 0, rnd(4, -7)), V3(rnd(.6, -.6), rnd(2, .8), 0), '#ff7a1a', .16, 3, 0, 0)
   }
 
@@ -971,7 +945,7 @@ export function arena(mid, get) {
     $('track').hidden = !show; if (show) {
       track(); logs()
       const prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
-      for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); { let h = f.rich ? `${under('bar') || under('big') ? '' : `<span data-t="f:my_stamina">${icon('stamina')}${f.st}</span>`}<span data-t="f:my_power">${icon('power')}${f.power + 1}k</span>` : ''; const hot2 = fighting && heat() > 1 ? `<span class="mt" data-t="${bi > 15 ? 'overtime' : 'meltdown'}">${icon('meltdown')}×${heat()}</span>` : ''; h += hot2; const md = fighting && f.mood; if (md?.level) h += `<span class="md l${md.level}" data-t="crowd" data-x="${s}" aria-label="crowd: ${md.n} passive beats">${icon(['', 'bored', 'cross', 'mad'][md.level])}${md.limit ? Array.from({ length: md.limit }, (_, i) => `<i class="${i < md.n ? 'on' : ''}"></i>`).join('') : ''}</span>`; if (pw.dataset.h !== h) { pw.dataset.h = h; pw.innerHTML = h } } pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
+      for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); { let h = f.rich ? `<span data-t="f:my_stamina">${icon('stamina')}${f.st}</span><span data-t="f:my_power">${icon('power')}${f.power + 1}k</span>` : ''; const hot2 = fighting && heat() > 1 ? `<span class="mt" data-t="${bi > 15 ? 'overtime' : 'meltdown'}">${icon('meltdown')}×${heat()}</span>` : ''; h += hot2; const md = fighting && f.mood; if (md?.level) h += `<span class="md l${md.level}" data-t="crowd" data-x="${s}" aria-label="crowd: ${md.n} passive beats">${icon(['', 'bored', 'cross', 'mad'][md.level])}${md.limit ? Array.from({ length: md.limit }, (_, i) => `<i class="${i < md.n ? 'on' : ''}"></i>`).join('') : ''}</span>`; if (pw.dataset.h !== h) { pw.dataset.h = h; pw.innerHTML = h } } pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
         const l = $('m' + s), name = phase === 'beat' && f.ev ? NAMES[f.ev.move] ?? '' : ''; if (l.textContent !== name) l.textContent = name; if (name) place(l, V3(f.P.x, f.P.y - .35, f.P.z + .5), -50); const b = bubbles.find(q => q.s === s), u = $('u' + s), on = phase === 'intro' && b && (s === 'a' ? t < 1.35 : t >= 1.35 && t < 2.7); u.hidden = !on; if (on) { if (u.textContent !== b.text) u.textContent = b.text; place(u, V3(f.P.x + f.face * 1.6, 3.5, 0), -50) } }
       const la = $('ma'), lb = $('mb'); if (la.textContent && lb.textContent) { const p = la.getBoundingClientRect(), q = lb.getBoundingClientRect(), left = p.left <= q.left, over = (left ? p.right - q.left : q.right - p.left) + 10; if (over > 0 && Math.abs(p.top - q.top) < p.height) { la.style.transform = `translateX(${(left ? -over : over) / 2}px) ` + la.style.transform; lb.style.transform = `translateX(${(left ? over : -over) / 2}px) ` + lb.style.transform } }
       $('rn').textContent = 'ROUND ' + r.round; stage.classList.toggle('hot', heat() > 1); stage.classList.toggle('film', final && phase === 'beat' && t > score.last - .01); $('bt').textContent = fighting ? bi > 15 ? `overtime ${bi - 15} / 4` : `beat ${bi + 1} / 16` : SCENES[ri % 6].name; $('bt').dataset.t = fighting ? bi > 15 ? 'overtime' : heat() > 1 ? 'meltdown' : 'beat' : 'round'; $('pr').textContent = `${r.prize} wedge${r.prize > 1 ? 's' : ''} at stake`
