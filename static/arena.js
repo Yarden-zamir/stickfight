@@ -767,7 +767,11 @@ export function arena(mid, get) {
 
   /* ---------- controls ---------- */
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } }
-  const pause = v => { paused = v; $('player').classList.toggle('paused', v); $('pp').setAttribute('aria-label', v ? 'Play' : 'Pause'); $('pp').innerHTML = icon(v ? 'play' : 'pause'); $('pp').dataset.x = v ? 'Play' : 'Pause'; if (v) { sound.aura(0); sound.crowd(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') { sound.music(ri + 1); countHeat() } }
+  // Text, cards and bars run on the browser's clock. A pause stops exactly those that are running, and play lets the same ones go on.
+  let frozen = []; const freeze = v => {
+    if (v) { const now = stage.getAnimations({ subtree: true }).filter(x => x.playState === 'running' && x.effect.target.id !== 'blink'); now.forEach(x => x.pause()); frozen.push(...now) } else { frozen.forEach(x => x.playState === 'paused' && x.play()); frozen = [] }
+  }
+  const pause = v => { freeze(v); paused = v; $('player').classList.toggle('paused', v); $('pp').setAttribute('aria-label', v ? 'Play' : 'Pause'); $('pp').innerHTML = icon(v ? 'play' : 'pause'); $('pp').dataset.x = v ? 'Play' : 'Pause'; if (v) { sound.aura(0); sound.crowd(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') { sound.music(ri + 1); countHeat() } }
   const countHeat = () => { const h = heat(); if (h > 1) sound.heat(bi > 15 ? 5 : bi - 11) }
   const setSpeed = v => { speed = v; keep('pace', v); $('spd').querySelectorAll('button').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }) }
   const setTurns = v => { turns = v; skip = false; keep('turns', v ? 1 : 0); $('tbt').classList.toggle('on', v); $('tbt').setAttribute('aria-pressed', v) }
