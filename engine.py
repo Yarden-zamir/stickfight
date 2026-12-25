@@ -9,6 +9,7 @@ CARDS_PER_ROUND, MAX_CONDS, ARENA = 3, 3, 12
 WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
 WALL_SPLAT = 5
+COUNTER = 14           # damage of a parry
 NIBBLE = 18
 PATIENCE, BOO = 2, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage
 SCRAP_ST = 2          # stamina a scrap gives back when it lands. With 3, boards that live off START beat all others
@@ -42,7 +43,7 @@ MOVES = {
     "fly":          dict(cost=1, kind="move", text="Take off before attacks land, too fast for a jump_kick to catch. Once you are up, from the ground only uppercut, jump_kick, cheese_throw and fondue reach you. You stay up until you dive, get hit or are stunned, and regain 1 stamina less per beat."),
     "charge":       dict(cost=0, kind="exposed", text="Power up: +1 power for the rest of the round and +3 stamina on top of regeneration. Takes 1.5x damage this beat."),
     "nibble":       dict(cost=3, kind="snack", uses=2, step=-1, text=f"Flip 1 back and eat magic cheese: heal {NIBBLE}. Twice per round. Any damage this beat cancels the heal."),
-    "scrap":        dict(cost=0, kind="strike", dmg=7, range=2, speed=1, push=0, step=2, auto=True, text="The card on START, played when the spark finds no other move: up to 2 forward into the opponent's lane and a wild swing. Slow, so almost any attack stuffs it. Landing it gives back 2 stamina."),
+    "scrap":        dict(cost=0, kind="strike", dmg=7, range=2, speed=1, push=0, step=2, auto=True, text="Free. Rushes up to 2 forward into the opponent's lane and swings. If it lands: +2 stamina."),
 }
 ATTACK = {"strike", "grab", "throw", "ult"}
 NUM = {"beat", "round", "distance", "my_hp", "opp_hp", "hp_lead", "my_stamina", "opp_stamina", "my_wall", "opp_wall", "lane_gap", "my_power", "opp_power", "opp_repeats", "visits"}
@@ -258,6 +259,16 @@ def land(att, df, move, dmove):
     return "hit", 1.5 if d.get("kind") == "exposed" else 1
 
 
+def calc(ev, base, by, most):
+    """Damage of one blow. Leaves the way there in the beat: the base, every factor that is not 1, and the limit if it was reached."""
+    raw = base
+    for x in by.values():
+        raw *= x
+    d = min(most, max(1, round(raw)))
+    ev["calc"] = dict(base=base, by={k: round(x, 3) for k, x in by.items() if x != 1}) | (dict(limit=most) if round(raw) > most else {})
+    return d
+
+
 def heat(beat):
     return 1 if beat <= BEATS - len(HEAT) else HEAT[beat - BEATS + len(HEAT) - 1] if beat <= BEATS else OVERHEAT
 
@@ -356,8 +367,9 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             o, m = 1 - i, MOVES[mv[i]]
             ev[i]["result"] = res[i][0]
             if res[i][0] in ("hit", "blocked"):
-                bonus = (FLANK if f[0].z != f[1].z else 1) * (DIVE_HIT if dive[i] else 1) * (1 + POWER_HIT * f[i].power) * hot
-                d = min(MAX_HIT if hot == 1 else HP, max(1, round(m["dmg"] * res[i][1] * bonus * max(0.4, STALE ** f[i].wear[mv[i]][1]))))
+                why = "guard" if res[i][0] == "blocked" else "antiair" if mv[i] == "uppercut" else "open"
+                by = dict(power=1 + POWER_HIT * f[i].power, flank=FLANK if f[0].z != f[1].z else 1, dive=DIVE_HIT if dive[i] else 1, wear=max(0.4, STALE ** f[i].wear[mv[i]][1]), heat=hot) | {why: res[i][1]}
+                d = calc(ev[i], m["dmg"], by, MAX_HIT if hot == 1 else HP)
                 hurt[o] += d
                 ev[i]["dmg"] += d
                 if res[i][0] == "hit":
@@ -370,7 +382,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 else:
                     f[o].st += 2
             elif res[i][0] == "parried":
-                back = round((MOVES["cheese_throw"]["dmg"] if mv[i] == "cheese_throw" else 14) * (1 + POWER_HIT * f[o].power) * hot)
+                back = calc(ev[o], MOVES["cheese_throw"]["dmg"] if mv[i] == "cheese_throw" else COUNTER, dict(power=1 + POWER_HIT * f[o].power, heat=hot), HP)
                 hurt[i] += back
                 ev[o]["dmg"] += back
                 ev[o]["result"] = "parry"
@@ -380,6 +392,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 if shift(f[i], f[1 - i], -push[i]):
                     hurt[i] += WALL_SPLAT
                     ev[1 - i]["dmg"] += WALL_SPLAT
+                    ev[1 - i]["calc"]["wall"] = WALL_SPLAT
                     ev[i]["splat"] = True
         for i in (0, 1):
             me = f[i]

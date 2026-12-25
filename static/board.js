@@ -45,6 +45,7 @@ export function makeBoard(el, deck, { mini = false, html, start = 'START' }) {
     el.querySelectorAll('[data-i]').forEach(c => { const i = +c.dataset.i, on = lit.get(i); c.classList.toggle('near', !!near?.cards.has(i)); c.classList.toggle('now', now === i); c.classList.toggle('lit', lit.has(i)); c.classList.toggle('pass', !!on?.why); c.querySelectorAll('.br').forEach(b => b.classList.toggle('take', on?.exit != null && b.dataset.b === String(on.exit))) })
     el.querySelectorAll('.pg').forEach(g => { g.classList.toggle('on', pipes.has(g.dataset.k) || g.dataset.k === 's' && pipes.has('s')); g.classList.toggle('may', !!near?.pipes.has(g.dataset.k)) })
   }
+  const eye = (e, on) => { const c = e.target.closest?.('[data-i]'); if (c && el.contains(c)) net.querySelectorAll(`[data-k^="${c.dataset.i}-"]`).forEach(g => g.classList.toggle('eye', on)) }; el.onpointerover = e => eye(e, true); el.onpointerout = e => eye(e, false)
   new ResizeObserver(lay).observe(el); lay()
   return { next, topOf: c => top[c], lay, go, mid, reach, route, paint, deck, el, get home() { return home }, reset() { go(home); paint() } }
 }

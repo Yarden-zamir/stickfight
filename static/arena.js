@@ -361,7 +361,8 @@ export function arena(mid, get) {
   function explain(key, d, s) {
     if (key.startsWith('key:')) { const [ic, a, b] = KEYS[key.slice(4)]; return { icon: ic, title: a, html: b ? `<p>${b}</p>` : '' } }
     if (key === 'card') return aboutCard(s, +d.i)
-    if (key === 'beat' && d.b != null) { const i = +d.b, b = i <= (watched[ri] ?? -1) && M.rounds[ri].beats[i], hot = i > 15 ? 'overtime' : i > 11 ? 'meltdown' : ''; return { icon: 'beat', title: `Beat ${i + 1}`, html: (b ? `<ol class="ways">${SIDES.map(q => `<li><i class="dot2 ${q}"></i><div><b>${esc(F[q].name)}</b> <button class="tl" data-t="move:${b[q].move}">${title(b[q].move)}</button>${b[q].result ? ` · ${b[q].result}` : ''}${b[q].dmg ? `<span class="to">${icon('damage')} ${b[q].dmg} damage</span>` : ''}${b[q].boo ? `<span class="to">${icon('crowd')} ${rule.link(`${b[q].boo} from the crowd`, '')}</span>` : ''}</div></li>`).join('')}</ol>` : '<p>Not watched yet. Click to jump here.</p>') + (hot ? `<p>${rule.link(hot === 'overtime' ? 'Part of overtime.' : 'Part of the meltdown.', '')}</p>` : '') } }
+    if (key === 'dmg') return sum(d)
+    if (key === 'beat' && d.b != null) { const i = +d.b, b = i <= (watched[ri] ?? -1) && M.rounds[ri].beats[i], hot = i > 15 ? 'overtime' : i > 11 ? 'meltdown' : ''; return { icon: 'beat', title: `Beat ${i + 1}`, html: (b ? `<ol class="ways">${SIDES.map(q => `<li><i class="dot2 ${q}"></i><div><b>${esc(F[q].name)}</b> <button class="tl" data-t="move:${b[q].move}">${title(b[q].move)}</button>${b[q].result ? ` · ${b[q].result}` : ''}${b[q].dmg ? `<span class="to">${icon('damage')}${hurt(i, q, b[q].dmg)} damage</span>` : ''}${b[q].boo ? `<span class="to">${icon('crowd')} ${rule.link(`${b[q].boo} from the crowd`, '')}</span>` : ''}</div></li>`).join('')}</ol>` : '<p>Not watched yet. Click to jump here.</p>') + (hot ? `<p>${rule.link(hot === 'overtime' ? 'Part of overtime.' : 'Part of the meltdown.', '')}</p>` : '') } }
     if (key === 'pile') { const deck = M.rounds[ri].decks[s], under = deck.map((c, i) => [c, i]).filter(([c]) => c.at === d.x).slice(0, -1), g = rule.explain('pile', d, s); return { ...g, html: g.html + `<p>Under this one: ${under.map(([c]) => c.if ? 'a gate' : `<button class="tl" data-t="move:${c.move}">${title(c.move)}</button>`).join(', ')}.</p>` } }
     const c = rule.explain(key, d, s), f = F[s], o = F[other(s)], now = { 'f:my_hp': f.hp, 'f:opp_hp': o.hp, 'f:my_stamina': f.st, 'f:opp_stamina': o.st, 'f:my_power': f.power + 1 + 'k', 'f:opp_power': o.power + 1 + 'k' }[key]
     return c && now !== undefined && phase !== 'end' ? { ...c, html: `<p class="now2">Now <b>${now}</b></p>` + c.html } : c
@@ -499,19 +500,47 @@ export function arena(mid, get) {
 
   /* ---------- what happened, in words ---------- */
   const short = s => F[s].name.length > 18 ? F[s].name.slice(0, 17) + '…' : F[s].name
+  const hurt = (n, s, d) => d ? ` <em class="dm" data-t="dmg" data-b="${n}" data-x="${s}">−${d}</em>` : '', booed = (n, s, d) => ` <em class="dm" data-t="dmg" data-b="${n}" data-x="${s}" data-k="boo">−${d}</em>`
+  /** Why an attack reached nobody. p is the beat before. */
+  function missed(b, p, s) {
+    const o = other(s), e = b[s], v = b[o], up = q => b[q].move === 'fly' || !!p?.[q].air && !b[q].dive && b[q].move !== 'stunned'
+    return v.result === 'slipped' ? 'circled away' : Math.abs((e.z || 0) - (v.z || 0)) > (e.move === 'kick' ? 1 : 0) ? 'wrong lane' : up(o) && !up(s) || v.move === 'jump_kick' ? 'rival in the air' : 'too far away'
+  }
+  /** The damage of one blow, step by step, as the engine worked it out. */
+  function sum(d) {
+    const n = +d.b, s = d.x, r = M.rounds[ri], b = r.beats[n], e = b[s], o = other(s), row = (ic, k, text, v) => `<li><span class="tl2" data-t="${k}">${icon(ic)}</span><div>${text}</div><b>${v}</b></li>`, tl = (k, t) => `<button class="tl" data-t="${k}">${t}</button>`
+    if (d.k === 'boo') { const h = b.heat || 1, base = rule.data?.boo; return { icon: 'crowd', title: `−${e.boo} from the crowd`, html: `<ol class="sum">${row('crowd', 'crowd', `${tl('crowd', 'Cheese')} for stalling`, h > 1 ? Math.round(e.boo / h) : e.boo)}${h > 1 ? row('meltdown', 'meltdown', tl('meltdown', n > 15 ? 'Overtime' : 'Meltdown'), '×' + h) : ''}</ol><p class="why">${esc(F[s].name)} did not reach the rival for too many beats in a row.</p>` } }
+    const c = e.calc, back = e.move === 'parry', name = tl('move:' + e.move, title(e.move)), head = { icon: 'damage', title: `−${e.dmg} for ${F[o].name}` }; if (!c) return { ...head, html: `<p>${name} by ${esc(F[s].name)}. This match is older than the damage breakdown, so only the total was kept.</p>` }
+    const lvl = (r.beats[n - 1]?.[s].power ?? ri) + 1, x = c.by, v = k => '×' + +x[k].toFixed(2), foe = title(b[o].move)
+    const steps = [row('damage', 'damage', `${name}${back ? ' strikes back' : ', base damage'}`, c.base), x.power && row('power', 'power', `${tl('power', 'Power')} ${lvl}k`, v('power')), x.guard && row('shield', 'guard', `Blocked by ${tl('move:' + b[o].move, foe)}`, v('guard')), x.antiair && row('air', 'air', `Catches a ${tl('air', 'flier')}`, v('antiair')), x.open && row('power', 'move:charge', `Rival wide open: ${tl('move:' + b[o].move, foe)}`, v('open')), x.flank && row('flank', 'flank', `${tl('flank', 'Flank')}: from another lane`, v('flank')), x.dive && row('dive', 'dive', `${tl('dive', 'Dive')} from the air`, v('dive')), x.wear && row('wear', 'wear', `${tl('wear', 'Wear')}: used again too soon`, v('wear')), x.heat && row('meltdown', 'meltdown', tl(n > 15 ? 'overtime' : 'meltdown', n > 15 ? 'Overtime' : 'Meltdown'), v('heat')), c.limit && row('shield', 'damage', 'Most one blow may take', '≤' + c.limit), c.wall && row('wall', 'wall', `${tl('wall', 'Wall splat')}`, '+' + c.wall)].filter(Boolean)
+    return { ...head, html: `<ol class="sum">${steps.join('')}<li class="tot"><span></span><div>Total</div><b>${e.dmg}</b></li></ol>` }
+  }
+  /** One fighter's side of a beat in the log: the move, what came of it, and everything that mattered. */
+  function entry(r, n, s) {
+    const b = r.beats[n], p = r.beats[n - 1], o = other(s), e = b[s], v = b[o], tag = (k, t, c = '') => `<span class="tg ${c}" data-t="${k}">${t}</span>`, d = hurt(n, s, e.dmg)
+    const what = e.move === 'stunned' ? 'loses the beat' : { hit: 'hits' + d, blocked: 'is blocked' + d, parried: 'is countered', parry: 'strikes back' + d, dodged: 'is dodged', stuffed: 'is beaten to it', whiff: 'misses: ' + missed(b, p, s), slipped: 'slips away', healed: `<em class="g">+${e.hp - (p?.[s].hp ?? 100)} health</em>`, interrupted: 'is interrupted' }[e.result] || { block: v.result === 'blocked' ? 'holds' : 'nothing to block', parry: 'nothing to counter', dodge: 'steps back', dash: 'closes in', fly: 'takes off', sidestep: 'changes lane', charge: '+1 power', rest: '+1 power' }[e.move] || ''
+    const tags = [e.move === 'scrap' && tag('start', reason(s, e)), e.flank && tag('flank', 'flank', 'up'), e.dive && tag('dive', 'dive', 'up'), v.splat && tag('wall', 'into the wall', 'up'), e.move === 'scrap' && e.result === 'hit' && tag('stamina', '+2 stamina', 'up'), e.limit && tag('limit', 'limit break', 'up'), e.stunned && tag('stunned', 'down next beat', 'dn'), e.boo && `<span class="tg dn"><span data-t="crowd">crowd</span>${booed(n, s, e.boo)}</span>`, r.ko && n === r.beats.length - 1 && e.hp <= 0 && tag('ko', 'K.O.', 'dn')].filter(Boolean)
+    return `<div class="en ${s}" data-s="${s}"><span class="mvi k-${KIND[e.move] || 'move'}" data-t="${e.move === 'stunned' ? 'stunned' : 'move:' + e.move}">${art(e.move === 'stunned' ? 'kneel' : e.move)}</span><div><b>${term(e.move)}</b> <span class="wh">${what}</span>${tags.length ? `<div class="tgs">${tags.join('')}</div>` : ''}</div><span class="lh" data-t="f:my_hp">${icon('hp')}${e.hp}</span></div>`
+  }
+  /** The fight log: every beat you have watched, the newest on top. */
+  function logs() {
+    const r = M.rounds[ri], seen = watched[ri] ?? -1, box = $('log'), k = [ri, seen, bi, phase === 'intro', phase === 'outro'].join(); if (box.dataset.k === k) return; box.dataset.k = k; const list = box.querySelector('.rows'), was = list.scrollHeight, top = list.scrollTop, at = r.beats.slice(0, seen + 1)
+    box.querySelector('.tot').innerHTML = SIDES.map(s => { const best = at.reduce((m, b) => b[s].dmg > (m?.[s].dmg || 0) ? b : m, null); return `<span data-s="${s}"><i class="dot2 ${s}"></i> ${esc(short(s))}: <b>${at.reduce((n, b) => n + b[s].dmg, 0)}</b> damage${best ? `, best ${term(best[s].move)}${hurt(at.indexOf(best), s, best[s].dmg)}` : ''}</span>` }).join('')
+    list.innerHTML = at.map((b, n) => `<div class="lg ${n === bi && phase !== 'outro' && phase !== 'intro' ? 'now' : ''} ${b.heat ? 'hot' : ''}">${entry(r, n, 'a')}<button data-b="${n}" data-t="beat" aria-label="Go to beat ${n + 1}">${n + 1}</button>${entry(r, n, 'b')}</div>`).reverse().join('') || '<p class="none">Every blow shows up here as it lands.</p>'; if (top > 4) list.scrollTop = top + list.scrollHeight - was
+  }
   function story(b) {
     const out = []; for (const s of SIDES) {
-      const o = other(s), e = b[s], v = b[o], n = `<b class="${s}">${esc(short(s))}</b>`, m = `<b class="${o}">${esc(short(o))}</b>`, mv = term(e.move), lost = v.dmg ? '' : '', D = e.dmg ? ` <em>−${e.dmg}</em>` : ''
+      const o = other(s), e = b[s], v = b[o], n = `<b class="${s}">${esc(short(s))}</b>`, m = `<b class="${o}">${esc(short(o))}</b>`, mv = term(e.move), lost = v.dmg ? '' : '', D = hurt(bi, s, e.dmg)
       if (e.result === 'hit') { const how = e.flank && ['block', 'parry'].includes(v.move) ? ` goes around ${m}'s guard` : e.flank ? ' lands from the side' : e.dive ? ' dives in and lands' : e.move === 'grab' && ['block', 'parry'].includes(v.move) ? ' breaks the guard' : v.move === 'charge' || v.move === 'rest' ? ` punishes ${m}'s power-up` : v.result === 'stuffed' ? ` beats ${m}'s ${title(v.move)}` : v.result === 'hit' ? ' trades blows' : ' lands'; out.push(`${n} ${mv}${how}${v.splat ? ' into the wall' : ''}${D}`) }
       else if (e.result === 'blocked') out.push(`${m} shields against ${n}'s ${mv}${D}`)
       else if (e.result === 'parry') out.push(`${n} counters ${m}'s ${title(v.move)}${D}`)
       else if (e.result === 'dodged') out.push(`${m} vanishes from ${n}'s ${mv}`)
-      else if (e.result === 'whiff') out.push(`${n} ${mv} misses: ${v.result === 'slipped' ? `${m} circled away` : Math.abs((e.z || 0) - (v.z || 0)) > (e.move === 'kick' ? 1 : 0) ? 'wrong lane' : F[o].aloft && !F[s].aloft ? `${m} is in the air` : v.move === 'jump_kick' ? `${m} is airborne` : 'too far away'}`)
+      else if (e.result === 'whiff') out.push(`${n} ${mv} misses: ${missed(b, M.rounds[ri].beats[bi - 1], s)}`)
       else if (e.result === 'healed') out.push(`${n} eats magic cheese <em class="g">+${e.hp - F[s].hp}</em>`)
       else if (e.result === 'interrupted') out.push(`${n}'s snack is ruined`)
       else if ((e.move === 'charge' || e.move === 'rest') && !v.dmg) out.push(`${n} powers up`)
       else if (e.move === 'fly' && e.air) out.push(`${n} takes to the sky`)
-      if (e.boo) out.push(`The crowd pelts ${n} for stalling <em>−${e.boo}</em>`)
+      if (e.boo) out.push(`The crowd pelts ${n} for stalling${booed(bi, s, e.boo)}`)
       if (e.limit) out.push(`${n} breaks the limit!`)
     } if (!out.length) out.push(SIDES.map(s => `<b class="${s}">${esc(short(s))}</b> ${title(b[s].move)}`).join(' · ')); return out.slice(0, 3)
   }
@@ -726,7 +755,7 @@ export function arena(mid, get) {
   function hud() {
     $('nx').classList.toggle('go', held); const fighting = phase === 'beat' || phase === 'route', show = phase === 'intro' || fighting || phase === 'outro', r = M?.rounds[ri]; $('hud').hidden = !show; $('msg').classList.toggle('low', phase === 'end' || phase === 'outro'); $('msg').classList.toggle('top', phase === 'intro' && t < 2.7); $('ca').hidden = $('cb').hidden = !fighting && !(phase === 'outro' && stage.clientWidth > 700); put('cap', fighting ? tale.map(x => `<p>${x}</p>`).join('') : '')
     $('track').hidden = !show; if (show) {
-      track()
+      track(); logs()
       const prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
       for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); { const h = f.rich ? `<span data-t="f:my_stamina">${icon('stamina')}${f.st}</span><span data-t="f:my_power">${icon('power')}${f.power + 1}k</span>` : ''; if (pw.dataset.h !== h) { pw.dataset.h = h; pw.innerHTML = h } } pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
         const l = $('m' + s), name = phase === 'beat' && f.ev ? NAMES[f.ev.move] ?? '' : ''; if (l.textContent !== name) l.textContent = name; if (name) place(l, V3(f.P.x, f.P.y - .35, f.P.z + .5), -50); const b = bubbles.find(q => q.s === s), u = $('u' + s), on = phase === 'intro' && b && (s === 'a' ? t < 1.35 : t >= 1.35 && t < 2.7); u.hidden = !on; if (on) { if (u.textContent !== b.text) u.textContent = b.text; place(u, V3(f.P.x + f.face * 1.6, 3.5, 0), -50) } }
@@ -794,6 +823,7 @@ export function arena(mid, get) {
   $('pp').onclick = toggle; $('pv').onclick = back; $('nx').onclick = ahead; $('cv').onclick = toggle
   $('spd').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v) }; $('tbt').onclick = () => setTurns(!turns)
   setSpeed(SPEEDS.includes(+keep('pace')) ? +keep('pace') : 1); setTurns(keep('turns') === '1')
+  $('log').onclick = e => { const b = e.target.closest('button[data-b]'); if (b) goTo(ri, +b.dataset.b) }
   $('track').onclick = e => { const b = e.target.closest('button'); if (b && M.rounds[ri].beats[+b.dataset.b]) goTo(ri, +b.dataset.b) }
   $('jump').onclick = e => { const b = e.target.closest('button'); if (!b) return; line(''); b.dataset.i === 'end' ? ending() : begin(+b.dataset.i); pause(false) }
   const label = () => { const live = sound.on && sound.running; $('snd').innerHTML = icon(live ? 'sound' : 'mute'); $('snd').setAttribute('aria-label', live ? 'Mute' : 'Turn sound on'); $('snd').classList.toggle('on', live); $('tap').hidden = !sound.on || live; $('mus').classList.toggle('on', sound.songs); $('mus').setAttribute('aria-pressed', sound.songs); $('vol').value = sound.volume }

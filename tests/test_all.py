@@ -103,6 +103,23 @@ class Engine(unittest.TestCase):
         jabs = [k["a"]["dmg"] for k in r if k["a"]["move"] == "jab" and k["a"]["result"] == "hit" and "heat" not in k]
         self.assertGreater(jabs[0], jabs[-1])
 
+    def test_calc_explains_every_point_of_damage(self):
+        import math, random, grid as G
+        R, seen = random.Random(6), set()
+        for _ in range(40):
+            b = [[], []]
+            for n in range(1, 7):
+                b = [x + G.clean_cards(G.improvise(x, n, R), n) for x in b]
+                for k in E.run_round(G.Board(b[0]), G.Board(b[1]), n)["beats"]:
+                    for e in (k["a"], k["b"]):
+                        self.assertEqual("calc" in e, e["dmg"] > 0)
+                        if e["dmg"]:
+                            c = e["calc"]
+                            seen |= {*c["by"], *c} - {"base", "by"}
+                            d = c["base"] * math.prod(c["by"].values())
+                            self.assertAlmostEqual(min(c.get("limit", 999), max(1, d)) + c.get("wall", 0), e["dmg"], delta=0.6)
+        self.assertGreaterEqual(seen, {"power", "flank", "dive", "wear", "heat", "guard", "open", "wall"})
+
     def test_scrap_gives_stamina_only_when_it_lands(self):
         r = E.run_round([], [C("charge", "beat == 1")])["beats"][0]
         self.assertEqual((r["a"]["move"], r["a"]["result"], r["a"]["st"]), ("scrap", "hit", E.START_ST + E.REGEN + E.SCRAP_ST))
