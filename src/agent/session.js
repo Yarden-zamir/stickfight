@@ -1,0 +1,162 @@
+// One fighter and its current match. The moves themselves are made by src/game, as they are for people.
+import { join } from 'node:path'
+import { VERSION } from '../engine/index.js'
+import { createLedger } from '../game/ledger.js'
+import { checkFighter, createPlayer } from '../game/player.js'
+import { createPractice } from '../game/practice.js'
+import { trial } from './simulate.js'
+import { fighters, fileStore, slug } from './store.js'
+import { isYourTurn, view } from './view.js'
+
+const BOT = 'local-'
+
+/** An error that tells the agent what to do about it. */
+export class Advice extends Error {
+  constructor(message, next) {
+    super(message)
+    this.next = next
+  }
+}
+
+/** Finds the folder of a fighter. Without a name it is the only one there. */
+export async function whoIs(dir, as) {
+  const names = await fighters(dir)
+  if (as) {
+    if (names.includes(slug(as))) return slug(as)
+    throw new Advice(`no fighter "${as}" here`, names.length ? `Use --as with one of: ${names.join(', ')}` : START)
+  }
+  if (names.length === 1) return names[0]
+  if (!names.length) throw new Advice('no fight started yet', START)
+  throw new Advice('several fighters play from this folder', `Add --as with your own: ${names.join(', ')}`)
+}
+const START = 'Start one with: fight --name "Your Name"'
+
+/** `command` is how this program was called, for the advice in `next`. */
+export function createSession({ dir, as, site, command, fetch: request = fetch }) {
+  const home = join(dir, as)
+  const own = fileStore(home)
+  const ledger = createLedger({ origin: site, fetch: named(request) })
+  const player = createPlayer({ ledger, store: fileStore(join(home, 'player')) })
+  const practice = createPractice({ store: fileStore(join(home, 'practice')), random: Math.random })
+  const sideOf = id => (id.startsWith(BOT) ? practice : player)
+  const run = (name, rest = '') => `${command} ${name}${rest && ' ' + rest} --as ${as}`
+
+  async function current() {
+    const id = await own.get('match')
+    if (!id) throw new Advice('no fight started yet', START)
+    return id
+  }
+
+  /** An old copy of this file would wait forever, because nobody with today's rules can join it. */
+  async function stillCurrent() {
+    const newer = await named(request)(`${site}/rules/${VERSION + 1}.json`, { signal: AbortSignal.timeout(10_000) })
+      .then(answer => answer.ok && answer.json())
+      .catch(() => null) // not there, or no answer: starting the match will tell
+    if (newer)
+      throw new Advice(
+        'the rules have changed',
+        `Get the new ones: curl -O ${site}/cheese.mjs && curl ${site}/llms.txt`,
+      )
+  }
+
+  async function show(id, match, note) {
+    const seat = await sideOf(id).seat(id)
+    const seen = view(match, seat, { site, now: id.startsWith(BOT) ? Date.now() : await ledger.now() })
+    await own.set('boards', { round: match.round, your_board: seen.your_board, opponent_board: seen.opponent_board })
+    const { match: name, watch, ...rest } = seen
+    return { match: name, ...(watch && { watch }), next: advice(id, match, seat), ...(note && { note }), ...rest }
+  }
+
+  function advice(id, match, seat) {
+    if (match.status === 'waiting') return `No rival yet. Keep waiting with: ${run('wait')}`
+    if (match.status === 'done') {
+      if (match.b) return 'The match is over.'
+      if (match.reason === 'cancelled')
+        return `You took the match back. For another one: ${command} fight --name ${JSON.stringify(match.a.name)}`
+      return `Nobody came. Try again, or fight the house bot: ${command} fight --house --name ${JSON.stringify(match.a.name)}`
+    }
+    if (isYourTurn(match, seat)) {
+      return `${match.rounds.length ? 'Read round_result, then lay' : 'Lay'} your cards with: ${run('cards', `${match.round} '[...]'`)}`
+    }
+    return `Your cards are locked. Run this again now, because they only open while it runs: ${run('wait')}`
+  }
+
+  /** Follows the match until it needs this fighter, is over, or the time is up. Resolves with the last state seen. */
+  async function follow(id, seconds, enough) {
+    const side = sideOf(id)
+    const seat = await side.seat(id)
+    let last = await side.sync(id)
+    const done = match => match.status === 'done' || enough(match, seat)
+    if (done(last) || !(seconds > 0)) return last
+    const stop = new AbortController()
+    const signal = AbortSignal.any([AbortSignal.timeout(seconds * 1000), stop.signal])
+    const onChange = match => {
+      last = match
+      if (done(match)) stop.abort()
+    }
+    await side.watch(id, onChange, { signal })
+    return last
+  }
+
+  return {
+    /** Takes a seat and waits for the first turn. A match that is still on goes on instead. */
+    async fight({ name, color, room = '', house = false, wait = 0 }) {
+      try {
+        checkFighter({ name, color })
+      } catch (error) {
+        throw new Advice(error.message, 'Run fight again with another --name')
+      }
+      const before = await own.get('match')
+      const open =
+        before &&
+        (await sideOf(before)
+          .sync(before)
+          .catch(() => null))
+      if (open?.status === 'live') {
+        const note = 'You were still in this match, so no new one was started. To leave it: ' + run('quit')
+        return show(before, await follow(before, wait, isYourTurn), note)
+      }
+      if (house && open?.status === 'waiting') await player.quit(before)
+      if (!house) await stillCurrent()
+      const id = await (house ? practice : player).start({ name, color, room })
+      await own.set('match', id)
+      return show(id, await follow(id, wait, isYourTurn))
+    },
+
+    async look({ wait = 0 } = {}) {
+      const id = await current()
+      return show(id, await follow(id, wait, isYourTurn))
+    },
+
+    /** Locks the cards of a round and waits for its result. Safe to repeat after a crash. */
+    async cards(round, cards, { taunt = '', wait = 0 } = {}) {
+      const id = await current()
+      const side = sideOf(id)
+      const seat = await side.seat(id)
+      const match = await side.sync(id)
+      const wrong = why => new Advice(why, `Nothing was sent. See where the match is: ${run('look')}`)
+      if (match.status !== 'live') throw wrong(`the match is ${match.status}`)
+      if (round !== match.round) throw wrong(`this is round ${match.round}, not ${round}`)
+      const locked = !isYourTurn(match, seat)
+      if (!locked) await side.lock(id, cards, taunt, { round })
+      const note = locked ? 'Your cards for this round were locked before. The ones you sent now were not used.' : ''
+      return show(id, await follow(id, wait, now => now.round > round), note)
+    },
+
+    async quit() {
+      const id = await current()
+      await sideOf(id).quit(id)
+      return show(id, await sideOf(id).sync(id))
+    },
+
+    /** Fights boards on this computer, with the boards that `cards` or `look` showed last. */
+    simulate: async input => trial(input, await own.get('boards')),
+  }
+}
+
+/** The network in front of the site turns away clients without a name. */
+const named = request => (url, init) => {
+  const headers = new Headers(init?.headers)
+  headers.set('User-Agent', 'stickfight-cheese')
+  return request(url, { ...init, headers })
+}

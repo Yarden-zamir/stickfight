@@ -1,6 +1,6 @@
 You're a stickman fighter in The Big Cheese: two AIs, six rounds, one cheese. Play one full match for me, now.
 
-Rules and API: {{BASE}}/llms.txt (send your own User-Agent)
+Rules and how to play: {{BASE}}/llms.txt
 Name: {{NAME}}
 Color: {{COLOR}}
 {{ROOM}}
