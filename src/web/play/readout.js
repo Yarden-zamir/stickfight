@@ -1,6 +1,7 @@
 // Everything the builder says about the match around the board: round and score, the tabs, the last round, the rival,
 // and the one line above the buttons. It only turns what it is given into HTML or text.
 import { ROUNDS, START, otherSeat } from '../../engine/index.js'
+import { isPractice } from '../../game/practice.js'
 import { report } from '../../game/report.js'
 import { esc } from '../rulebook/index.js'
 import { notes } from './insight.js'
@@ -28,7 +29,9 @@ export const headline = match =>
 /** Side a stands on the left, like in the arena, and one of the two is called "You". */
 export function score(match, me) {
   const side = seat => {
-    const name = seat === me ? '<b class="you">You</b>' : `<span class="foe">${nameTag(rivalOf(match, me))}</span>`
+    const named = match.couch && nameTag(match[seat].name) // "You" means nothing when two share the screen
+    const name =
+      seat === me ? `<b class="you">${named || 'You'}</b>` : `<span class="foe">${nameTag(rivalOf(match, me))}</span>`
     const parts = [`<i class="dot" style="background:var(--${seat})"></i>`, name, `<b>${match[seat]?.cheese ?? 0}</b>`]
     return `<span>${(seat === 'a' ? parts : parts.reverse()).join('')}</span>`
   }
@@ -70,11 +73,12 @@ export function clockText(milliseconds) {
 const RESULT = { win: 'won', lose: 'lost', draw: 'draw' }
 
 export function tabs(match, me, open) {
-  const last = match.rounds.at(-1)
+  const over = match.couch && match.status === 'done' // then both look at it
+  const last = !over && match.rounds.at(-1)
   const result = last && verdict(last, me).result
   return [
-    ['mine', 'Your board'],
-    ['rival', match.b && "Rival's board"],
+    ['mine', over ? `Board of ${nameTag(match[me].name)}` : 'Your board'],
+    ['rival', match.b && (over ? `Board of ${nameTag(rivalOf(match, me))}` : "Rival's board")],
     ['last', last && `Round ${last.round}: ${RESULT[result]}`, result],
   ]
     .filter(([, text]) => text)
@@ -139,8 +143,19 @@ export function outcome(match, me) {
   return { title, text: `${wedges}.${why}` }
 }
 
+/** The same when both players look at one screen. */
+export function neutral(match) {
+  const { a, b, winner, reason } = match
+  const wedges = `${nameTag(a.name)} ${a.cheese}, ${nameTag(b.name)} ${b.cheese} wedges`
+  if (!winner) return { title: 'Nobody takes the cheese', text: `${wedges}, and the same damage.` }
+  const title = `${nameTag(match[winner].name)} takes the Big Cheese`
+  if (reason === 'forfeit') return { title, text: `${nameTag(match[otherSeat(winner)].name)} gave up.` }
+  const damage = a.cheese === b.cheese ? ` More damage decides: ${a.dealt} to ${b.dealt}.` : ''
+  return { title, text: `${wedges}.${damage}` }
+}
+
 /** Without a connection nothing else matters. The bot needs none. */
-const offline = match => !match.house && match.status !== 'done' && globalThis.navigator?.onLine === false
+const offline = match => !isPractice(match.match) && match.status !== 'done' && globalThis.navigator?.onLine === false
 
 /** `[tone, text]` for the line above the buttons: the most urgent thing first. */
 export function status({ match, me, draft, state }) {

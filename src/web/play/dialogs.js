@@ -1,5 +1,5 @@
-// The two short questions of the builder.
-import { MAX_TAUNT } from '../../game/clean.js'
+// The short questions around a fight.
+import { MAX_TAUNT, isName } from '../../game/clean.js'
 import { esc } from '../rulebook/index.js'
 import { nameTag } from './readout.js'
 
@@ -23,13 +23,38 @@ export const askForTaunt = old =>
     old,
   )
 
+/** Who plays second on this device. Resolves with `{ name, color }` or null. `colors` is `[[title, hex]]`. */
+export const askForSecond = ({ name, color }, colors, first) =>
+  ask(
+    `<h2>Who is the second player?</h2><p>You take turns on this device. Nobody sees the other's new cards.</p><p><label>Name<input name="second" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(name)}"></label></p><p><label>Color<select>${colors
+      .filter(([, hex]) => hex !== first.color)
+      .map(([title, hex]) => `<option value="${hex}" ${hex === color ? 'selected' : ''}>${title}</option>`)
+      .join(
+        '',
+      )}</select></label></p><footer><button value="" type="button" data-close>Cancel</button><button value="yes" class="go">Start the fight</button></footer>`,
+    dialog => ({ name: dialog.querySelector('input').value.trim(), color: dialog.querySelector('select').value }),
+    null,
+    dialog => {
+      const input = dialog.querySelector('input')
+      input.oninput = () => {
+        const text = input.value.trim()
+        const same = text.toLowerCase() === first.name.toLowerCase()
+        input.setCustomValidity(
+          same ? 'That is the name of the first player.' : isName(text) ? '' : 'A name has 2 to 24 letters or digits.',
+        )
+      }
+      input.oninput()
+    },
+  )
+
 /** Shows a small dialog. Resolves with `answer(dialog)` after a yes, otherwise with `none`. */
-function ask(html, answer, none) {
+function ask(html, answer, none, prepare = () => {}) {
   const dialog = document.createElement('dialog')
   dialog.className = 'question small'
   dialog.innerHTML = `<form method="dialog">${html}</form>`
   dialog.addEventListener('keydown', event => event.stopPropagation()) // the arena listens for keys too
   dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close())
+  prepare(dialog)
   document.body.append(dialog)
   dialog.showModal()
   return new Promise(resolve =>

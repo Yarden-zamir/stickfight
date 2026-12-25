@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { cleanCards, runRound } from '../../src/engine/index.js'
+import { guess, levelFor, spar, sparText } from '../../src/web/play/sparring.js'
+
+const row = (...moves) =>
+  cleanCards(
+    moves.map((move, i) => ({ at: 'ABCD'[i] + 2, move, out: 'right' })),
+    1,
+  )
+const side = { name: 'Brie', cheese: 0 }
+const matchOf = (id, change) => ({ match: id, round: 1, pot: 0, boards: { a: [], b: [] }, a: side, b: side, ...change })
+const IDS = Array.from({ length: 12 }, (_, n) => `match-${n}`)
+
+/** How often a board wins against the guesses of many matches, from both sides. */
+function share(mine, level) {
+  let wins = 0
+  let fights = 0
+  for (const id of IDS)
+    for (const me of ['a', 'b']) {
+      const match = matchOf(id)
+      const done = spar(match, me, mine, guess(match, me, level))
+      wins += done.wins
+      fights += done.rounds.length
+    }
+  return wins / fights
+}
+
+test('a basic board does not win against a guess, although it beats an empty board', () => {
+  for (const board of [row('jab'), row('uppercut'), row('jab', 'kick')]) {
+    assert.equal(runRound(board, [], 1).winner, 'a')
+    assert.ok(share(board, 'normal') < 0.55, 'normal')
+    assert.ok(share(board, 'hard') < 0.55, 'hard')
+    assert.ok(share(board, 'easy') > share(board, 'hard'), 'easy is easier')
+  }
+})
+
+test('a designed board still wins', () => {
+  const board = cleanCards(
+    [
+      { at: 'A2', move: 'nibble', out: 'right', miss: 'up' },
+      { at: 'B2', move: 'cheese_throw', out: 'up', miss: 'left' },
+      { at: 'B1', move: 'jab', out: 'left', miss: 'down' },
+      { at: 'A1', move: 'parry', out: 'down' },
+    ],
+    1,
+  )
+  assert.ok(share(board, 'easy') > 0.5)
+})
+
+test('a guess adds a legal hand to the known cards, stays the same, and knows nothing of the new cards', () => {
+  const known = row('jab', 'kick')
+  const match = matchOf('one', { round: 2, boards: { a: row('sweep'), b: known } })
+  for (const level of ['easy', 'normal', 'hard']) {
+    const boards = guess(match, 'a', level)
+    assert.equal(boards.length, 5)
+    assert.deepEqual(guess(match, 'a', level), boards)
+    for (const board of boards) {
+      assert.deepEqual(board.slice(0, 2), known)
+      assert.equal(board.length, 5)
+    }
+  }
+})
+
+test('without known cards that choice falls back to a guess', () => {
+  const later = matchOf('one', { boards: { a: [], b: row('jab') } })
+  assert.equal(levelFor(matchOf('one'), 'a', 'known'), 'normal')
+  assert.equal(levelFor(later, 'a', 'known'), 'known')
+  assert.equal(levelFor(later, 'b', 'known'), 'normal')
+  for (const odd of [undefined, 'toString', 'nonsense']) assert.equal(levelFor(later, 'a', odd), 'normal')
+})
+
+test('the line says how many guesses fall, and the usual result is shown first', () => {
+  const match = matchOf('one')
+  const tried = spar(match, 'a', row('jab'), [[], row('jab', 'kick', 'sweep', 'grab'), []])
+  assert.equal(tried.rounds[0].winner, tried.mostly ? 'a' : 'b')
+  const { text } = sparText('hard', tried, tried.rounds[0], 'a')
+  assert.match(text, /^You beat [0-3] of 3 hard guesses. In this one: (you|nobody|a draw|both)/)
+  for (const round of tried.rounds) assert.match(sparText('hard', tried, round, 'a').text, /you (win|lose)|a draw/i)
+  assert.match(sparText('known', tried, tried.rounds[0], 'a').text, /^Without their new cards: /)
+})

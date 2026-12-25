@@ -91,6 +91,7 @@
   font-size: 22px;
   font-variant-numeric: tabular-nums;
 }
+.score .you,
 .foe {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -659,6 +660,64 @@ body[data-mode='build'] #msg.top {
   min-height: 50px;
   font-size: 17px;
   padding: 0 20px;
+}
+
+/* "Try it" and who it is tried against are one button with two halves */
+.acts [data-act='try'] small {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.build .acts [data-act='try'] {
+  padding: 0 10px;
+  line-height: 1.1;
+}
+.against {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  margin-left: -10px;
+  border: 2px solid #6a579a;
+  background: #2d2148;
+  color: #fff;
+  font-size: 24px;
+}
+.against select {
+  position: absolute;
+  inset: -2px; /* the border belongs to it */
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px; /* iPhones zoom in on anything smaller */
+}
+.against:focus-within {
+  outline: 3px solid #5b8cff;
+  outline-offset: 2px;
+}
+
+/* Two players on one device: nothing of the page shows through until the next one has it */
+dialog.question.pass {
+  width: min(520px, calc(100vw - 24px));
+}
+dialog.question.pass::backdrop {
+  background: var(--night);
+}
+.pass form {
+  padding: 22px 18px;
+  gap: 14px;
+  text-align: center;
+}
+.pass h2 {
+  font-size: 28px;
+  overflow-wrap: anywhere;
+}
+.pass footer {
+  justify-content: center;
 }
 
 /* A line above everything: a round that plays, or an invitation */

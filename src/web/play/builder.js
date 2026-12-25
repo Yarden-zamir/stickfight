@@ -11,7 +11,7 @@ import { buttons, ending, gateCard, hand, locked, moveCard, noteList, ready, sho
 import { PRESETS } from './question.js'
 import { askForQuestion } from './question-sheet.js'
 import * as readout from './readout.js'
-import { simulated, verdict } from './verdict.js'
+import { guess, isKnown, levelFor, spar, sparText } from './sparring.js'
 import { named } from './words.js'
 
 const SOON = 60_000
@@ -32,6 +32,7 @@ const FRESH = {
   flash: '', // why something did not work
   news: '', // something worth knowing, until the next change
   verdict: null,
+  tried: null, // the rounds of the last try, and which of them is shown
   sure: 0, // when the player was asked whether to lock without all cards
   busy: false,
   trying: false, // locking without a connection
@@ -40,23 +41,25 @@ const FRESH = {
 /**
  * `me` is the seat of the visitor. `player` needs `lock`, `quit` and `cancel`. `onPreview` gets a round to show in the
  * arena, or null when it is out of date. `memory` keeps drafts for a closed tab, `now` is the clock of the match, and
- * `onAgain` starts the next fight.
+ * `onAgain` starts the next fight. When two players share the device, `sit` gives the builder to the other one.
  */
 export function createBuilder({
   el,
-  me,
+  me: first,
   player,
   onPreview = () => {},
   memory = nowhere,
   now = Date.now,
   onAgain = () => {},
 }) {
-  const foe = otherSeat(me)
+  let me = first
+  let foe = otherSeat(me)
   let match = null
   let draft = null
   let state = { ...FRESH, taunt: '' }
   let view = null
   let seen = ''
+  let guesses = {} // boards by level, for this round
 
   el.innerHTML = `<header class="b-top"><h2></h2><span class="score"></span><span class="clock" role="timer"></span><button class="flag" data-act="leave" aria-label="Give up this fight">${icon('round')}<span class="roomy">Give up</span></button></header>
 <div class="b-board"><div class="tabs" role="tablist" aria-label="What to look at"></div><div class="host" id="b-host" role="tabpanel"></div><div class="under"></div></div>
@@ -90,10 +93,11 @@ export function createBuilder({
     const saved = memory.read(key())
     const kept = saved?.round === round ? saved : { cards: [], taunt: '' }
     draft = createDraft({ round, laid: match.boards[me], cards: legal(kept.cards, round), onChange: changed })
+    guesses = {}
     state = { ...FRESH, taunt: kept.taunt || '', pick: draft.board.length ? null : START }
   }
 
-  const key = () => `draft:${match.match}`
+  const key = () => `draft:${match.match}${match.couch ? `:${me}` : ''}`
   const remember = () => memory.write(key(), { round: draft.round, cards: draft.cards, taunt: state.taunt })
 
   /** Whatever a browser has kept, only cards that may be laid get back on the board. */
@@ -107,7 +111,7 @@ export function createBuilder({
 
   function changed() {
     if (state.verdict) onPreview(null)
-    Object.assign(state, { verdict: null, sure: 0, flash: '', news: '' })
+    Object.assign(state, { verdict: null, tried: null, sure: 0, flash: '', news: '' })
     remember()
   }
 
@@ -131,6 +135,8 @@ export function createBuilder({
       sure: state.sure,
       alone: phase() === 'waiting',
       taunt: state.taunt,
+      level: level(),
+      known: isKnown(match, me),
     })
     tick()
     if (focus) ($(`[data-f="${focus}"]`) || $('.cell[tabindex="0"]'))?.focus({ preventScroll: true })
@@ -193,7 +199,10 @@ export function createBuilder({
   function panel(card) {
     const rival = readout.nameTag(readout.rivalOf(match, me))
     if (phase() === 'done')
-      return ending(readout.outcome(match, me), match.house ? 'Fight the bot again' : 'Fight again')
+      return ending(
+        match.couch ? readout.neutral(match) : readout.outcome(match, me),
+        match.house ? 'Fight the bot again' : 'Fight again',
+      )
     if (phase() === 'show') return showing(rival)
     if (phase() === 'locked')
       return locked({
@@ -234,13 +243,27 @@ export function createBuilder({
 
   /* ---------- trying, locking and leaving ---------- */
 
+  const level = () => levelFor(match, me, memory.read('against'))
+
+  /** Fights the likely boards of the rival and shows one of these rounds. The next press shows the next one. */
   function tryIt() {
-    const round = simulated(match, me, [...match.boards[me], ...cleanCards(draft.cards, match.round)])
-    const said = verdict(round, me)
-    if (!match.boards[foe].length)
-      said.text = `Against an empty board: ${said.text[0].toLowerCase()}${said.text.slice(1)}`
-    set({ verdict: said, flash: '', sure: 0 })
+    const now = level()
+    if (!state.tried) {
+      guesses[now] ??= now === 'known' ? [match.boards[foe]] : guess(match, me, now)
+      const mine = [...match.boards[me], ...cleanCards(draft.cards, match.round)]
+      state.tried = { ...spar(match, me, mine, guesses[now]), next: 0 }
+    }
+    const { tried } = state
+    const round = tried.rounds[tried.next++ % tried.rounds.length]
+    set({ verdict: sparText(now, tried, round, me), flash: '', sure: 0 })
     onPreview(round)
+  }
+
+  function against(wish) {
+    memory.write('against', wish)
+    changed()
+    draw()
+    if (draft.board.length) tryIt()
   }
 
   async function lock() {
@@ -252,7 +275,7 @@ export function createBuilder({
     const { round } = draft
     const slow = setTimeout(() => set({ trying: true }), RETRY)
     try {
-      update(await persist(() => player.lock(match.match, draft.cards, state.taunt, { round })))
+      update(await persist(() => player.lock(match.match, draft.cards, state.taunt, { round, seat: me })))
     } catch (error) {
       state.flash = `Not locked: ${named(error.message)}`
     }
@@ -363,6 +386,7 @@ export function createBuilder({
     },
     refresh: draw,
     try: tryIt,
+    against,
     lock,
     leave,
     again: () => onAgain(),
@@ -373,6 +397,11 @@ export function createBuilder({
   for (const change of ['online', 'offline']) addEventListener(change, () => match && drawStatus())
   return {
     update,
+    sit(seat) {
+      me = seat
+      foe = otherSeat(me)
+      draft = null
+    },
     /** Shows a line that is worth knowing until the player does something. */
     tell(news) {
       state.news = news

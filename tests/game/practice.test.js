@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { improvise, runRound } from '../../src/engine/index.js'
 import { createPlayer } from '../../src/game/player.js'
-import { createPractice } from '../../src/game/practice.js'
+import { createPractice, turnOf } from '../../src/game/practice.js'
 import { report } from '../../src/game/report.js'
 import { openSource } from '../../src/game/source.js'
 import { createSite, memoryStore } from '../site.js'
@@ -43,6 +43,37 @@ test('practice: refusals, quit, watch, and only the last matches are kept', asyn
   for (let n = 0; n < 10; n++) await practice.start({ name: 'Ann' })
   assert.equal(await practice.seat(id), null)
   assert.equal(store.entries.size, 11)
+})
+
+test('two players on one device: nobody sees a hand before both are locked, and the turns alternate', async () => {
+  const store = memoryStore()
+  const id = await createPractice({ store }).start({ name: 'Ann', rival: { name: 'Bob', color: '#3ec6ff' } })
+  const turns = []
+  for (let round = 1; round <= 6; round++)
+    for (const half of [1, 2]) {
+      const practice = createPractice({ store }) // a reload before every turn
+      const before = await practice.sync(id)
+      const seat = await practice.seat(id)
+      assert.deepEqual([before.house, before.couch, before.b.name, seat], [undefined, true, 'Bob', turnOf(before)])
+      turns.push(seat)
+      const move = seat === 'a' ? 'sweep' : 'jab'
+      await assert.rejects(practice.lock(id, [], '', { round, seat: seat === 'a' ? 'b' : 'a' }), /it is the turn of/)
+      const after = await practice.lock(id, [{ at: 'A2', move, out: 'right' }], seat, { round, seat })
+      assert.equal(after.rounds.length, half === 1 ? round - 1 : round)
+      if (half === 1) assert.doesNotMatch(JSON.stringify(after), new RegExp(`"round":${round},"move":"${move}"`))
+      if (half === 1) assert.equal(after.boards[seat].length, round - 1)
+      else assert.deepEqual([after.rounds.at(-1).decks.a.at(-1).move, after.rounds.at(-1).taunts.b], ['sweep', 'b'])
+    }
+  assert.equal(turns.join(''), 'abbaabbaabba')
+  assert.equal((await createPractice({ store }).sync(id)).status, 'done')
+})
+
+test('two players on one device: who gives up is who holds it', async () => {
+  const practice = createPractice({ store: memoryStore() })
+  const id = await practice.start({ name: 'Ann', rival: { name: 'Bob' } })
+  await practice.lock(id, JAB)
+  assert.equal((await practice.quit(id)).winner, 'a')
+  await assert.rejects(practice.start({ name: 'Ann', rival: { name: 'B' } }), /2 to 24/)
 })
 
 test('report: the recorded words', () => {

@@ -1,10 +1,11 @@
 // One match on screen: the arena, and for a player the deck builder below it. One watcher feeds both.
-import { isPractice } from '../game/practice.js'
+import { isPractice, turnOf } from '../game/practice.js'
 import { arena } from './arena/index.js'
 import { createBuilder } from './play/builder.js'
 import { copyText, promptFor } from './prompt.js'
+import { nameTag } from './play/readout.js'
 import { esc } from './rulebook/index.js'
-import { begin, fighter, fights, ledger, mine, player, playerOf, roomLink, source } from './session.js'
+import { begin, beginCouch, fighter, fights, ledger, mine, player, playerOf, roomLink, source } from './session.js'
 
 const $ = id => document.getElementById(id)
 const REOPEN = 6 // how often an invitation opens again by itself while its page stays open
@@ -49,7 +50,7 @@ function shareWatch(id) {
 export async function openMatch(id) {
   const shared = shareWatch(id)
   const seats = playerOf(id)
-  const me = await seats.seat(id).catch(() => null)
+  let me = await seats.seat(id).catch(() => null)
   const stage = arena(id, { source: shared, me })
   shared.watch(id, () => {}).catch(error => error.code === 'missing' && noSuchFight())
   if (!me) return
@@ -117,8 +118,45 @@ export async function openMatch(id) {
       cancel: stopWaiting,
     },
     onPreview: preview,
-    onAgain: () => begin(fights.room(id)),
+    onAgain: () => (match.couch ? beginCouch({ name: match.b.name, color: match.b.color }) : begin(fights.room(id))),
   })
+
+  /* ---------- two players on one device ---------- */
+
+  const pass = document.createElement('dialog')
+  pass.className = 'question small pass'
+  pass.addEventListener('cancel', event => event.preventDefault())
+  pass.addEventListener('keydown', event => event.stopPropagation()) // the arena listens for keys too
+  let holder = '' // the round and seat of whoever said that they hold the device
+
+  /** Covers the page until the next player has the device, so nobody sees the cards of the other. */
+  function passTo(seat) {
+    const turn = `${match.round}${seat}`
+    if (holder === turn || pass.open) return
+    if (me !== seat || !holder) {
+      me = seat
+      builder.sit(seat)
+    }
+    preview(null)
+    const name = nameTag(match[seat].name)
+    const other = nameTag(match[seat === 'a' ? 'b' : 'a'].name)
+    const second = match.a.ready || match.b.ready
+    pass.innerHTML = `<form method="dialog"><h2>${second ? `Pass the device to ${name}` : `Round ${match.round}: ${name} goes first`}</h2><p>${second ? `The cards of ${other} are locked and hidden.` : `${other}, look away until your turn.`}</p><footer><button class="go" value="yes" disabled>I am ${name}</button></footer></form>`
+    pass.returnValue = ''
+    pass.onclose = () => {
+      if (pass.returnValue !== 'yes') return pass.showModal() // a second Escape closes any dialog
+      holder = turn
+      pass.remove()
+    }
+    document.body.append(pass)
+    pass.showModal()
+    // The second tap of a double tap on "Lock in" is not an answer either.
+    setTimeout(() => {
+      const button = pass.querySelector('button')
+      button.disabled = false
+      button.focus()
+    }, 700)
+  }
 
   /** Either a round plays and the arena is large, or the player builds and the board is. */
   function arrange() {
@@ -132,9 +170,10 @@ export async function openMatch(id) {
     if (unseen) {
       const round = match.rounds.length
       const over = match.status === 'done'
-      strip.innerHTML = `<p>${over ? 'The last round.' : `Round ${round} is on.`}</p><button class="go" data-skip>${over ? 'Show the result' : 'Skip to my cards'}</button>`
+      strip.innerHTML = `<p>${over ? 'The last round.' : `Round ${round} is on.`}</p><button class="go" data-skip>${over ? 'Show the result' : match.couch ? 'Skip to the cards' : 'Skip to my cards'}</button>`
     } else {
       if (match.status === 'waiting') invitation()
+      if (match.couch && match.status === 'live') passTo(turnOf(match))
       builder.update(match)
       tellColors()
     }

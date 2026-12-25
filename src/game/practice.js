@@ -1,6 +1,6 @@
-// A match against the house, on this device only. It is a match like any other: the same moves, the same replay. Only
+// A match on this device only, against the house or between two players who pass the device around. It is a match like any other: the same moves, the same replay. Only
 // the signatures and the clock are missing, because there is nobody to convince and nobody to wait for.
-import { VERSION, improvise, runRound } from '../engine/index.js'
+import { VERSION, improvise, otherSeat, runRound } from '../engine/index.js'
 import { HOUSE, cleanTaunt } from './clean.js'
 import { cardsToSeal, checkFighter } from './player.js'
 import { replay, sealHash } from './protocol.js'
@@ -46,6 +46,12 @@ const OPENINGS = [
   ],
 ]
 
+/** Who chooses now when two players share the device. Whoever locked last starts the next round. */
+export function turnOf(match) {
+  const first = match.round % 2 ? 'a' : 'b'
+  return match[first].ready ? otherSeat(first) : first
+}
+
 export const isPractice = id => String(id).startsWith(PREFIX)
 
 /** The house sees only what a player can see: the boards of the rounds before. */
@@ -83,6 +89,7 @@ export function createPractice({ store, random = Math.random }) {
   function show(id, game) {
     const match = replay(game.rows)
     if (!match) throw missing(id) // saved by an older version of the page
+    if (game.couch) return { ...match, match: id, couch: true, deadline: null }
     return { ...match, match: id, house: true, deadline: null, b: { ...match.b, name: HOUSE, color: HOUSE_COLOR } }
   }
 
@@ -90,14 +97,16 @@ export function createPractice({ store, random = Math.random }) {
     for (const id of ids) await store.delete(id)
   }
 
-  async function start({ name, color } = {}) {
+  /** With a `rival`, `{ name, color }`, two people play. Without one it is the house. */
+  async function start({ name, color, rival } = {}) {
     const fighter = checkFighter({ name, color })
+    const other = rival ? checkFighter(rival) : { name: 'The house', color: HOUSE_COLOR }
     const match = randomHex(16)
     const id = PREFIX + match
     const game = add(
-      { match, style: Math.floor(random() * OPENINGS.length), rows: [] },
+      { match, couch: !!rival, style: Math.floor(random() * OPENINGS.length), rows: [] },
       { kind: 'open', at: Date.now(), ...fighter, key: YOU, rules: VERSION, room: '' },
-      { kind: 'join', name: 'The house', color: HOUSE_COLOR, key: RAT },
+      { kind: 'join', ...other, key: RAT },
     )
     await store.set(id, game)
     const games = [id, ...((await store.get(GAMES)) ?? [])]
@@ -108,7 +117,7 @@ export function createPractice({ store, random = Math.random }) {
 
   const sync = async id => show(id, await load(id))
 
-  async function lock(id, cards, taunt = '', { round: expected } = {}) {
+  async function lock(id, cards, taunt = '', { round: expected, seat } = {}) {
     const game = await load(id)
     const match = show(id, game)
     const { round } = match
@@ -116,15 +125,33 @@ export function createPractice({ store, random = Math.random }) {
     if (expected !== undefined && expected !== round)
       throw new Error(`these cards are for round ${expected}, now is round ${round}`)
     const yours = { cards: cardsToSeal(cards, round), taunt: cleanTaunt(taunt) }
+    if (game.couch) return lockCouch(id, game, match, yours, seat)
     const theirs = { cards: cardsToSeal(houseCards(match, game.style, random), round), taunt: '' }
-    const hands = { a: yours, b: theirs }
-    const shows = ['a', 'b'].map(seat => ({ kind: 'show', seat, round, ...hands[seat], salt: '' }))
-    const hash = sealHash({ match: game.match, ...shows[1] })
-    return save(id, add(game, { kind: 'seal', seat: 'b', round, hash }, ...shows))
+    return save(
+      id,
+      add(game, seal(game, 'b', round, theirs), turnOver('a', round, yours), turnOver('b', round, theirs)),
+    )
+  }
+
+  const turnOver = (seat, round, hand) => ({ kind: 'show', seat, round, ...hand, salt: '' })
+  const seal = (game, seat, round, hand) => {
+    const hash = sealHash({ match: game.match, ...turnOver(seat, round, hand) })
+    return { kind: 'seal', seat, round, hash }
+  }
+  /** The first hand waits aside, sealed. With the second one both turn over. */
+  function lockCouch(id, game, match, hand, seat) {
+    const turn = turnOf(match)
+    if (seat && seat !== turn) throw new Error(`it is the turn of ${match[turn].name}`)
+    const { round } = match
+    if (!match[otherSeat(turn)].ready) return save(id, { ...add(game, seal(game, turn, round, hand)), waiting: hand })
+    const { waiting, ...rest } = game
+    // Whoever has not sealed shows first, because the other one can no longer change anything.
+    return save(id, add(rest, turnOver(turn, round, hand), turnOver(otherSeat(turn), round, waiting)))
   }
 
   async function quit(id) {
-    return save(id, add(await load(id), { kind: 'quit', seat: 'a' }))
+    const game = await load(id)
+    return save(id, add(game, { kind: 'quit', seat: game.couch ? turnOf(show(id, game)) : 'a' }))
   }
 
   async function save(id, game) {
@@ -139,7 +166,10 @@ export function createPractice({ store, random = Math.random }) {
     lock,
     quit,
     cancel: sync, // nobody ever waits here
-    seat: async id => ((await store.get(id)) ? 'a' : null),
+    async seat(id) {
+      const game = await store.get(id)
+      return game ? (game.couch ? turnOf(show(id, game)) : 'a') : null
+    },
     watch: (id, onChange, options) => follow({ ...options, id, read: sync, now: Date.now, bell, onChange }),
   }
 }

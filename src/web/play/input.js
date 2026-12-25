@@ -62,7 +62,10 @@ export function listen(el, { commands, canBuild, kindAt }) {
 
   /* ---------- fields ---------- */
 
-  el.addEventListener('change', event => 'name' in event.target.dataset && commands.rename(event.target.value))
+  el.addEventListener('change', ({ target }) => {
+    if ('name' in target.dataset) commands.rename(target.value)
+    else if ('against' in target.dataset) commands.against(target.value)
+  })
 
   /* ---------- keys ---------- */
 

@@ -138,6 +138,11 @@ dialog.question[open] form {
 .question.small p {
   padding: 14px 14px 0;
 }
+.question.small label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
 .question.small footer {
   margin-top: 6px;
 }

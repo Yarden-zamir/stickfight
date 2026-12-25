@@ -2,8 +2,21 @@
 import { HOUSE, isPractice } from '../game/practice.js'
 import { cleanColor, isName } from '../game/protocol.js'
 import { copyText, promptFor } from './prompt.js'
+import { askForSecond } from './play/dialogs.js'
 import { esc, icon } from './rulebook/index.js'
-import { COLORS, begin, fighter, fights, mine, newRoom, practice, saveFighter, source } from './session.js'
+import {
+  COLORS,
+  begin,
+  beginCouch,
+  fighter,
+  fights,
+  mine,
+  newRoom,
+  practice,
+  saveFighter,
+  secondFighter,
+  source,
+} from './session.js'
 
 const $ = id => document.getElementById(id)
 const SHOWN = 12
@@ -61,8 +74,8 @@ const say = text => {
 /* ---------- fight yourself ---------- */
 
 function ways(invited) {
-  const buttons = [$('bot'), $('stranger'), $('friend')]
-  const start = (button, room) => {
+  const buttons = [$('bot'), $('couch'), $('stranger'), $('friend')]
+  const start = (button, go) => {
     button.onclick = async () => {
       const problem = nameProblem()
       if (problem) {
@@ -72,7 +85,7 @@ function ways(invited) {
       say('')
       for (const each of buttons) each.disabled = true
       try {
-        await begin(room())
+        await go()
       } catch (error) {
         console.error(error)
         say(`That did not work: ${error.message}`)
@@ -81,9 +94,13 @@ function ways(invited) {
       }
     }
   }
-  start($('bot'), () => null)
-  start($('stranger'), () => '')
-  start($('friend'), () => invited || newRoom())
+  start($('bot'), () => begin(null))
+  start($('couch'), async () => {
+    const rival = await askForSecond(secondFighter(), COLORS, fighter())
+    if (rival) await beginCouch(rival)
+  })
+  start($('stranger'), () => begin(''))
+  start($('friend'), () => begin(invited || newRoom()))
   if (!invited) return
   // An invitation has one answer, so it comes first and everything else steps back.
   document.body.classList.add('invited')

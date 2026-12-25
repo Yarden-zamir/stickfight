@@ -279,7 +279,20 @@ const stories = {
         assert.equal((await who.page.$$('.host .cell.mine')).length, 4, 'the draft survives')
       }
       await who.press('[data-act="try"]')
-      assert.match(await who.text('.status'), /win|lose|draw/i)
+      assert.match(await who.text('.status'), /^You beat [0-5] of 5 normal guesses. In this one: /)
+      if (round < 3) {
+        assert.equal(await who.page.$eval('[value="known"]', option => option.disabled), round === 1)
+        for (const level of ['hard', 'known', 'easy', 'normal'].slice(round === 1 ? 2 : 0)) {
+          await who.page.select('[data-against]', level)
+          const said = level === 'known' ? /^Without their new cards/ : new RegExp(`of 5 ${level} guesses`)
+          assert.match(await who.text('.status'), said)
+          await who.shot(`try-${round}-${level}`)
+        }
+      }
+      if (await who.page.$eval('body', body => body.classList.contains('previewing'))) await who.press('.shut')
+      await check(who, `after a try, round ${round}`, true)
+      await who.shot(`tried-${round}`)
+      await who.press('[data-act="try"]')
       await pause(200)
       await who.shot(`try-${round}`)
       await who.press('[data-act="lock"]')
@@ -294,6 +307,75 @@ const stories = {
     await check(who, 'the end', true)
     await who.go('[data-act="again"]')
     await who.round(1)
+    return who
+  },
+
+  async 'two players on one phone, who never see the cards of the other'() {
+    const who = await visitor('couch', PHONE)
+    await who.lobby()
+    const first = await who.page.$eval('#pn', input => input.value)
+    await who.press('#couch')
+    await who.page.waitForSelector('dialog [name="second"]')
+    await check(who, 'the second player', true)
+    await who.shot('second')
+    await who.page.$eval(
+      '[name="second"]',
+      (input, name) => {
+        input.value = name
+        input.dispatchEvent(new Event('input'))
+      },
+      first,
+    )
+    assert.equal(await who.page.$eval('[name="second"]', input => input.checkValidity()), false)
+    await who.page.$eval('[name="second"]', input => {
+      input.value = 'Second Sam'
+      input.dispatchEvent(new Event('input'))
+    })
+    await who.go('dialog .go')
+    const takes = async name => {
+      await who.page.waitForFunction(
+        name => document.querySelector('dialog.pass[open] button:not(:disabled)')?.textContent === `I am ${name}`,
+        {},
+        name,
+      )
+      await check(who, `pass to ${name}`, true)
+      const veil = await who.page.$eval('dialog.pass', it => getComputedStyle(it, '::backdrop').backgroundColor)
+      assert.match(veil, /^rgb\(/, 'nothing shows through')
+    }
+    const order = [first, 'Second Sam', 'Second Sam', first, first, 'Second Sam']
+    for (const [turn, name] of order.entries()) {
+      const round = Math.floor(turn / 2) + 1
+      await takes(name)
+      if (turn < 3) await who.shot(`pass-${turn}`)
+      if (turn === 1) {
+        await who.page.keyboard.press('Escape')
+        await who.page.keyboard.press('Escape')
+        await takes(name)
+        await who.page.reload()
+        await takes(name)
+      }
+      await who.press('dialog.pass button')
+      await who.round(round)
+      assert.equal((await who.page.$$('.host .cell.mine')).length, 0, 'nothing of the other player')
+      assert.equal(await who.text('.score .you'), name)
+      for (const kind of HANDS[round - 1]) await layByTap(who, kind)
+      if (turn === 1) await who.shot('build')
+      await who.press('[data-act="lock"]')
+      if (turn % 2) {
+        await who.page.waitForSelector('[data-skip]', { visible: true })
+        await who.skip()
+      }
+    }
+    await takes('Second Sam')
+    await who.press('dialog.pass button')
+    await who.press('.flag')
+    await who.press('dialog .danger')
+    await who.page.waitForSelector('#play[data-phase="done"]')
+    assert.equal(await who.text('.b-big h3'), `${first} takes the Big Cheese`)
+    await check(who, 'the end', true)
+    await who.shot('end')
+    await who.go('[data-act="again"]')
+    await takes(first)
     return who
   },
 

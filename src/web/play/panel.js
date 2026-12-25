@@ -5,6 +5,7 @@ import { art } from '../rulebook/art.js'
 import { esc, icon } from '../rulebook/index.js'
 import { MAX_QUESTIONS } from './draft.js'
 import { nameOf, say, sentence } from './question.js'
+import { LEVELS } from './sparring.js'
 import { ARROW, DIRECTIONS, HAND, KIND, RULES, about, beside, count, short, title, worth } from './words.js'
 
 export const kindOf = card => (isGate(card) ? 'gate' : KIND[card.move])
@@ -99,10 +100,16 @@ export const ready = notes => `<div class="b-head"><h3>All cards are laid</h3></
 <p class="quiet">Tap a new card on the board to change it. Try your board, say something to your rival, or lock in.</p>`
 
 /** What to say, undo, try and lock. `alone` means that no rival has come yet, `sure` that the player was asked once. */
-export function buttons({ draft, busy, sure, alone, taunt }) {
+export function buttons({ draft, busy, sure, alone, taunt, level, known }) {
   const off = no => (no ? 'disabled' : '')
   const lock = busy ? 'Locking...' : alone ? 'No rival yet' : sure ? 'Lock anyway' : 'Lock in'
-  return `<button data-act="say" data-f="say" class="say0 ${taunt ? 'set' : ''}" aria-label="${taunt ? `You say: ${esc(taunt)}. Change it` : 'Say something to your rival'}">${icon('coach')}<span class="roomy">${taunt ? 'Said' : 'Say something'}</span></button><button data-act="undo" data-f="undo" ${off(!draft.canUndo)}>Undo</button><button data-act="try" data-f="try" ${off(!draft.board.length)}>Try it</button><button class="go" data-act="lock" data-f="lock" ${off(busy || alone)}>${lock}</button>`
+  const options = Object.entries(LEVELS)
+    .map(([id, { name, about }]) => {
+      const none = id === 'known' && !known
+      return `<option value="${id}" ${id === level ? 'selected' : ''} ${off(none)}>${name}: ${none ? 'none yet' : about}</option>`
+    })
+    .join('')
+  return `<button data-act="say" data-f="say" class="say0 ${taunt ? 'set' : ''}" aria-label="${taunt ? `You say: ${esc(taunt)}. Change it` : 'Say something to your rival'}">${icon('coach')}<span class="roomy">${taunt ? 'Said' : 'Say something'}</span></button><button data-act="undo" data-f="undo" ${off(!draft.canUndo)}>Undo</button><button data-act="try" data-f="try" ${off(!draft.board.length)}>Try it<small>vs ${level}</small></button><label class="against" title="Who you try it against"><span aria-hidden="true">▾</span><select data-against data-f="against" aria-label="Who you try it against">${options}</select></label><button class="go" data-act="lock" data-f="lock" ${off(busy || alone)}>${lock}</button>`
 }
 
 /** In the next two, `rival` is HTML. */

@@ -98,6 +98,25 @@ export async function begin(room) {
   location.href = `/m/${id}`
 }
 
+/** Starts a fight of two players on this device. */
+export async function beginCouch(rival) {
+  mine.write('rival', rival)
+  const id = await practice.start({ ...fighter(), rival })
+  fights.add(id)
+  location.href = `/m/${id}`
+}
+
+/** The second player of this device, as last time or somebody new who looks different. */
+export function secondFighter() {
+  const { name, color } = fighter()
+  const saved = mine.read('rival')
+  const others = list => list.filter(each => each !== name && each !== color)
+  return {
+    name: others([saved?.name])[0] || any(others(NAMES)),
+    color: others([saved?.color])[0] || any(others(COLORS.map(([, hex]) => hex))),
+  }
+}
+
 /** Sixteen letters, because the check value of a room is public and a short name can be guessed from it. */
 export const newRoom = () => {
   const letters = crypto.getRandomValues(new Uint8Array(16))
