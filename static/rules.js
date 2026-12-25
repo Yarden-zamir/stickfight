@@ -163,6 +163,22 @@ export function tips(root, explain) {
     clearTimeout(opener); clearTimeout(closer); waiting = ''
     if (el) { const n = levelOf(el); if (pinned && !n) return; if (open[n]?.sig === sig(el)) return later(n + 1); later(n, 420); waiting = sig(el); opener = setTimeout(() => { clearTimeout(closer); waiting = ''; show(el) }, open.length ? 170 : 280) } else if (tip) later(+tip.dataset.level + 1, 420); else if (!pinned) later(0)
   })
+  /* Fingers are wide. A tap beside something small counts for the nearest thing within reach, a tap outside an open card only closes it,
+     holding a button explains it, and a card can be pulled down like any sheet. */
+  const isPhone = () => document.body.classList.contains('phone'); let hold = 0, held = 0, pull = null
+  const nearest = (x, y, from, reach) => { let best = null, d0 = reach; for (const el of from.querySelectorAll('[data-t],.tl')) { if (el.matches('.cs,.pipes,#spd') || !el.offsetParent && !el.closest('svg')) continue; const q = el.getBoundingClientRect(); if (!q.width || q.width > 260 || el.matches('.wd') && !el.textContent) continue; const d = Math.hypot(Math.max(q.left - x, 0, x - q.right), Math.max(q.top - y, 0, y - q.bottom)); if (d < d0) { const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (top && (top === el || el.contains(top) || top.contains(el))) { d0 = d; best = el } } } return best }
+  document.addEventListener('click', e => {
+    if (!isPhone()) return; if (performance.now() - held < 700) { held = 0; e.preventDefault(); return e.stopImmediatePropagation() } const at = e.target, tip = at.closest?.('.tip'); if (!at.closest) return
+    if (open.length && !tip) { e.preventDefault(); e.stopImmediatePropagation(); const el = at.closest('[data-t]:not(button)'); cut(0); if (el && !at.closest('canvas')) { show(at.closest('.pipes .cd[data-t]') || el); pinned = true } return } // never also pauses the fight
+    if (at.closest('button,a,input,textarea,[data-t]')) return; const area = tip || at.closest('#stage,#log'); if (!area) return; const el = nearest(e.clientX, e.clientY, tip ? tip.querySelector('.tb') : area, at.closest('canvas') ? 7 : 20); if (!el) return
+    e.preventDefault(); e.stopImmediatePropagation(); show(el); pinned = true
+  }, true)
+  document.addEventListener('pointerdown', e => {
+    if (!isPhone() || !e.isPrimary) return; const b = e.target.closest?.('button[data-t],#spd'); clearTimeout(hold); if (b && !b.closest('.tip,#jump,#track')) hold = setTimeout(() => { held = performance.now() + 1e6; cut(0); show(b); pinned = true; navigator.vibrate?.(12) }, 480)
+    const h = e.target.closest?.('.th'); if (h && !e.target.closest('.bk')) { pull = { tip: h.parentElement, y: e.clientY, d: 0 }; h.setPointerCapture(e.pointerId) }
+  })
+  document.addEventListener('pointermove', e => { if (pull) { pull.d = Math.max(0, e.clientY - pull.y); pull.tip.style.transform = `translateY(${pull.d}px)`; pull.tip.style.animation = 'none' } })
+  const release = () => { clearTimeout(hold); if (held > performance.now()) held = performance.now(); if (pull) { const p = pull; pull = null; if (p.d > 70) cut(0); else p.tip.style.transform = '' } }; document.addEventListener('pointerup', release); document.addEventListener('pointercancel', () => { release(); held = 0 }); document.addEventListener('contextmenu', e => { if (isPhone() && e.target.closest?.('button,#stage')) e.preventDefault() })
   document.addEventListener('click', e => {
     const el = document.body.classList.contains('phone') && e.target.closest?.('.pipes .cd[data-t]') || e.target.closest?.('[data-t]'); waiting = ''; // fingers are wide: on a phone a tap means the whole card
      clearTimeout(opener); clearTimeout(closer); if (e.target.closest?.('.bk')) return cut(+e.target.closest('.tip').dataset.level); if (!el) { if (!e.target.closest?.('.tip')) cut(0); return }
