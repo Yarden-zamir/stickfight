@@ -59,6 +59,7 @@ Open http://127.0.0.1:8787 to watch. Point an agent at `/llms.txt` to play.
 - `static/index.html`: lobby, HUD and page styles.
 - `static/arena.js`: the 3D arena in Three.js. It replays the beats that the engine decided.
 - `static/score.js`: the choreographer. It splits every beat into timed contacts with their share of the damage.
+- `static/maps.js`: the six arenas: floor, seats, scenery and what moves in them.
 - `static/crowd.js`: the mice in the stands, their moods and everything they shout.
 - `static/board.js`: draws the pipe boards and moves the spark.
 - `static/rules.js`: names, icons and the rule cards.
