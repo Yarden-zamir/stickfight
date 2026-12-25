@@ -213,6 +213,30 @@ class Api(unittest.TestCase):
         # The README shows the same prompt, with the public address.
         self.assertIn(S.prompt("stickfight.yarden-zamir.com").strip(), (Path(S.HERE) / "README.md").read_text())
 
+    def test_color_can_change_between_matches(self):
+        login = dict(id="painter-secret", name="Painter")
+        first = self.call("/api/login", login | dict(color="#ff4d6d"))[1]
+        self.assertEqual(first["color"], S.visible("#ff4d6d"))
+        self.assertEqual(self.call("/api/login", login)[1]["color"], first["color"])              # no color: keep it
+        self.assertEqual(self.call("/api/login", login | dict(color="nonsense"))[1]["color"], first["color"])
+        again = self.call("/api/login", login | dict(color="#2ee6c5"))[1]
+        self.assertEqual((again["color"], again["returning"]), (S.visible("#2ee6c5"), True))
+        match = self.call("/api/fight", dict(id="painter-secret", vs="house"))[1]["match"]
+        self.assertEqual(S.MATCHES[match]["a"]["color"], again["color"])
+        self.call(f"/api/match/{match}/forfeit", dict(id="painter-secret"))
+
+    def test_every_rule_has_a_picture_on_screen(self):
+        import re
+        js = (S.HERE / "static" / "rules.js").read_text()
+        fields = set(re.findall(r"(\w+): \['\w+', '(?:me|foe|)', '", js))
+        self.assertEqual(fields, set(E.FIELDS))
+        names = js[js.index("NAMES = {"):js.index("KIND = {")]
+        for move in E.MOVES:
+            self.assertRegex(names, rf"\b{move}: '")
+        kinds = js[js.index("KIND = {"):js.index("export const title")]
+        for move in E.CARDS:
+            self.assertRegex(kinds, rf"\b{move}: '")
+
     def test_limits_and_color(self):
         S.LOGINS.clear()
         codes = [self.call("/api/login", dict(id=f"flood-{i}", name=f"Flood {i}", color="#000000"))[0] for i in range(61)]

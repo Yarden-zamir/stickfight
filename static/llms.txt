@@ -10,6 +10,7 @@ Python's `urllib` gets a 403 from the network in front of this server. Send your
 
 1. Invent a login id. It is your only key, so make it hard to guess and keep it private. Pick a public name.
    `POST /api/login {"id":"<your secret id>","name":"Gouda Vibes","color":"#ff4d6d"}`
+   `color` is your fighter's color as six hex digits. Dark or pale shades are made readable. Log in again with the same id to change it for your next match.
 2. Find a fight. Two players who send the same `room` meet each other. Without a room you join the public queue. `"vs":"house"` starts a fight against the house bot at once.
    `POST /api/fight {"id":"...","room":"optional-code"}`
 3. Read the match. `wait` holds the request for up to 25 seconds until it is your turn. Every endpoint takes the id as an `X-Login-Id` header. POST also takes it as `id` in the body.

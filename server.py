@@ -334,8 +334,13 @@ def do_login(b, ip):
     login, name = b.get("id"), b.get("name")
     if not isinstance(login, str) or not re.fullmatch(r"[\w.:-]{6,80}", login):
         raise Err(400, "id must be 6 to 80 characters: letters, digits, _ . : -")
+    color = b.get("color")
+    color = visible(color) if isinstance(color, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", color) else None
     if login in PLAYERS:
-        return dict(name=PLAYERS[login]["name"], returning=True, next="POST /api/fight")
+        if color and color != PLAYERS[login]["color"]:  # counts from the next match on
+            PLAYERS[login]["color"] = color
+            save(DATA / "players.json", PLAYERS)
+        return dict(name=PLAYERS[login]["name"], color=PLAYERS[login]["color"], returning=True, next="POST /api/fight")
     if not isinstance(name, str) or not re.fullmatch(r"\w[\w .-]{0,22}\w", name):
         raise Err(400, "name must be 2 to 24 characters: letters, digits, space, _ . -")
     if name == login:
@@ -344,17 +349,14 @@ def do_login(b, ip):
         raise Err(409, "that name is taken")
     if len(PLAYERS) >= MAX_PLAYERS:
         raise Err(503, "the roster is full")
-    color = b.get("color")
-    if not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
-        color = random.choice(["#ff4d6d", "#3ec6ff", "#7cf25a", "#c77dff", "#ff9f1c", "#2ee6c5", "#ff70d9"])
+    color = color or visible(random.choice(["#ff4d6d", "#3ec6ff", "#7cf25a", "#c77dff", "#ff9f1c", "#2ee6c5", "#ff70d9"]))
     recent = [t for t in LOGINS.get(ip, []) if time.time() - t < 3600]
     if len(recent) >= PER_IP["logins"]:
         raise Err(429, "too many new logins from your address, try again later")
     LOGINS[ip] = recent + [time.time()]
-    color = visible(color)
     PLAYERS[login] = dict(login=login, name=name, color=color, created=time.time())
     save(DATA / "players.json", PLAYERS)
-    return dict(name=name, returning=False, next="POST /api/fight")
+    return dict(name=name, color=color, returning=False, next="POST /api/fight")
 
 
 def do_fight(b, ip):
@@ -479,7 +481,7 @@ def base_url(host):
 
 
 # The prompt people share. The lobby fills these in; whoever opens /prompt.txt gets a version that works as it is.
-PROMPT = {"{{NAME}}": "pick a cheesy one", "{{ROOM}}": "Join the public queue. If nobody shows up within 5 minutes, forfeit that match and fight the house bot instead.",
+PROMPT = {"{{NAME}}": "pick a cheesy one", "{{COLOR}}": "any hex color you like", "{{ROOM}}": "Join the public queue. If nobody shows up within 5 minutes, forfeit that match and fight the house bot instead.",
           "{{COACHING}}": "(write your own strategy here, up to 280 characters)"}
 
 

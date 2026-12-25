@@ -1,6 +1,6 @@
 // The 3D fight. The engine on the server decides everything; this file only replays its beats.
 const V = new URL(import.meta.url).search
-const T3 = await import('./vendor/three.js' + V), { createSound } = await import('./sound.js' + V), { makeBoard, exits, ARROW } = await import('./board.js' + V)
+const T3 = await import('./vendor/three.js' + V), { createSound } = await import('./sound.js' + V), { makeBoard, exits, ARROW } = await import('./board.js' + V), { NAMES, KIND, title, icon, dress: dressIcons, makeRules, tips } = await import('./rules.js' + V)
 const $ = s => document.getElementById(s), esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - (1 - t) ** 3, rnd = (a = 1, b = 0) => b + Math.random() * (a - b)
 const V3 = (x = 0, y = 0, z = 0) => new T3.Vector3(x, y, z), hot = (c, k) => new T3.Color(c).multiplyScalar(k)
@@ -8,8 +8,6 @@ const TILE = 1.6, X = t => (t - 6) * TILE, U = .0188, HIT = .42, SIDES = ['a', '
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const HEFT = { jab: .2, instinct: .25, sweep: .35, kick: .55, jump_kick: .65, uppercut: .9, grab: .7 } // how heavy a swing sounds, whatever comes of it
 const GOLD = '#ffd23f', MELEE = ['instinct', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab'], TOUCH = ['hit', 'blocked', 'parried']
-const NAMES = { jab: 'JAB FLURRY', kick: 'ROUNDHOUSE', jump_kick: 'SKY KICK', uppercut: 'RISING UPPERCUT', sweep: 'LEG SWEEP', grab: 'CHEESE SLAM', cheese_throw: 'KI VOLLEY', fondue: 'FON-DUE-HAAA!', block: 'SHIELD PUSH', parry: 'COUNTER', dodge: 'VANISH', dash: 'DASH', sidestep: 'CIRCLE', fly: 'TAKE OFF', charge: 'POWER UP', nibble: 'MAGIC CHEESE', instinct: 'INSTINCT', stunned: 'DOWN', retreat: 'RETREAT', rest: 'POWER UP', idle: '' }
-const KIND = { jab: 'strike', kick: 'strike', jump_kick: 'strike', uppercut: 'strike', sweep: 'strike', grab: 'strike', cheese_throw: 'ki', fondue: 'ki', block: 'guard', parry: 'guard', dodge: 'guard', dash: 'move', sidestep: 'move', fly: 'move', charge: 'power', nibble: 'power' }
 const LZ = 2.3, FLY = 3.3, PIV = 1.5 // lane width, flying height, height of the hips that spins and flips turn around
 const WORDS = ['BRIE-TAL!', 'GOUDA HIT!', 'CHEDDARED!', 'FETA-LITY!', 'GRATED!', 'CURDLED!', 'SHREDDED!', 'MELTDOWN!']
 const SCENES = [
@@ -235,7 +233,7 @@ export function arena(mid, get) {
     f.tether = new T3.Mesh(new T3.CylinderGeometry(.02, .02, 1, 5), add('#fff', { opacity: .35 })); f.spot = new T3.Mesh(new T3.RingGeometry(.5, .6, 28), add('#fff', { opacity: .6 })); f.spot.rotation.x = -Math.PI / 2; scene.add(f.tether, f.spot)
     Object.assign(f, { q: [...S.idle, 0], v: new Array(CH).fill(0), P: V3(X(s === 'a' ? 4 : 8), 0, 0), yaw: s === 'a' ? 0 : Math.PI, spin: 0, flip: 0, nod: 0, nodV: 0, jolt: V3(), joltV: V3(), feet: [1, 2].map(() => ({ p: V3(), from: V3(), to: V3(), k: 1, w: 0 })), reach: 0, limp: 0, lay: null, muscle: [15, 6], rag: { w: 0, p: null, v: {} }, hp: 100, st: 4, power: 0, sup: 0, glow: 0, fly: false, limit: false, z: 0, x: s === 'a' ? 4 : 8, j: {} })
   }
-  function paint(s, color) { const f = F[s]; if (f.color === color) return; f.color = color; f.skin.color.set(color).lerp(new T3.Color('#ffffff'), .25); f.skin.emissive.set(color).multiplyScalar(.22); f.gi.color.set(color).multiplyScalar(.62); f.gi.emissive.set(color).multiplyScalar(.1); f.skinE = f.skin.emissive.clone(); f.giE = f.gi.emissive.clone(); f.tail.forEach(t => t.material.color.set(color)); f.zoneU.c.value.set(color); f.spot.material.color.set(color); $('player').style.setProperty('--' + s, color); for (const k of ['d', 'c']) $(k + s).style.setProperty('--c', color) }
+  function paint(s, color) { const f = F[s]; if (f.color === color) return; f.color = color; f.skin.color.set(color).lerp(new T3.Color('#ffffff'), .25); f.skin.emissive.set(color).multiplyScalar(.22); f.gi.color.set(color).multiplyScalar(.62); f.gi.emissive.set(color).multiplyScalar(.1); f.skinE = f.skin.emissive.clone(); f.giE = f.gi.emissive.clone(); f.tail.forEach(t => t.material.color.set(color)); f.zoneU.c.value.set(color); f.spot.material.color.set(color); $('arena').style.setProperty('--' + s, color); for (const k of ['d', 'c']) $(k + s).style.setProperty('--c', color) }
   // Two fighters may pick nearly the same colour. Then b gets the opposite hue, in the arena only.
   function apart(a, b) { const x = {}, y = {}, c = new T3.Color(b); new T3.Color(a).getHSL(x); c.getHSL(y); const d = Math.abs(x.h - y.h); return Math.min(d, 1 - d) < .14 ? '#' + c.setHSL((x.h + .5) % 1, Math.max(.75, y.s), cl(y.l, .5, .65)).getHexString() : b }
   const DEG = Math.PI / 180
@@ -333,8 +331,7 @@ export function arena(mid, get) {
   new ResizeObserver(resize).observe(stage)
 
   /* ---------- cards ---------- */
-  const human = w => esc(w).replace(/\bopp_/g, 'foe ').replace(/\bmy_/g, 'my ').replace(/_/g, ' ').replace(/,(?=\S)/g, ', ').replace(/&#60;=/g, '≤').replace(/&#62;=/g, '≥').replace(/==/g, 'is').replace(/!=/g, 'is not').replace(/ is true/g, '').replace(/\bmy air/g, 'I fly').replace(/\bfoe air/g, 'foe flies')
-  const title = m => (NAMES[m] || m).replace(/\b(\w)(\w*)/g, (_, a, b) => a + b.toLowerCase()), arts = {}
+  const arts = {}
   /** The art on a card is the fighter's own strike pose, drawn by the same skeleton. */
   function art(m) {
     if (arts[m]) return arts[m]; const pose = S[{ fly: 'rise' }[m] || m] || S.idle, j = joints([...pose, 0]), P = k => `${(j[k].x * 24).toFixed(1)},${(-j[k].y * 24).toFixed(1)}`, L = (...k) => `<polyline points="${k.map(P).join(' ')}"/>`, [hx, hy] = P('head').split(',').map(Number)
@@ -342,19 +339,42 @@ export function arena(mid, get) {
     const spikes = `<path class="h" d="M${hx - 9} ${hy - 2}l-7-13 8 5 0-14 7 11 7-13 1 15 9-6-6 15z"/>`
     return arts[m] = `<svg viewBox="-62 -112 124 122" aria-hidden="true"><g class="m">${mark}</g><g class="s">${L('hip', 'neck')}${L('sh2', 'e2', 'h2')}${L('hp2', 'k2', 'f2')}${L('sh1', 'e1', 'h1')}${L('hp1', 'k1', 'f1')}</g>${spikes}<circle cx="${hx}" cy="${hy}" r="9"/></svg>`
   }
-  const oldCard = (c, i, cls = '') => `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" title="${esc(tips[c.move] || '')}"><header><b>${title(c.move)}</b><i>${costs[c.move] ?? ''}</i></header>${art(c.move)}<div class="if">${c.when?.length ? c.when.map(w => `<span>${human(w)}</span>`).join('') : '<span class="any">always</span>'}</div>${c.then ? `<div class="ch y">✓ ${title(c.then)}</div>` : ''}${c.else ? `<div class="ch n">✗ ${title(c.else)}</div>` : ''}<footer>${c.name ? esc(c.name) : ''}<u>R${c.round}</u></footer></div>`
-  // A gate shows its tests in order; a move shows where the spark leaves. Matches from before the boards keep their old cards.
-  const seen = o => o ? Object.entries(o).map(([k, v]) => `${human(k)} ${/power/.test(k) ? (v + 1) * 1000 : v === true ? '✓' : v === false ? '✗' : human(String(v))}`).join(' · ') : ''
-  const card = (c, i, cls = '', take, saw) => c.if ? `<div class="cd gate ${cls}" data-i="${i}"><header><b>${c.name ? esc(c.name) : 'Gate'}</b><i>${c.at}</i></header><div class="brs">${exits(c).map(([w, go], n) => `<div class="br w${w} ${String(take) === String(w) ? 'take' : ''}" data-b="${w}"><u>${w === 'else' ? 'E' : w + 1}</u><s>${ARROW[go]}</s><span>${w === 'else' ? 'else' : (n ? 'else ' : '') + 'if ' + human(c.if[w].test)}</span></div>`).join('')}</div>${saw ? `<div class="saw">${seen(saw)}</div>` : ''}</div>`
-    : !c.at ? oldCard(c, i, cls) : `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" title="${esc(tips[c.move] || '')}"><header><b>${title(c.move)}</b><i>${costs[c.move] ?? ''}</i></header>${art(c.move)}<footer>${c.miss ? `<span class="ok">✓${ARROW[c.out]}</span><span class="ko">✗${ARROW[c.miss]}</span>` : `<span>then ${ARROW[c.out]}</span>`}<u>R${c.round}</u></footer></div>`
+  const rule = makeRules({ rules: get('/api/rules'), art, names: s => [F[s].name, F[other(s)].name] }), when = (w, saw) => /^after /.test(w) ? `<span>${esc(w)}</span>` : rule.cond(w, saw)
+  const head = c => `<header><b>${c.name && c.at ? esc(c.name) : title(c.move)}</b><i>${icon('stamina')}${rule.data?.moves[c.move]?.cost ?? ''}</i></header>`
+  const oldCard = (c, i, cls = '') => `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" data-t="card">${head(c)}${art(c.move)}<div class="if">${c.when?.length ? c.when.map(w => when(w)).join('') : '<span class="any">always</span>'}</div>${c.then ? `<div class="ch y">✓ ${title(c.then)}</div>` : ''}${c.else ? `<div class="ch n">✗ ${title(c.else)}</div>` : ''}<footer>${c.name ? esc(c.name) : ''}<u>R${c.round}</u></footer></div>`
+  // A gate shows its conditions in order; a move shows where the spark leaves. Matches from before the boards keep their old cards.
+  // take: the way the spark went. Conditions above it were false, the ones below were never looked at.
+  const branch = (c, take, saw) => exits(c).map(([w, go]) => `<div class="br w${w} ${String(take) === String(w) ? 'take' : ''}" data-b="${w}"><u>${w === 'else' ? 'E' : w + 1}</u>${w === 'else' ? '<span class="cond">else</span>' : rule.cond(c.if[w].test, take === 'else' || w <= take ? saw : null)}<s>${ARROW[go]}</s></div>`).join('')
+  const card = (c, i, cls = '', take, saw) => c.if ? `<div class="cd gate ${cls}" data-i="${i}" data-t="card" ${/show|dealt/.test(cls) ? '' : 'tabindex="0"'}><header><b>${icon('gate')}${c.name ? esc(c.name) : 'Gate'}</b><i>${c.at}</i></header><div class="brs">${branch(c, take, saw)}</div></div>`
+    : !c.at ? oldCard(c, i, cls) : `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" data-t="card" ${/show|dealt/.test(cls) ? '' : 'tabindex="0"'}>${head(c)}${art(c.move)}${rule.stats(c.move)}<footer>${c.miss ? `<span class="ok">✓${ARROW[c.out]}</span><span class="ko">✗${ARROW[c.miss]}</span>` : `<span>then ${ARROW[c.out]}</span>`}<u>R${c.round}</u></footer></div>`
+
+  /* ---------- what the rule cards say about this match ---------- */
+  function aboutCard(s, i) {
+    const deck = M?.rounds[ri]?.decks[s], c = deck?.[i]; if (!c) return null; const at = nets?.[s]?.[0], done = watched[ri] ?? -1, B = M.rounds[ri].beats.slice(0, done + 1).map(b => b[s])
+    const link = rule.link, to = way => { const j = at?.next(i, way); return j == null ? 'back to <button class="tl" data-t="start">START</button>' : `<b>${deck[j].at}</b> ${deck[j].if ? '<button class="tl" data-t="gate">Gate</button>' : `<button class="tl" data-t="move:${deck[j].move}">${title(deck[j].move)}</button>`}` }, dir = go => `<s>${ARROW[go]}</s>`
+    const foot = `<p class="why">${c.at ? `Cell ${c.at} · ` : ''}added in round ${c.round}${at && c.at && at.topOf(c.at) !== i ? ' · covered by a newer card' : ''}</p>`
+    if (c.if) { const by = {}; B.forEach(e => e.path?.forEach(q => q.card === i && (by[q.exit] = (by[q.exit] || 0) + 1))); return { icon: 'gate', title: c.name || 'Gate', html: `<p>${link('The first condition that is true decides where the spark goes. A gate costs no beat.', 'gate')}</p><ol class="ways">${exits(c).map(([w, go]) => `<li class="w${w}"><u>${w === 'else' ? 'E' : w + 1}</u><div>${w === 'else' ? 'Otherwise' : rule.cond(c.if[w].test) + `<span class="say2">If ${esc(rule.sentence(c.if[w].test, [F[s].name, F[other(s)].name]))}</span>`}<span class="to">${dir(go)} ${to(w)}${by[w] ? ` <em>taken ${by[w]}×</em>` : ''}</span></div></li>`).join('')}</ol>${foot}` } }
+    const m = rule.moveCard(c.move), on = B.filter(e => e.card === i), dmg = on.reduce((a, e) => a + (e.dmg || 0), 0); if (!c.at) return { ...m, html: m.html + (c.when?.length ? `<div class="big">${c.when.map(w => when(w)).join('')}</div>` : '') + foot }
+    return { ...m, title: c.name ? `${c.name} (${m.title})` : m.title, html: `${m.html}<ol class="ways">${c.miss ? `<li class="w0"><u>✓</u><div>It worked<span class="to">${dir(c.out)} ${to('out')}</span></div></li><li class="welse"><u>✗</u><div>It did not<span class="to">${dir(c.miss)} ${to('miss')}</span></div></li>` : `<li class="wout"><u>→</u><div>Then<span class="to">${dir(c.out)} ${to('out')}</span></div></li>`}</ol>${on.length ? `<p><b>This round so far:</b> played ${on.length}×, worked ${on.filter(e => e.worked).length}×${dmg ? `, ${dmg} damage` : ''}.</p>` : ''}${foot}` }
+  }
+  const KEYS = { prev: ['prev', 'Previous beat', 'Left arrow'], play: ['play', 'Play or pause', 'Space, or click the fight'], next: ['next', 'Next beat', 'Right arrow'], turns: ['turns', 'Turn by turn', 'Stops after every beat until you ask for the next one. T'], speed: ['speed', 'Speed', 'Up and down arrows'], sound: ['sound', 'Sound on or off', 'M'], volume: ['sound', 'Volume', ''], music: ['music', 'Music on or off', 'Effects stay on'], full: ['full', 'Full screen', 'F'] }
+  function explain(key, d, s) {
+    if (key.startsWith('key:')) { const [ic, a, b] = KEYS[key.slice(4)]; return { icon: ic, title: a, html: b ? `<p>${b}</p>` : '' } }
+    if (key === 'card') return aboutCard(s, +d.i)
+    if (key === 'beat' && d.b != null) { const i = +d.b, b = i <= (watched[ri] ?? -1) && M.rounds[ri].beats[i], hot = i > 15 ? 'overtime' : i > 11 ? 'meltdown' : ''; return { icon: 'beat', title: `Beat ${i + 1}`, html: (b ? `<ol class="ways">${SIDES.map(q => `<li><i class="dot2 ${q}"></i><div><b>${esc(F[q].name)}</b> <button class="tl" data-t="move:${b[q].move}">${title(b[q].move)}</button>${b[q].result ? ` · ${b[q].result}` : ''}${b[q].dmg ? `<span class="to">${icon('damage')} ${b[q].dmg} damage</span>` : ''}${b[q].boo ? `<span class="to">${icon('crowd')} ${rule.link(`${b[q].boo} from the crowd`, '')}</span>` : ''}</div></li>`).join('')}</ol>` : '<p>Not watched yet. Click to jump here.</p>') + (hot ? `<p>${rule.link(hot === 'overtime' ? 'Part of overtime.' : 'Part of the meltdown.', '')}</p>` : '') } }
+    if (key === 'pile') { const deck = M.rounds[ri].decks[s], under = deck.map((c, i) => [c, i]).filter(([c]) => c.at === d.x).slice(0, -1), g = rule.explain('pile', d, s); return { ...g, html: g.html + `<p>Under this one: ${under.map(([c]) => c.if ? 'a gate' : `<button class="tl" data-t="move:${c.move}">${title(c.move)}</button>`).join(', ')}.</p>` } }
+    const c = rule.explain(key, d, s), f = F[s], o = F[other(s)], now = { 'f:my_hp': f.hp, 'f:opp_hp': o.hp, 'f:my_stamina': f.st, 'f:opp_stamina': o.st, 'f:my_power': f.power + 1 + 'k', 'f:opp_power': o.power + 1 + 'k' }[key]
+    return c && now !== undefined && phase !== 'end' ? { ...c, html: `<p class="now2">Now <b>${now}</b></p>` + c.html } : c
+  }
+  dressIcons(document); const hints = tips($('arena'), explain)
 
   /* ---------- playback ---------- */
   const SPEEDS = [.25, .5, 1, 2], PACE = .5 // the fight's own clock runs at half a second per second at 1x
-  let M = null, ri = 0, bi = -1, t = 0, dur = 1.3, phase = 'wait', speed = 1, turns = false, skip = false, held = false, paused = false, last = 0, clock = 0, stop = 0, slow = 1, hitDone = false, cued = {}, tips = {}, costs = {}, shot = 0, boomed = false, tale = []
+  let M = null, ri = 0, bi = -1, t = 0, dur = 1.3, phase = 'wait', speed = 1, turns = false, skip = false, held = false, paused = false, last = 0, clock = 0, stop = 0, slow = 1, hitDone = false, cued = {}, shot = 0, boomed = false, tale = []
   let shake = 0, flash = 0, inv = 0, punch = 0, dark = 0, lines = 0, cheer = 0, bubbles = [], pops = [], timers = []
   const kickP = V3(), kickV = V3() // a spring that the blows push the camera with
   const camP = V3(0, 4, 16), camL = V3(0, 2, 0), wantP = V3(), wantL = V3()
-  get('/api/rules').then(r => { for (const k in r.moves) { tips[k] = r.moves[k].text; costs[k] = r.moves[k].cost } if (M && M.rounds[ri] && phase !== 'wait') decks(M.rounds[ri]) }).catch(() => { })
+  rule.ready.then(() => { if (M && M.rounds[ri] && phase !== 'wait') decks(M.rounds[ri]) }).catch(() => { })
   const after = (sec, fn) => timers.push({ l: sec, fn }), cue = (k, at, fn) => { if (!cued[k] && t >= at) { cued[k] = 1; fn() } }
   function pop(s, p, cls = '', color = '#fff', size = 34, life = 1) { const el = document.createElement('div'); el.className = 'pop ' + cls; el.textContent = s; el.style.color = color; $('pops').append(el); if (pops.length > 22) pops.shift().el.remove(); pops.push({ el, p: p.clone(), l: life, life, size, rot: rnd(5, -5), rise: rnd(1.5, .8) }) }
   function clear() { pops.forEach(p => p.el.remove()); pops = []; $('count').className = ''; melt = 0; timers = []; tale = []; pp.forEach(p => p.l = 0); rk.forEach(r => r.l = 0);[...rings.list, ...orbs.list, ...stars.list, ...F.a.ghosts, ...F.b.ghosts].forEach(r => { r.l = 0; r.m.visible = false }); craters.list.forEach(c => c.m.visible = false); shake = flash = inv = punch = lines = stop = 0; kickP.set(0, 0, 0); kickV.set(0, 0, 0); for (const s of SIDES) F[s].struck = F[s].buzz = 0 }
@@ -365,13 +385,13 @@ export function arena(mid, get) {
       M = await get(`/api/match/${mid}/replay`)
       for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, s === 'b' ? apart(M.a.color, M.b.color) : M.a.color); $('n' + s).textContent = M[s].name }
       document.title = M.b ? `${M.a.name} vs ${M.b.name} | The Big Cheese` : 'The Big Cheese'
-      const tabs = M.rounds.length + M.status; if ($('jump').dataset.k !== tabs) $('jump').dataset.k = tabs, $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}" aria-label="Round ${i + 1}">${i + 1}</button>`).join('') + (M.status === 'done' ? '<button data-i="end" aria-label="Finale">🧀</button>' : ''); mark()
+      const tabs = M.rounds.length + M.status; if ($('jump').dataset.k !== tabs) $('jump').dataset.k = tabs, $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}" data-t="round" aria-label="Round ${i + 1}">${i + 1}</button>`).join('') + (M.status === 'done' ? `<button data-i="end" data-t="crown" aria-label="Finale">${icon('crown')}</button>` : ''); mark()
       if (phase === 'wait') { if (M.rounds.length > ri) begin(ri); else if (M.status === 'done') ending() }
     } catch (e) { if (e.message === '404') { phase = 'missing'; return } }
     if (!M || M.status !== 'done') setTimeout(poll, 1500)
   }
   const done = {}
-  const mark = () => document.querySelectorAll('#jump button').forEach(b => { const q = M.rounds[+b.dataset.i], known = q && done[b.dataset.i]; b.classList.toggle('wa', !!known && q.winner === 'a'); b.classList.toggle('wb', !!known && q.winner === 'b'); b.classList.toggle('ko', !!known && q.ko); if (known) b.title = q.winner ? `${F[q.winner].name} won${q.ko ? ' by knockout' : ' on health'}` : 'Draw'; b.classList.toggle('on', phase === 'end' ? b.dataset.i === 'end' : phase !== 'wait' && +b.dataset.i === ri) })
+  const mark = () => document.querySelectorAll('#jump button').forEach(b => { const q = M.rounds[+b.dataset.i], known = q && done[b.dataset.i]; b.classList.toggle('wa', !!known && q.winner === 'a'); b.classList.toggle('wb', !!known && q.winner === 'b'); b.classList.toggle('ko', !!known && q.ko); b.classList.toggle('on', phase === 'end' ? b.dataset.i === 'end' : phase !== 'wait' && +b.dataset.i === ri) })
   function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, nod: 0, nodV: 0, reach: 0, sup: 0, limp: 0, lay: null, rag: { w: 0, p: null, v: {} }, yaw: s === 'a' ? 0 : Math.PI }); f.P.set(X(x), 0, 0); f.jolt.set(0, 0, 0); f.joltV.set(0, 0, 0); f.q = [...S.idle, 0]; f.v.fill(0); f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
   function begin(i) {
     ri = i; bi = -1; t = 0; skip = held = false; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
@@ -383,12 +403,12 @@ export function arena(mid, get) {
   function decks(r) {
     if (!piped(r)) { nets = null; return oldDecks(r) } nets = { a: [], b: [] }
     for (const s of SIDES) {
-      const n = new Set(r.decks[s].map(c => c.at)).size; $('d' + s).innerHTML = `<h2><span>${esc(F[s].name)}</span><span class="could" id="q${s}"></span></h2><div class="scroll"><div class="full"></div></div>`; $('c' + s).innerHTML = '<div class="hand small"></div><div class="next" id="k' + s + '"></div><div class="play"></div>'
-      nets[s] = [makeBoard($('d' + s).querySelector('.full'), r.decks[s], { html: (c, i) => card(c, i, c.round === r.round ? 'new' : '') }), makeBoard($('c' + s).querySelector('.small'), r.decks[s], { mini: true, html: (c, i) => c.if ? `<i class="gate" data-i="${i}">?</i>` : `<i class="k-${KIND[c.move]}" data-i="${i}">${art(c.move)}</i>` })]
+      const n = new Set(r.decks[s].map(c => c.at)).size; $('d' + s).innerHTML = `<h2><span>${esc(F[s].name)}</span><span class="could" id="q${s}" data-t="next"></span></h2><div class="scroll"><div class="full"></div></div>`; $('c' + s).innerHTML = '<div class="hand small"></div><div class="next" data-t="next" id="k' + s + '"></div><div class="play"></div>'
+      nets[s] = [makeBoard($('d' + s).querySelector('.full'), r.decks[s], { html: (c, i) => card(c, i, c.round === r.round ? 'new' : '') }), makeBoard($('c' + s).querySelector('.small'), r.decks[s], { mini: true, html: (c, i) => c.if ? `<i class="gate" data-i="${i}" data-t="card">${icon('gate')}</i>` : `<i class="k-${KIND[c.move]}" data-i="${i}" data-t="card">${art(c.move)}</i>` })]
       nets[s].count = n
     }
   }
-  function oldDecks(r) { for (const s of SIDES) { const n = r.decks[s].length; $('d' + s).innerHTML = `<h2><span>${esc(F[s].name)}</span><span>${n} card${n === 1 ? '' : 's'}</span></h2><div class="grid">${r.decks[s].map((c, i) => card(c, i, c.round === r.round ? 'new' : '')).join('') || '<p>No cards yet.</p>'}</div>`; $('c' + s).innerHTML = `<div class="hand">${r.decks[s].map((c, i) => `<i class="k-${KIND[c.move] || 'move'}" data-i="${i}">${art(c.move)}</i>`).join('')}</div><div class="play"></div>` } }
+  function oldDecks(r) { for (const s of SIDES) { const n = r.decks[s].length; $('d' + s).innerHTML = `<h2><span>${esc(F[s].name)}</span><span>${n} card${n === 1 ? '' : 's'}</span></h2><div class="grid">${r.decks[s].map((c, i) => card(c, i, c.round === r.round ? 'new' : '')).join('') || '<p>No cards yet.</p>'}</div>`; $('c' + s).innerHTML = `<div class="hand">${r.decks[s].map((c, i) => `<i class="k-${KIND[c.move] || 'move'}" data-i="${i}" data-t="card">${art(c.move)}</i>`).join('')}</div><div class="play"></div>` } }
   function mark1(s, e) {
     if (nets) { if (!e) { $('c' + s).querySelector('.play').innerHTML = ''; nets[s]?.forEach(n => n.paint()) } return }
     const d = $('d' + s), c = $('c' + s), i = e?.card; document.querySelectorAll(`#d${s} .hot,#c${s} .hot`).forEach(x => x.classList.remove('hot')); const slot = c.querySelector('.play'); if (!slot) return
@@ -404,7 +424,7 @@ export function arena(mid, get) {
   }
   /** Where the spark waits: the card of the last beat that was not lost to a stun, and whether that move worked. */
   function waits(s, n = bi) { const b = M.rounds[ri].beats, o = other(s); for (let k = n - 1; k >= 0; k--) { const e = b[k][s]; if (e.move === 'stunned') continue; const p = b[n]?.[s].path?.[0]; return [e.card, p?.card === e.card && e.card != null ? p.exit !== 'miss' : true] } return [null, true] }
-  const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], can = M.rounds[ri].beats[n][s].could, near = net.reach(from, worked, can), deck = M.rounds[ri].decks[s]; return { from, near, text: (can || [...near.cards]).map(i => i == null ? 'Instinct' : title(deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || 'Instinct' } }
+  const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], can = M.rounds[ri].beats[n][s].could, near = net.reach(from, worked, can), deck = M.rounds[ri].decks[s]; return { from, near, text: (can || [...near.cards]).map(i => term(i == null ? 'instinct' : deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || term('instinct') } }
   let trip = {}, tripEnd = 0
   const heat = () => phase === 'beat' || phase === 'route' ? M.rounds[ri].beats[bi]?.heat || 1 : 1
   /** The finale of a round: the last four beats count down on screen, overtime has its own banner. */
@@ -420,7 +440,7 @@ export function arena(mid, get) {
     for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; const legs = trip[s].r[0]; let at = legs.some(q => q.exit != null && !q.why) ? .14 : .05; trip[s].at = legs.map((q, i) => i ? at += HOP : at); trip[s].go = trip[s].at.slice()
       let gates = 0; legs.forEach((q, i) => { const rest = q.card == null || q.exit == null || !i ? 0 : q.why ? .1 : gates++ ? .22 : .42; if (rest) { trip[s].go[i] += rest; for (let n = i + 1; n < legs.length; n++) { trip[s].at[n] += rest; trip[s].go[n] += rest } } }); tripEnd = Math.max(tripEnd, trip[s].at.at(-1)); nets[s].forEach((n, k) => { n.paint({ near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
   }
-  const say = (s, text) => { for (const id of ['q', 'k']) { const el = $(id + s); if (el && el.textContent !== text) el.textContent = text } }
+  const say = (s, html) => { for (const id of ['q', 'k']) { const el = $(id + s); if (el && el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html } } }, term = m => `<span class="tm" data-t="move:${m}">${title(m)}</span>`
   const HOP = .06 // seconds per pipe; the spark rests on a gate long enough to read it
   function travelSpark() {
     const b = M.rounds[ri].beats[bi]
@@ -437,7 +457,7 @@ export function arena(mid, get) {
   function fight() {
     const r = M.rounds[ri]; t = 0; hitDone = false; cued = {}; tale = []; phase = 'beat'
     watched[ri] = Math.max(watched[ri] ?? -1, bi - 1)
-    if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; if (e.move === 'instinct' || e.move === 'stunned') $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${e.move === 'stunned' ? 'guard' : 'move'} show none"><header><b>${title(e.move)}</b></header>${art(e.move === 'stunned' ? 'kneel' : e.move)}<div class="if"><span class="any">${e.move === 'stunned' ? 'loses this beat' : 'no move on the route'}</span></div></div>`; say(s, e.move === 'stunned' ? 'Stunned' : 'Plays ' + title(e.move)) }
+    if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; if (e.move === 'instinct' || e.move === 'stunned') $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${e.move === 'stunned' ? 'guard' : 'move'} show none"><header><b>${title(e.move)}</b></header>${art(e.move === 'stunned' ? 'kneel' : e.move)}<div class="if"><span class="any">${e.move === 'stunned' ? 'loses this beat' : 'no move on the route'}</span></div></div>`; say(s, e.move === 'stunned' ? 'Stunned' : 'Plays ' + term(e.move)) }
     const b = r.beats[bi]; for (const s of SIDES) { const f = F[s]; f.was = f.stunned; f.ev = b[s]; f.spin = f.flip = 0; mark1(s, b[s]) } plan()
     const loud = SIDES.some(s => b[s].dmg || b[s].boo || ATT(b[s])); dur = SIDES.some(s => b[s].move === 'fondue') ? 2.7 : SIDES.some(s => b[s].dmg >= 18) ? 1.7 : SIDES.some(s => b[s].dmg || b[s].boo) ? 1.35 : loud ? 1.12 : .92
     shot = SIDES.some(s => b[s].move === 'fondue') ? 9 : Math.floor(seeded(ri * 31 + bi) * 5); if (SIDES.some(s => b[s].via === 'then')) sound.play('chain')
@@ -450,7 +470,7 @@ export function arena(mid, get) {
     const r = M.rounds[ri], n = Math.max(16, r.beats.length > 16 && (watched[ri] ?? -1) >= 15 ? 20 : 16), seen = watched[ri] ?? -1, key = [ri, n, seen, bi, phase === 'outro', phase === 'intro'].join(); if ($('track').dataset.k === key) return; $('track').dataset.k = key
     $('track').style.setProperty('--n', n); $('track').innerHTML = Array.from({ length: n }, (_, i) => {
       const b = r.beats[i], known = b && i <= seen, bar = s => known && b[s].dmg ? `<i class="${s}" style="height:${Math.min(46, 9 + b[s].dmg * .8)}%"></i>` : known && b[other(s)].boo ? `<i class="${s} crowd" style="height:${Math.min(46, 9 + b[other(s)].boo * .8)}%"></i>` : '', ko = known && r.ko && i === r.beats.length - 1, tip = known ? `Beat ${i + 1}: ${SIDES.map(s => `${F[s].name} ${title(b[s].move)}${b[s].dmg ? ' −' + b[s].dmg : ''}${b[s].boo ? ' (booed −' + b[s].boo + ')' : ''}`).join(' · ')}` : `Beat ${i + 1}`
-      return `<button data-b="${i}" class="${i === bi && phase !== 'intro' && phase !== 'outro' ? 'now' : ''} ${known ? 'seen' : ''} ${i > 11 ? 'melt' : ''} ${i > 15 ? 'extra' : ''}" ${seen >= r.beats.length - 1 && !b ? 'disabled' : ''} title="${esc(tip)}" aria-label="${esc(tip)}">${bar('a')}${bar('b')}${ko ? '<em>K.O.</em>' : ''}<u>${i + 1}</u></button>` }).join('')
+      return `<button data-b="${i}" class="${i === bi && phase !== 'intro' && phase !== 'outro' ? 'now' : ''} ${known ? 'seen' : ''} ${i > 11 ? 'melt' : ''} ${i > 15 ? 'extra' : ''}" ${seen >= r.beats.length - 1 && !b ? 'disabled' : ''} data-t="beat" aria-label="${esc(tip)}">${bar('a')}${bar('b')}${ko ? '<em>K.O.</em>' : ''}<u>${i + 1}</u></button>` }).join('')
   }
   function best(r) {
     if (nets) for (const s of SIDES) { say(s, 'Round result'); nets[s].forEach(n => n.paint()) }
@@ -475,7 +495,7 @@ export function arena(mid, get) {
   const short = s => F[s].name.length > 18 ? F[s].name.slice(0, 17) + '…' : F[s].name
   function story(b) {
     const out = []; for (const s of SIDES) {
-      const o = other(s), e = b[s], v = b[o], n = `<b class="${s}">${esc(short(s))}</b>`, m = `<b class="${o}">${esc(short(o))}</b>`, mv = title(e.move), lost = v.dmg ? '' : '', D = e.dmg ? ` <em>−${e.dmg}</em>` : ''
+      const o = other(s), e = b[s], v = b[o], n = `<b class="${s}">${esc(short(s))}</b>`, m = `<b class="${o}">${esc(short(o))}</b>`, mv = term(e.move), lost = v.dmg ? '' : '', D = e.dmg ? ` <em>−${e.dmg}</em>` : ''
       if (e.result === 'hit') { const how = e.flank && ['block', 'parry'].includes(v.move) ? ` goes around ${m}'s guard` : e.flank ? ' lands from the side' : e.dive ? ' dives in and lands' : e.move === 'grab' && ['block', 'parry'].includes(v.move) ? ' breaks the guard' : v.move === 'charge' || v.move === 'rest' ? ` punishes ${m}'s power-up` : v.result === 'stuffed' ? ` beats ${m}'s ${title(v.move)}` : v.result === 'hit' ? ' trades blows' : ' lands'; out.push(`${n} ${mv}${how}${v.splat ? ' into the wall' : ''}${D}`) }
       else if (e.result === 'blocked') out.push(`${m} shields against ${n}'s ${mv}${D}`)
       else if (e.result === 'parry') out.push(`${n} counters ${m}'s ${title(v.move)}${D}`)
@@ -702,10 +722,10 @@ export function arena(mid, get) {
     $('track').hidden = !show; if (show) {
       track()
       const prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
-      for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); pw.textContent = f.rich ? `STAMINA ${f.st} · POWER ${(f.power + 1) * 1000}` : ''; pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
+      for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); { const h = f.rich ? `<span data-t="f:my_stamina">${icon('stamina')}${f.st}</span><span data-t="f:my_power">${icon('power')}${f.power + 1}k</span>` : ''; if (pw.dataset.h !== h) { pw.dataset.h = h; pw.innerHTML = h } } pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
         const l = $('m' + s), name = phase === 'beat' && f.ev ? NAMES[f.ev.move] ?? '' : ''; if (l.textContent !== name) l.textContent = name; if (name) place(l, V3(f.P.x, f.P.y - .35, f.P.z + .5), -50); const b = bubbles.find(q => q.s === s), u = $('u' + s), on = phase === 'intro' && b && (s === 'a' ? t < 1.35 : t >= 1.35 && t < 2.7); u.hidden = !on; if (on) { if (u.textContent !== b.text) u.textContent = b.text; place(u, V3(f.P.x + f.face * 1.6, 3.5, 0), -50) } }
       const la = $('ma'), lb = $('mb'); if (la.textContent && lb.textContent) { const p = la.getBoundingClientRect(), q = lb.getBoundingClientRect(), left = p.left <= q.left, over = (left ? p.right - q.left : q.right - p.left) + 10; if (over > 0 && Math.abs(p.top - q.top) < p.height) { la.style.transform = `translateX(${(left ? -over : over) / 2}px) ` + la.style.transform; lb.style.transform = `translateX(${(left ? over : -over) / 2}px) ` + lb.style.transform } }
-      $('rn').textContent = 'ROUND ' + r.round; stage.classList.toggle('hot', heat() > 1); $('bt').textContent = fighting ? bi > 15 ? `overtime ${bi - 15} / 4 · ×${heat()}` : heat() > 1 ? `beat ${bi + 1} / 16 · ×${heat()}` : `beat ${bi + 1} / 16` : SCENES[ri % 6].name; $('pr').textContent = `${r.prize} wedge${r.prize > 1 ? 's' : ''} at stake`
+      $('rn').textContent = 'ROUND ' + r.round; stage.classList.toggle('hot', heat() > 1); $('bt').textContent = fighting ? bi > 15 ? `overtime ${bi - 15} / 4 · ×${heat()}` : heat() > 1 ? `beat ${bi + 1} / 16 · ×${heat()}` : `beat ${bi + 1} / 16` : SCENES[ri % 6].name; $('bt').dataset.t = fighting ? bi > 15 ? 'overtime' : heat() > 1 ? 'meltdown' : 'beat' : 'round'; $('pr').textContent = `${r.prize} wedge${r.prize > 1 ? 's' : ''} at stake`
       if (phase === 'intro') { const s = t < 1.35 ? 'a' : 'b'; line(t < 2.7 ? F[s].name : 'FIGHT!'); put('deal', t < 2.7 ? r.decks[s].map((c, i) => [c, i]).filter(([c]) => c.round === r.round).map(([c, i]) => card(c, i, 'dealt')).join('') || '<p>passes: no new cards</p>' : ''); $('deal').dataset.s = s } else if (phase === 'outro') { const n = r.prize + r.bonus; if (!r.ko && t < 1.5) line('TIME!', `${r.hp[0]} HP against ${r.hp[1]} HP`); else line(r.winner ? `${F[r.winner].name} takes the round` : 'Draw', r.winner ? `${r.ko ? '' : `${Math.max(...r.hp)} to ${Math.min(...r.hp)} HP · `}+${n} cheese wedge${n > 1 ? 's' : ''}${r.bonus ? ' (K.O. bonus)' : ''}` : ri === 5 ? 'Nobody gets the wedges' : 'Wedges carry over') }
     } else if (phase === 'missing') line('No such fight', 'This match does not exist.'); else if (!M) { if (renderer) line('Loading', 'Warming up the fondue') }
     else if (phase === 'wait') M.b ? line(`Round ${M.round}: decks are cooking`, SIDES.map(s => `${M[s].name}: ${M[s].ready ? 'locked in' : 'choosing cards'}`).join(' · ')) : line('Waiting for a rival', `${M.a.name} is warming up`)
@@ -747,7 +767,7 @@ export function arena(mid, get) {
 
   /* ---------- controls ---------- */
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } }
-  const pause = v => { paused = v; $('player').classList.toggle('paused', v); $('pp').setAttribute('aria-label', v ? 'Play' : 'Pause'); $('pp').textContent = v ? '▶' : '❚❚'; if (v) { sound.aura(0); sound.crowd(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') { sound.music(ri + 1); countHeat() } }
+  const pause = v => { paused = v; $('player').classList.toggle('paused', v); $('pp').setAttribute('aria-label', v ? 'Play' : 'Pause'); $('pp').innerHTML = icon(v ? 'play' : 'pause'); $('pp').dataset.x = v ? 'Play' : 'Pause'; if (v) { sound.aura(0); sound.crowd(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') { sound.music(ri + 1); countHeat() } }
   const countHeat = () => { const h = heat(); if (h > 1) sound.heat(bi > 15 ? 5 : bi - 11) }
   const setSpeed = v => { speed = v; keep('pace', v); $('spd').querySelectorAll('button').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }) }
   const setTurns = v => { turns = v; skip = false; keep('turns', v ? 1 : 0); $('tbt').classList.toggle('on', v); $('tbt').setAttribute('aria-pressed', v) }
@@ -759,14 +779,14 @@ export function arena(mid, get) {
   }
   const back = () => { if (phase === 'end') return goTo(M.rounds.length - 1, 99); goTo(ri, phase === 'outro' ? M.rounds[ri].beats.length - 1 : phase === 'intro' ? -1 : t > .75 && phase === 'beat' ? bi : bi - 1) }
   const ahead = () => { if (turns && !paused && phase !== 'end' && phase !== 'intro') return nextTurn(); if (phase === 'end') return; goTo(ri, phase === 'intro' ? 0 : phase === 'outro' ? 99 : bi + 1) }
-  const flashIcon = v => { const el = $('blink'); el.textContent = v ? '❚❚' : '▶'; el.className = ''; void el.offsetWidth; el.className = 'go' }
+  const flashIcon = v => { const el = $('blink'); el.innerHTML = icon(v ? 'pause' : 'play'); el.className = ''; void el.offsetWidth; el.className = 'go' }
   const toggle = () => { if (held) return nextTurn(); pause(!paused); flashIcon(paused) }
   $('pp').onclick = toggle; $('pv').onclick = back; $('nx').onclick = ahead; $('cv').onclick = toggle
   $('spd').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v) }; $('tbt').onclick = () => setTurns(!turns)
   setSpeed(SPEEDS.includes(+keep('pace')) ? +keep('pace') : 1); setTurns(keep('turns') === '1')
   $('track').onclick = e => { const b = e.target.closest('button'); if (b && M.rounds[ri].beats[+b.dataset.b]) goTo(ri, +b.dataset.b) }
   $('jump').onclick = e => { const b = e.target.closest('button'); if (!b) return; line(''); b.dataset.i === 'end' ? ending() : begin(+b.dataset.i); pause(false) }
-  const label = () => { const live = sound.on && sound.running; $('snd').textContent = live ? '🔊' : '🔇'; $('snd').title = live ? 'Mute (M)' : 'Turn sound on (M)'; $('snd').setAttribute('aria-label', $('snd').title); $('snd').classList.toggle('on', live); $('tap').hidden = !sound.on || live; $('mus').classList.toggle('on', sound.songs); $('mus').setAttribute('aria-pressed', sound.songs); $('vol').value = sound.volume }
+  const label = () => { const live = sound.on && sound.running; $('snd').innerHTML = icon(live ? 'sound' : 'mute'); $('snd').setAttribute('aria-label', live ? 'Mute' : 'Turn sound on'); $('snd').classList.toggle('on', live); $('tap').hidden = !sound.on || live; $('mus').classList.toggle('on', sound.songs); $('mus').setAttribute('aria-pressed', sound.songs); $('vol').value = sound.volume }
   const mute = async () => { await sound.set(!sound.running); label() }
   $('snd').onclick = e => { e.stopPropagation(); mute() }; $('mus').onclick = () => { sound.setMusic(!sound.songs); label() }; $('vol').oninput = e => sound.setVolume(+e.target.value)
   const wake = async e => { if (e.target?.id === 'snd') return; if (sound.on && !sound.running) { await sound.unlock(); label() } }; addEventListener('pointerdown', wake); addEventListener('keydown', wake); label(); sound.unlock().then(label); setTimeout(label, 600)

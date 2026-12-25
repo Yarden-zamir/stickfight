@@ -7,8 +7,8 @@ const spot = at => [at.charCodeAt(0) - 65, +at[1] - 1], name = (x, y) => String.
 export function makeBoard(el, deck, { mini = false, html }) {
   const top = {}; deck.forEach((c, i) => top[c.at] = i)                       // later cards cover earlier ones
   const depth = {}; deck.forEach(c => depth[c.at] = (depth[c.at] || 0) + 1)
-  let h = ''; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const at = name(x, y), i = top[at]; h += `<div class="cell ${i == null ? 'empty' : ''}" data-at="${at}">${i == null ? mini ? '' : `<em>${at}</em>` : html(deck[i], i)}${!mini && depth[at] > 1 ? `<span class="pile" title="${depth[at] - 1} covered">+${depth[at] - 1}</span>` : ''}</div>` }
-  el.classList.add('pipes'); el.classList.toggle('mini', mini); el.innerHTML = h + '<svg class="net" aria-hidden="true"></svg><div class="start">START</div><div class="spark"></div>'
+  let h = ''; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const at = name(x, y), i = top[at]; h += `<div class="cell ${i == null ? 'empty' : ''}" data-at="${at}">${i == null ? mini ? '' : `<em>${at}</em>` : html(deck[i], i)}${!mini && depth[at] > 1 ? `<span class="pile" data-t="pile" data-x="${at}">+${depth[at] - 1}</span>` : ''}</div>` }
+  el.classList.add('pipes'); el.classList.toggle('mini', mini); el.innerHTML = h + '<svg class="net" aria-hidden="true"></svg><div class="start" data-t="start">START</div><div class="spark"></div>'
   const cells = [...el.querySelectorAll('.cell')], net = el.querySelector('.net'), spark = el.querySelector('.spark'), startEl = el.querySelector('.start'), at = i => { const [x, y] = spot(deck[i].at), c = cells[y * COLS + x]; return { x: c.offsetLeft + c.offsetWidth / 2, y: c.offsetTop + c.offsetHeight / 2, w: c.offsetWidth / 2, h: c.offsetHeight / 2 } }
   const next = (i, way) => { const go = way === 'else' || typeof way !== 'number' ? deck[i][way] : deck[i].if[way].go, [x, y] = spot(deck[i].at), [dx, dy] = SIDES[go]; return top[name(x + dx, y + dy)] }
   let pipe = {}, home = [0, 0], rest = null // rest: the card under the spark, so that it stays there when the board changes size
@@ -24,7 +24,7 @@ export function makeBoard(el, deck, { mini = false, html }) {
       const a = [c.x + p.dx * c.w + (p.dy ? off : 0), c.y + p.dy * c.h + (p.dx ? off : 0)]; let len = gx; if (p.j != null) { const d = at(p.j); len = p.dx ? Math.abs(d.x - c.x) - d.w - c.w : Math.abs(d.y - c.y) - d.h - c.h } else len = inside ? (mini ? 6 : 12) : (mini ? 4 : 9)
       const b = [a[0] + p.dx * len, a[1] + p.dy * len], lone = p.way === 'out' && !deck[p.i].miss, col = PIPE[lone ? 'plain' : p.way], tip = 7 * k, q = [b[0] - p.dx * tip, b[1] - p.dy * tip], id = p.i + '-' + p.way; pipe[id] = [a, b]
       const head = `M${b}L${[q[0] - p.dy * tip - p.dx * tip * .3, q[1] - p.dx * tip - p.dy * tip * .3]}L${[q[0] + p.dy * tip - p.dx * tip * .3, q[1] + p.dx * tip - p.dy * tip * .3]}z`, m = [(a[0] + b[0]) / 2 - p.dx * 3, (a[1] + b[1]) / 2 - p.dy * 3], tag = { out: '✓', miss: '✗', else: 'E' }[p.way] ?? p.way + 1
-      out += `<g class="pg" data-k="${id}"><path d="M${a}L${p.j != null ? q : b}" stroke="#0b0712" stroke-width="${13 * k}" stroke-linecap="round"/><path d="M${a}L${p.j != null ? q : b}" stroke="${col}" stroke-width="${6.5 * k}" ${p.j == null ? `stroke-dasharray="${3 * k} ${3 * k}"` : ''}/>${p.j != null ? `<path d="${head}" fill="${col}" stroke="#0b0712" stroke-width="${2 * k}"/>` : ''}${!mini && !lone ? `<circle cx="${m[0]}" cy="${m[1]}" r="8" fill="${col}" stroke="#0b0712" stroke-width="2"/><text x="${m[0]}" y="${m[1] + 3.8}">${tag}</text>` : ''}</g>`
+      out += `<g class="pg" data-k="${id}" ${mini ? '' : 'data-t="pipe"'}><path d="M${a}L${p.j != null ? q : b}" stroke="#0b0712" stroke-width="${13 * k}" stroke-linecap="round"/><path d="M${a}L${p.j != null ? q : b}" stroke="${col}" stroke-width="${6.5 * k}" ${p.j == null ? `stroke-dasharray="${3 * k} ${3 * k}"` : ''}/>${p.j != null ? `<path d="${head}" fill="${col}" stroke="#0b0712" stroke-width="${2 * k}"/>` : ''}${!mini && !lone ? `<circle cx="${m[0]}" cy="${m[1]}" r="8" fill="${col}" stroke="#0b0712" stroke-width="2"/><text x="${m[0]}" y="${m[1] + 3.8}">${tag}</text>` : ''}</g>`
     }); net.innerHTML = out; go(rest == null ? home : mid(rest))
   }
   const go = p => { spark.style.transform = `translate(${p[0]}px,${p[1]}px)`; const box = el.parentElement; if (!mini && box.scrollWidth > box.clientWidth + 4) box.scrollLeft += (p[0] - box.clientWidth / 2 - box.scrollLeft) * .12 }
@@ -46,5 +46,5 @@ export function makeBoard(el, deck, { mini = false, html }) {
     el.querySelectorAll('.pg').forEach(g => { g.classList.toggle('on', pipes.has(g.dataset.k) || g.dataset.k === 's' && pipes.has('s')); g.classList.toggle('may', !!near?.pipes.has(g.dataset.k)) })
   }
   new ResizeObserver(lay).observe(el); lay()
-  return { lay, go, mid, reach, route, paint, deck, el, get home() { return home }, reset() { go(home); paint() } }
+  return { next, topOf: c => top[c], lay, go, mid, reach, route, paint, deck, el, get home() { return home }, reset() { go(home); paint() } }
 }
