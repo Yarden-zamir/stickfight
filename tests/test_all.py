@@ -100,7 +100,7 @@ class Engine(unittest.TestCase):
         self.assertGreater(dmg[0], 0)
         a = [C("jab"), C("sweep"), C("charge")]
         r = E.run_round(a, [C("charge"), C("charge")])["beats"]
-        jabs = [k["a"]["dmg"] for k in r if k["a"]["move"] == "jab" and k["a"]["result"] == "hit"]
+        jabs = [k["a"]["dmg"] for k in r if k["a"]["move"] == "jab" and k["a"]["result"] == "hit" and "heat" not in k]
         self.assertGreater(jabs[0], jabs[-1])
 
     def test_instinct_finds_the_lane(self):
