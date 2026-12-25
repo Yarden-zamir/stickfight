@@ -312,6 +312,7 @@ class Api(unittest.TestCase):
             text = f.read().decode()
         self.assertIn(self.url + "/llms.txt", text)
         self.assertNotIn("{{", text)
+        self.assertLess(len((Path(S.HERE) / "static" / "prompt.txt").read_text()), 600)  # the rules live in llms.txt, not here
         # The README shows the same prompt, with the public address.
         self.assertIn(S.prompt("stickfight.yarden-zamir.com").strip(), (Path(S.HERE) / "README.md").read_text())
 
