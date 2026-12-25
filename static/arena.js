@@ -9,7 +9,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 const HEFT = { jab: .2, scrap: .4, sweep: .35, kick: .55, jump_kick: .65, uppercut: .9, grab: .7 } // how heavy a swing sounds, whatever comes of it
 const GOLD = '#ffd23f', MELEE = ['scrap', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab'], TOUCH = ['hit', 'blocked', 'parried']
 const LZ = 2.3, FLY = 3.3, PIV = 1.5 // lane width, flying height, height of the hips that spins and flips turn around
-const WORDS = ['BRIE-TAL!', 'GOUDA HIT!', 'CHEDDARED!', 'FETA-LITY!', 'GRATED!', 'CURDLED!', 'SHREDDED!', 'MELTDOWN!']
+const WORDS = ['KABOOM!', 'GOUDA HIT!', 'CRUSHING!', 'FETA-LITY!', 'WHAM!', 'OBLITERATED!', 'BRIE-TAL!', 'MASSIVE!']
 const SCENES = [
   { name: 'Cheese Cellar', sky: ['#170a26', '#a8431f', '#ff9f45'], ground: '#7a4a2a', spot: '#54301b', kind: 'cheese', fog: '#7a3320', sun: '#ffc27a', fill: '#6a3a8a' },
   { name: 'Rooftop', sky: ['#050a24', '#2a3f9a', '#ff5f9e'], ground: '#3b4266', spot: '#262b47', kind: 'tiles', fog: '#26307a', sun: '#a9c4ff', fill: '#ff4f9a' },
@@ -483,7 +483,7 @@ export function arena(mid, get) {
     const W = stage.clientWidth, H = stage.clientHeight, bodies = SIDES.map(s => outline(F[s])), near = [Math.min(210, W * .4) / W, 60 / H * 2], used = squeaks.map(q => { const p = spot(q.seat); return [p.x, p.y] }), roof = 1 - ($('hud').offsetHeight + 46) / H * 2
     const free = mice.seats.filter(q => { if (q.sign || side && q.team !== side) return false; const p = spot(q), x = p.x, y = p.y; return p.z < 1 && Math.abs(x) < (y < .1 ? .5 : .82) && y < roof && y > -.35 && bodies.every(h => x + near[0] < h.l || x - near[0] > h.r || y - .02 > h.t) && used.every(h => Math.abs(h[0] - x) > near[0] * 2.1 || Math.abs(h[1] - y) > near[1] * 1.7) }); return free.length ? free[Math.floor(u * free.length)] : side ? seatFor(null, u) : null
   }
-  function squeak(text, side, u, life = 1.7) { let seat = seatFor(side, u), top = false; if (!seat) { if (stage.clientWidth > 700) return false; seat = mice.seats[88 + Math.floor(u * 5) * 3 - 6]; top = true } /* a phone has no free spot beside the fighters: then it comes from above their heads */ if (stage.clientWidth <= 700) { squeaks.forEach(q => q.el.remove()); squeaks = [] } const el = document.createElement('div'); el.className = 'squeak'; el.textContent = text; $('pops').before(el); seat.talk = .7; squeaks.push({ el, seat, side, u, top, l: life * Math.max(1, speed), life: life * Math.max(1, speed) }); return true }
+  function squeak(text, side, u, life = 1.7) { let seat = seatFor(side, u), top = false; if (!seat) { if (stage.clientWidth > 700) return false; seat = mice.seats[55 + Math.floor(u * 3) * 3]; top = true } /* a phone has no free spot beside the fighters: then it comes from above their heads */ if (stage.clientWidth <= 700) { squeaks.forEach(q => q.el.remove()); squeaks = [] } const el = document.createElement('div'); el.className = 'squeak'; el.textContent = text; $('pops').before(el); seat.talk = .7; squeaks.push({ el, seat, side, u, top, l: life * Math.max(1, speed), life: life * Math.max(1, speed) }); return true }
   const hushMice = () => { squeaks.forEach(q => q.el.remove()); squeaks = []; quiet = 0 }
   /** Picks what is worth shouting about after beat i. Big moments always, small ones now and then, never two beats of small talk in a row. */
   function chatter(i) {
@@ -686,7 +686,7 @@ export function arena(mid, get) {
       else if ((e.move === 'charge' || e.move === 'rest') && !v.dmg) out.push(`${n} powers up`)
       else if (e.move === 'fly' && e.air) out.push(`${n} takes to the sky`)
       if (e.boo) out.push(`The crowd pelts ${n} for stalling${booed(bi, s, e.boo)}`)
-      if (!e.boo && mood(M.rounds[ri], bi, s).level === 3) out.push(`Last warning for ${n}: attack or get cheesed`)
+      if (!e.boo && mood(M.rounds[ri], bi, s).level === 3) out.push(`Last warning for ${n}: attack, or the crowd throws`)
       if (e.limit) out.push(`${n} breaks the limit!`)
     } if (!out.length) out.push(SIDES.map(s => `<b class="${s}">${esc(short(s))}</b> ${title(b[s].move)}`).join(' · ')); return out.slice(0, 3)
   }
@@ -737,7 +737,7 @@ export function arena(mid, get) {
   /** Small numbers per hit, which stay in a fan, and one total at the end. */
   function numbers(c, op, top) {
     op.combo = c.i ? op.combo + 1 : 1; const many = c.of > 1 || c.kind === 'slam', x = many && !c.last ? ((c.i % 3) - 1) * .75 : 0; pop('−' + c.n, V3(top.x + x, top.y - (many && !c.last ? .5 : 0), top.z), 'dmg', c.kind === 'block' ? '#bfe6ff' : c.kind === 'boo' ? GOLD : '#fff', many && !c.last ? 26 : 34 + Math.min(40, c.n), many && !c.last ? .55 : 1)
-    if (c.last && many && c.kind !== 'boo' && c.kind !== 'slam') pop(`${c.of} HITS · ${c.total}`, V3(top.x, top.y + 1, top.z), 'word', c.kind === 'block' ? '#bfe6ff' : GOLD, 34, 1.1); if (c.last && c.kind === 'hit' && c.total >= 18) pop(WORDS[(bi + ri + c.total) % 8], V3(top.x, top.y + 1.7, top.z), 'word', GOLD, 54, 1.2); if (c.last && c.kind === 'boo') pop(['BOO!', 'CHEESED!', 'SPLAT!'][(bi + ri) % 3], V3(top.x, top.y + 1, top.z), 'word', GOLD, 44, 1.1)
+    if (c.last && many && c.kind !== 'boo' && c.kind !== 'slam') pop(`${c.of} HITS · ${c.total}`, V3(top.x, top.y + 1, top.z), 'word', c.kind === 'block' ? '#bfe6ff' : GOLD, 34, 1.1); if (c.last && c.kind === 'hit' && c.total >= 18) pop(WORDS[(bi + ri + c.total) % 8], V3(top.x, top.y + 1.7, top.z), 'word', GOLD, 54, 1.2); if (c.last && c.kind === 'boo') pop(['BOO!', 'SPLAT!', 'BOO!'][(bi + ri) % 3], V3(top.x, top.y + 1, top.z), 'word', GOLD, 44, 1.1)
     const e = F[c.by]?.ev; if (c.last && c.kind === 'hit' && e) { if (e.flank) pop('FLANKED', V3(top.x, top.y + 2.4, top.z), 'word', '#9ff', 32); if (e.dive) pop('DIVE!', V3(top.x, top.y + 2.4, top.z), 'word', '#9ff', 32) }
   }
   function missedIt(c, me, op, top) { const res = me.ev.result; if (res === 'dodged') { pop('VANISHED!', top, '', '#bfffd5', 30); sound.play('vanish') } else if (op.ev.result === 'slipped') { pop('SLIPPED!', top, '', '#bfffd5', 30); sound.play('vanish') } else pop('miss', V3(me.P.x, me.P.y + 3.6, me.P.z), '', '#ffffffb0', 22) }
