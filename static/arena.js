@@ -376,7 +376,7 @@ export function arena(mid, get) {
   function begin(i) {
     ri = i; bi = -1; t = 0; skip = held = false; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
     for (const s of SIDES) { reset(s, s === 'a' ? 4 : 8); Object.assign(F[s], { hp: 100, st: 4, power: r.beats[0]?.[s].power == null ? 0 : i, rich: r.beats[0]?.[s].power != null }); if (r.taunts[s]) bubbles.push({ s, text: r.taunts[s] }) }
-    decks(r); mark(); sound.music(paused ? 0 : i + 1); sound.play('gong')
+    decks(r); mark(); sound.music(paused ? 0 : i + 1); sound.heat(0); sound.energy(0); sound.play('gong')
   }
   const piped = r => ['a', 'b'].some(s => r.decks[s].some(c => c.at)) || !!r.beats[0]?.a.path
   let nets = null
@@ -399,7 +399,7 @@ export function arena(mid, get) {
   const ATT = e => ['hit', 'blocked', 'parried', 'dodged', 'stuffed', 'whiff'].includes(e.result), melee = e => MELEE.includes(e.move), touch = e => melee(e) && TOUCH.includes(e.result)
   function next() {
     const r = M.rounds[ri]; bi++; t = 0; skip = held = false; hitDone = false; slow = 1; cued = {}; tale = []
-    if (bi >= r.beats.length) { phase = 'outro'; dur = 1; mark1('a'); mark1('b'); best(r); done[ri] = 1; mark(); for (const s of SIDES) { const f = F[s]; f.ev = null; f.spin = f.flip = 0 } sound.heat(0); if (r.ko) sound.play('cheer'); else { sound.music(0); sound.play('decision'); after(1.55, () => { sound.play(r.winner ? 'cheer' : 'gong') }) } if (r.winner) for (let i = 0; i < r.prize + r.bonus; i++) after((r.ko ? .3 : 1.7) + i * .16, () => { sound.play('wedge'); burst(V3(F[r.winner].P.x, 5, 0), 16, [GOLD, '#ff9f1c'], 5) }); return }
+    if (bi >= r.beats.length) { phase = 'outro'; dur = 1; mark1('a'); mark1('b'); best(r); done[ri] = 1; mark(); for (const s of SIDES) { const f = F[s]; f.ev = null; f.spin = f.flip = 0 } sound.heat(0); if (r.ko) sound.play('cheer'); else { sound.music(0); sound.play('decision'); after(1.55, () => { sound.play(r.winner ? 'cheer' : 'gong') }) } if (r.winner) for (let i = 0; i < r.prize + r.bonus; i++) after((r.ko ? .3 : 1.7) + i * .16, () => { sound.play('wedge', i); burst(V3(F[r.winner].P.x, 5, 0), 16, [GOLD, '#ff9f1c'], 5) }); return }
     if (nets) { for (const s of SIDES) { F[s].ev = null; F[s].spin = F[s].flip = 0 } ways(); tripEnd = Math.max(tripEnd, countdown()); return } fight()
   }
   /** Where the spark waits: the card of the last beat that was not lost to a stun, and whether that move worked. */
@@ -409,10 +409,11 @@ export function arena(mid, get) {
   const heat = () => phase === 'beat' || phase === 'route' ? M.rounds[ri].beats[bi]?.heat || 1 : 1
   /** The finale of a round: the last four beats count down on screen, overtime has its own banner. */
   function countdown() {
-    const n = bi + 1, h = heat(); if (h <= 1) { sound.heat(0); return 0 } const over = n > 16, left = 17 - n, first = n === 13 || n === 17
+    const n = bi + 1, h = heat(), low = Math.min(F.a.hp, F.b.hp); sound.energy(low < 30 ? 3 : low < 65 ? 2 : bi > 1 ? 1 : 0); if (h <= 1) { sound.heat(0); return 0 } const over = n > 16, left = 17 - n, first = n === 13 || n === 17
     $('count').innerHTML = over ? `<small>${first ? 'Nobody fell' : 'Still standing'}</small><b class="ot">OVERTIME</b><i>damage ×${h}</i>` : `<small>${first ? 'MELTDOWN' : left === 1 ? 'Last beat' : 'Finish it'}</small><b>${left}</b><i>damage ×${h}</i>`
-    $('count').className = ''; void $('count').offsetWidth; $('count').className = first ? 'go long' : 'go'; sound.heat(over ? 4 : 5 - left); if (first) sound.play(over ? 'overtime' : 'alarm'); else sound.play('count', over ? 4 : 4 - left); cheer = Math.max(cheer, .9); if (!calm) { shake = Math.max(shake, first ? .4 : .18); punch = Math.max(punch, .4) }
-    return first ? 1.7 : .85
+    const wait = paused ? 0 : sound.strike(over ? 5 : 5 - left, first), later = wait * speed * PACE // the number appears on the strike
+    $('count').className = ''; $('count').style.animationDelay = wait.toFixed(3) + 's'; void $('count').offsetWidth; $('count').className = first ? 'go long' : 'go'; after(later, () => { cheer = Math.max(cheer, .6); if (!calm) { shake = Math.max(shake, first ? .4 : .18); punch = Math.max(punch, .4) } })
+    return later + (first ? 1.7 : .85)
   }
   function ways() { // The sparks run through the pipes before the blow: gates first, then the move.
     phase = 'route'; t = 0; tripEnd = Math.max(0, ...SIDES.map(s => F[s].lay != null && !F[s].stunned && F[s].hp > 0 ? .78 - F[s].lay : 0)); const b = M.rounds[ri].beats[bi]
@@ -496,7 +497,7 @@ export function arena(mid, get) {
     const bigHit = h >= .59, floor = V3(p.x, .1, p.z), n = Math.round(8 + h * 34); burst(p, n, [color, '#ffffff', GOLD], 9 + h * 12); spray(p, d, Math.round(4 + h * 15), ['#ffffff', color, GOLD], 11 + h * 17); star(p, color, 1.1 + h * 2.3, .07 + h * .05); if (h > .35) orb(p, color, 1 + h * 3, .24 + h * .2); ring(p, '#ffffff', 1.4 + h * 4.4, { life: .24 + h * .24 }); if (p.y < 3 && h > .3) ring(p, color, 1.5 + h * 8.5, { flat: true, life: .35 + h * .35 })
     if (p.y < 3.4) { debris(floor, Math.round(h * 26), 3 + h * 7); if (bigHit) crater(p.x, .8 + h * 1.6, p.z); if (h > .45 && !calm) for (let i = 0; i < 18; i++) { const a = rnd(TAU), v = 3 + h * 6; spark(V3(p.x, .15, p.z), V3(Math.cos(a) * v, rnd(1.2, .2), Math.sin(a) * v), '#c9b79d', rnd(.8, .35), rnd(.7, .35), 0, 3.4) } }
     shake = Math.max(shake, .08 + h * .72); stop = Math.max(stop, .045 + h * .15); punch = Math.max(punch, .15 + h); if (!calm) kickV.addScaledVector(d, 5 + h * 26); if (bigHit) { inv = .05; flash = Math.max(flash, .1 + h * .15); lines = h }
-    flashLight.position.copy(p); flashLight.position.z += 4; flashLight.color.set(color); flashLight.intensity = 10 + h * 38; cheer = Math.max(cheer, .3 + h); sound.play('impact', { move, h, side }, panOf(p)); if (h > .78) after(.1, () => sound.play('ooh'))
+    flashLight.position.copy(p); flashLight.position.z += 4; flashLight.color.set(color); flashLight.intensity = 10 + h * 38; cheer = Math.max(cheer, .3 + h); sound.play('impact', { move, h, side }, panOf(p)); if (h > .78) after(.36, () => sound.play('ooh'))
   }
   /** Pushes a body: the direction and the place of the blow decide how it folds. */
   function react(f, o, move, power) {
@@ -732,7 +733,7 @@ export function arena(mid, get) {
     simulate(dt); view(real)
     for (const p of pops) { p.p.y += p.rise * dt; p.l -= dt } pops = pops.filter(p => p.l > 0 || p.el.remove())
     shake *= Math.exp(-6.5 * real); flash *= Math.exp(-9 * real); inv -= real; punch *= Math.exp(-5 * real); lines *= Math.exp(-4.5 * real); cheer *= Math.exp(-1.6 * real); flashLight.intensity *= Math.exp(-9 * real)
-    sound.crowd(paused ? 0 : .25 + cheer * .7 + melt * .6); sound.aura(paused || phase === 'wait' ? 0 : cl((F.a.glow + F.b.glow) / 2.2))
+    sound.crowd(paused ? 0 : .25 + cheer * .7); sound.aura(paused || phase === 'wait' ? 0 : cl((F.a.glow + F.b.glow) / 2.2))
   }
   function draw() {
     if (!renderer) return; const p = pv.copy(camL).project(camera); FX.c.value.set(cl(p.x * .5 + .5), cl(p.y * .5 + .5)); FX.blur.value = calm ? 0 : cl(punch * .13, 0, .2); FX.ca.value = calm ? 0 : cl(punch * .014 + shake * .006, 0, .02); FX.inv.value = inv > 0 && !calm ? 1 : 0; FX.flash.value = flash * .4; FX.lines.value = cl(lines); composer.render()
@@ -747,7 +748,7 @@ export function arena(mid, get) {
   /* ---------- controls ---------- */
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } }
   const pause = v => { paused = v; $('player').classList.toggle('paused', v); $('pp').setAttribute('aria-label', v ? 'Play' : 'Pause'); $('pp').textContent = v ? '▶' : '❚❚'; if (v) { sound.aura(0); sound.crowd(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') { sound.music(ri + 1); countHeat() } }
-  const countHeat = () => { const h = heat(); if (h > 1) sound.heat(bi > 15 ? 4 : bi - 11) }
+  const countHeat = () => { const h = heat(); if (h > 1) sound.heat(bi > 15 ? 5 : bi - 11) }
   const setSpeed = v => { speed = v; keep('pace', v); $('spd').querySelectorAll('button').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }) }
   const setTurns = v => { turns = v; skip = false; keep('turns', v ? 1 : 0); $('tbt').classList.toggle('on', v); $('tbt').setAttribute('aria-pressed', v) }
   const nextTurn = () => { if (paused) pause(false); skip = true } // Asked early: this turn finishes and the next one follows.
@@ -780,9 +781,9 @@ export function arena(mid, get) {
   })
   function seek(r, b, to) { // Show one beat of one round. Also used to check single frames.
     if (r === 'end') { ending(); while (t < to) step(1 / 60); hud(); return draw() }
-    begin(r); clear(); line(''); const beats = M.rounds[r].beats
+    sound.hush = true; begin(r); clear(); line(''); const beats = M.rounds[r].beats
     if (b) for (const s of SIDES) { const f = F[s], q = beats[b - 1][s]; reset(s, q.x); Object.assign(f, { hp: q.hp, st: q.st, power: q.power ?? 0, z: q.z || 0, fly: !!q.air, stunned: q.stunned, limit: beats.slice(0, b).some(k => k[s].limit) }); f.P.set(X(q.x), q.air ? FLY : 0, (q.z || 0) * LZ); f.q = [...(q.stunned ? S.down : q.air ? S.hover : S.idle), 0]; if (q.stunned) f.lay = 0 }
-    bi = b - 1; next(); if (phase === 'route') { t = 99; travelSpark(); fight() } view(1); let n = 0; while (t < to && bi === b && n++ < 600) step(1 / 60); hud(); draw()
+    bi = b - 1; next(); if (phase === 'route') { t = 99; travelSpark(); fight() } view(1); let n = 0; while (t < to && bi === b && n++ < 600) step(1 / 60); sound.hush = false; hud(); draw()
   }
   window.__arena = { route: (r, b, sec) => { seek(r, b, .01); bi = b - 1; next(); while (phase === 'route' && t < sec) step(1 / 60); hud(); draw() }, seek, pause, step, draw, joints: s => { const o = {}; for (const k in F[s].j) o[k] = world(F[s], k).toArray(); return o }, state: () => ({ camera: camera.position.toArray(), held, speed, turns, phase, ri, bi, t, quality, bloom: bloom?.enabled, beats: M?.rounds[ri]?.beats.length }), info: () => renderer?.info.render }
   setScene(0); resize(); poll(); requestAnimationFrame(frame)
