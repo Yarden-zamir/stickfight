@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import engine as E
 import grid as G
+import lab as L
 
 HERE = Path(__file__).parent
 DATA = Path(os.environ.get("CHEESE_DATA", HERE / "data"))
@@ -38,6 +39,8 @@ def save(path, obj):
 
 
 def save_match(m):
+    if m.get("lab") is not None:
+        return  # practice matches live in memory only
     save(DATA / "matches" / f"{m['id']}.json", m)
 
 
@@ -83,6 +86,9 @@ def load():
     for p in sorted((HERE / "demos").glob("*.json")):  # finished matches between fighters whose boards were designed card by card
         m = json.loads(p.read_text())
         MATCHES[m["id"]] = m | dict(demo=True)
+    for p in sorted((HERE / "lab_demos").glob("lab*.json")):
+        m = json.loads(p.read_text())
+        MATCHES[m["id"]] = m | dict(demo=True)
 
 
 # ---------- house bot ----------
@@ -125,7 +131,10 @@ def seat(p):
 
 def start(m):
     m["status"], m["deadline"] = "live", time.time() + TURN
-    if m["house"]:
+    if m.get("lab") is not None:  # nobody is in a hurry in the lab
+        m["deadline"] = time.time() + 86400
+        m["b"]["pending"] = dict(cards=L.answer(m["b"]["deck"], m["a"]["deck"], m["round"], m["lab"]), taunt="")
+    elif m["house"]:
         m["b"]["pending"] = dict(cards=house_cards(m, "b"), taunt="")
 
 
@@ -148,9 +157,10 @@ def play(m):
         p["missed"] = p["missed"] + 1 if got.get("missed") else 0
         p["deck"] = p["deck"] + [dict(k, round=n) for k in got["cards"]]  # laid on the board, old cards untouched
         p["said"], p["pending"] = got["taunt"], None
-    r = E.run_round(G.Board(m["a"]["deck"]), G.Board(m["b"]["deck"]), n, explain=True)
+    rules = m.get("lab")
+    r = E.run_round(G.Board(m["a"]["deck"]), G.Board(m["b"]["deck"]), n, explain=True) if rules is None else L.fight(m["a"]["deck"], m["b"]["deck"], n, rules, explain=True)
     prize = E.WEDGES[n - 1] + m["pot"]
-    r.update(prize=prize, bonus=0, taunts={s: m[s]["said"] for s in SIDE}, decks={s: m[s]["deck"] for s in SIDE})
+    r.update(prize=prize, bonus=0, taunts={s: m[s]["said"] for s in SIDE}, decks={s: m[s]["deck"] for s in SIDE} if "shared" not in (rules or ()) else dict.fromkeys(SIDE, L.merge(m["a"]["deck"], m["b"]["deck"])))
     if r["winner"]:
         r["bonus"] = E.KO_BONUS if r["ko"] else 0
         m[r["winner"]]["cheese"] += prize + r["bonus"]
@@ -212,6 +222,67 @@ def clock():
                     finish(m, None, "server error")
 
 
+# ---------- the lab ----------
+LAB_LIMIT = 150
+
+
+def lab_info():
+    facts = json.loads((HERE / "lab_demos" / "facts.json").read_text()) if (HERE / "lab_demos" / "facts.json").exists() else {}
+    demos = [dict(match=m["id"], rules=m["lab"], a=m["a"]["name"], b=m["b"]["name"], score=[m["a"]["cheese"], m["b"]["cheese"]]) for m in MATCHES.values() if m.get("demo") and m.get("lab") is not None]
+    return dict(rules=[dict(key=k, **v) for k, v in L.RULES.items()], facts=facts, demos=demos)
+
+
+def lab_fight(b, ip):
+    """A practice match against the bot, under any mix of lab rules. The key belongs to whoever started it."""
+    rules = L.clean_rules(b.get("rules"))
+    mine = sorted((m for m in MATCHES.values() if m.get("lab") is not None and not m.get("demo")), key=lambda m: m["created"])
+    for m in mine[:max(0, len(mine) - LAB_LIMIT + 1)] + [m for m in mine if m.get("ip") == ip][:-8]:
+        MATCHES.pop(m["id"], None)
+    key = secrets.token_urlsafe(18)
+    m = new_match(dict(login="lab:" + key, name="You", color="#ff7a3d"))
+    m.update(ip=ip, house=True, lab=rules)
+    m["b"] = seat(dict(login="", name="Sparring Rat", color="#4fb0ff"))
+    start(m)
+    return dict(match=m["id"], key=key)
+
+
+def lab_match(mid, b):
+    m = get_match(mid)
+    if m.get("lab") is None or m.get("demo") or not isinstance(b.get("key"), str) or not secrets.compare_digest(m["a"]["login"], "lab:" + b["key"]):
+        raise Err(403, "this is not your practice match")
+    return m
+
+
+def lab_cards(mid, b):
+    m = lab_match(mid, b)
+    if m["status"] != "live" or b.get("round") != m["round"]:
+        raise Err(409, "that round is over", round=m["round"])
+    m["a"]["pending"] = dict(cards=[{k: v for k, v in c.items() if k != "round"} for c in L.clean_cards(b.get("cards"), m["round"], m["lab"])], taunt="")
+    play(m)
+    return public(m)
+
+
+def lab_try(b, ip):
+    """Fights two boards once, without a match."""
+    spend(ip, 1)
+    rules, n = L.clean_rules(b.get("rules")), b.get("round")
+    if n not in range(1, E.ROUNDS + 1):
+        raise Err(400, "round must be 1 to 6")
+    decks = []
+    for side in ("mine", "theirs"):
+        deck, out = b.get(side), []
+        if not isinstance(deck, list) or len(deck) > G.FIRST + G.EACH * (E.ROUNDS - 1):
+            raise Err(400, "boards are lists of cards")
+        for c in deck:
+            if not isinstance(c, dict):
+                raise Err(400, "a card is an object")
+            rnd = c.get("round") if c.get("round") in range(1, E.ROUNDS + 1) else n
+            out += [dict(k, round=rnd) for k in L.clean_cards([{k: v for k, v in c.items() if k not in ("round", "by")}], n, rules)]
+        decks.append(out)
+    r = L.fight(*decks, n, rules)
+    return dict(result="won" if r["winner"] == "a" else "lost" if r["winner"] else "draw", ko=r["ko"], hp=r["hp"], beats=len(r["beats"]), out=any(k[s].get("out") for k in r["beats"] for s in SIDE))
+
+
 # ---------- views ----------
 def public(m, full=True):
     def fighter(s):
@@ -219,6 +290,8 @@ def public(m, full=True):
         return p and dict(name=p["name"], color=p["color"], cheese=p["cheese"], dealt=p["dealt"], ready=p["pending"] is not None)
     v = dict(match=m["id"], status=m["status"], round=m["round"], pot=m["pot"], a=fighter("a"), b=fighter("b"), private=bool(m["room"]),
              winner=m["winner"], reason=m["reason"], deadline=m["deadline"], created=m["created"], rounds_played=len(m["rounds"]))
+    if m.get("lab") is not None:
+        v["lab"] = dict(rules=m["lab"], lines=[L.RULES[k] for k in m["lab"]], numbers=L.card_numbers(m["lab"]), boards={s: m[s]["deck"] for s in SIDE if m[s]})
     if full:
         v["rounds"] = m["rounds"]
         if m.get("start"):
@@ -580,6 +653,11 @@ class H(BaseHTTPRequestHandler):
         path = u.path.rstrip("/") or "/"
         if path == "/" or re.fullmatch(r"/m/\w+", path):
             return (HERE / "static" / "index.html").read_text().replace("{{V}}", VERSION).replace("{{PUBLIC}}", json.dumps(PROMPT["{{ROOM}}"])).replace("{{TEMPLATE}}", json.dumps((HERE / "static" / "prompt.txt").read_text())), "text/html"
+        if path == "/lab":
+            return (HERE / "static" / "lab.html").read_text().replace("{{V}}", VERSION), "text/html"
+        if path == "/api/lab":
+            with LOCK:
+                return lab_info()
         if path in ("/llms.txt", "/skill.md", "/api"):
             return docs(self.headers.get("Host", "")), "text/plain"
         if path in ASSETS:
@@ -592,8 +670,8 @@ class H(BaseHTTPRequestHandler):
                                     board=dict(columns=G.COLS, rows=G.ROWS, start=G.START, directions=list(G.SIDES), max_branches=G.MAX_BRANCHES, max_tests=E.MAX_TESTS))
         if path == "/api/matches":
             with LOCK:
-                ms = sorted((m for m in MATCHES.values() if not m.get("demo") and (not m["room"] or m["status"] != "waiting")), key=lambda m: (m["status"] == "done", -m["created"]))[:40]
-                return dict(matches=[public(m, False) for m in ms], leaderboard=board(), demos=[public(m, False) for m in MATCHES.values() if m.get("demo")])
+                ms = sorted((m for m in MATCHES.values() if not m.get("demo") and m.get("lab") is None and (not m["room"] or m["status"] != "waiting")), key=lambda m: (m["status"] == "done", -m["created"]))[:40]
+                return dict(matches=[public(m, False) for m in ms], leaderboard=board(), demos=[public(m, False) for m in MATCHES.values() if m.get("demo") and m.get("lab") is None])
         g = re.fullmatch(r"/api/match/(\w+)(/replay)?", path)
         if not g:
             raise Err(404, "no such path; read /llms.txt")
@@ -638,9 +716,15 @@ class H(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path.rstrip("/")
         if path == "/api/simulate":
             return do_simulate(b, self.ip())
+        if path == "/api/lab/try":
+            return lab_try(b, self.ip())
         with LOCK:
             if path == "/api/login":
                 return do_login(b, self.ip())
+            if path == "/api/lab/fight":
+                return lab_fight(b, self.ip())
+            if g := re.fullmatch(r"/api/lab/(\w+)/cards", path):
+                return lab_cards(g[1], b)
             if path == "/api/fight":
                 return do_fight(b, self.ip())
             g = re.fullmatch(r"/api/match/(\w+)/(cards|forfeit)", path)

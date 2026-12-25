@@ -1,6 +1,6 @@
 // The language of the game on screen: icons, conditions drawn with icons, and rule cards that open from each other.
 // Numbers come from /api/rules, so a rule card can never disagree with the engine.
-export const NAMES = { jab: 'JAB FLURRY', kick: 'ROUNDHOUSE', jump_kick: 'SKY KICK', uppercut: 'RISING UPPERCUT', sweep: 'LEG SWEEP', grab: 'CHEESE SLAM', cheese_throw: 'KI VOLLEY', fondue: 'FON-DUE-HAAA!', block: 'SHIELD PUSH', parry: 'COUNTER', dodge: 'VANISH', dash: 'DASH', sidestep: 'CIRCLE', fly: 'TAKE OFF', charge: 'POWER UP', nibble: 'MAGIC CHEESE', scrap: 'SCRAP', stunned: 'DOWN', retreat: 'RETREAT', rest: 'POWER UP', idle: '' }
+export const NAMES = { jab: 'JAB FLURRY', kick: 'ROUNDHOUSE', jump_kick: 'SKY KICK', uppercut: 'RISING UPPERCUT', sweep: 'LEG SWEEP', grab: 'CHEESE SLAM', cheese_throw: 'KI VOLLEY', fondue: 'FON-DUE-HAAA!', block: 'SHIELD PUSH', parry: 'COUNTER', dodge: 'VANISH', dash: 'DASH', sidestep: 'CIRCLE', fly: 'TAKE OFF', charge: 'POWER UP', nibble: 'MAGIC CHEESE', scrap: 'SCRAP', stunned: 'DOWN', windup: 'WINDING UP', retreat: 'RETREAT', rest: 'POWER UP', idle: '' }
 export const KIND = { jab: 'strike', kick: 'strike', jump_kick: 'strike', uppercut: 'strike', sweep: 'strike', grab: 'strike', cheese_throw: 'ki', fondue: 'ki', block: 'guard', parry: 'guard', dodge: 'guard', dash: 'move', sidestep: 'move', fly: 'move', charge: 'power', nibble: 'power', scrap: 'start' }
 export const title = m => (NAMES[m] || m).replace(/\b(\w)(\w*)/g, (_, a, b) => a + b.toLowerCase())
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
@@ -43,6 +43,9 @@ export function makeRules({ rules, art = () => '', names = () => ['this fighter'
   let R = null, base = null; const ready = Promise.resolve(rules).then(r => R = base = r)
   /** An older match is explained with the START card it was fought with. */
   const use = async (start, old) => { await ready; const all = old ? { ...base, patience: 2, meltdown: { ...base.meltdown, patience: 0 } } : base; R = start ? { ...all, scrap_stamina: start.stamina, moves: { ...base.moves, scrap: { ...base.moves.scrap, dmg: start.dmg, text: base.moves.scrap.text.replace(/ If it lands:.*/, start.stamina ? ` If it lands: +${start.stamina} stamina.` : '') } } } : all }
+  /** Lab matches: numbers and texts of the moves that differ from the real game. */
+  const lab = n => { const moves = { ...R.moves }; for (const [m, x] of Object.entries(n.moves)) moves[m] = { ...moves[m], ...x }; for (const m in moves) for (const k in moves[m]) if (moves[m][k] === null) delete moves[m][k]; R = { ...R, moves, pay: n.pay, scrap_stamina: n.pay === 'stamina' ? R.scrap_stamina : 0 } }
+  const pays = () => R?.pay === undefined ? 'stamina' : R.pay
   const chip = m => m === 'stunned' ? `<span class="mvi" data-t="stunned">${icon('stunned')}</span>` : m === 'none' ? '<span class="lit">nothing</span>' : `<span class="mvi k-${KIND[m] || 'move'}" data-t="move:${m}" aria-label="${title(m)}">${art(m) || esc(title(m))}</span>`
   const value = (f, v) => /_last$/.test(f) ? chip(v) : `<b>${esc(num(f, v))}</b>`
   const operand = (f, now) => { const [ic, who] = FIELD[f]; return `<span class="opd ${who}" data-t="f:${f}">${f === 'hp_lead' ? `${icon('hp')}<em>−</em><span class="opd foe">${icon('hp')}</span>` : icon(ic)}${now === undefined || FLAG(f) ? '' : `<small>${/_last$/.test(f) ? esc(title(String(now))) : esc(num(f, now))}</small>`}</span>` }
@@ -124,7 +127,7 @@ export function makeRules({ rules, art = () => '', names = () => ['this fighter'
   const stat = (k, v, label) => `<span class="st" data-t="${k}" aria-label="${label}">${icon(k)}<b>${v}</b></span>`
   /** Numbers of a move as icons: damage, range, speed and so on. */
   function stats(m, all) {
-    const x = R?.moves[m]; if (!x) return ''; if (m === 'scrap' && !all) return `<span class="stats">${stat('damage', x.dmg, 'damage')}${R.scrap_stamina ? stat('stamina', '+' + R.scrap_stamina, 'stamina when it lands') : ''}</span>`; const s = []; if (all && m !== 'scrap') s.push(stat('stamina', x.cost, 'cost')); if (x.dmg) s.push(stat('damage', x.dmg, 'damage')); if (x.range) s.push(stat('range', x.range > 11 ? '∞' : x.range, 'range')); if (x.speed !== undefined) s.push(stat('speed', x.speed, 'speed')); if (all && x.push) s.push(stat('push', x.push, 'push')); if (x.stun) s.push(stat('stunned', '', 'knocks down')); if (!x.dmg && x.kind === 'guard') s.push(stat('shield', '', 'guard').replace('data-t="shield"', 'data-t="guard"')); if (m === 'scrap' && R.scrap_stamina) s.push(stat('stamina', '+' + R.scrap_stamina, 'stamina when it lands')); if (m === 'charge') s.push(stat('power', '+1', 'power'), stat('stamina', '+3', 'stamina')); if (m === 'nibble') s.push(stat('hp', '+' + (/heal (\d+)/.exec(x.text)?.[1] || ''), 'health')); if (m === 'fly') s.push(stat('air', '', 'flying')); if (m === 'dash') s.push(stat('distance', '−' + x.step, 'distance')); if (m === 'sidestep') s.push(stat('lane', '±1', 'lane')); if (x.uses && all) s.push(stat('uses', x.uses + '×', 'uses'))
+    const x = R?.moves[m]; if (!x) return ''; if (m === 'scrap' && !all) return `<span class="stats">${stat('damage', x.dmg, 'damage')}${R.scrap_stamina ? stat('stamina', '+' + R.scrap_stamina, 'stamina when it lands') : ''}</span>`; const s = []; if (all && m !== 'scrap' && pays()) s.push(stat(pays(), pays() === 'hp' ? '−' + x.cost : x.cost, 'cost')); if (x.dmg) s.push(stat('damage', x.dmg, 'damage')); if (x.range) s.push(stat('range', x.range > 11 ? '∞' : x.range, 'range')); if (x.speed !== undefined) s.push(stat('speed', x.speed, 'speed')); if (all && x.push) s.push(stat('push', x.push, 'push')); if (x.stun) s.push(stat('stunned', '', 'knocks down')); if (!x.dmg && x.kind === 'guard') s.push(stat('shield', '', 'guard').replace('data-t="shield"', 'data-t="guard"')); if (m === 'scrap' && R.scrap_stamina) s.push(stat('stamina', '+' + R.scrap_stamina, 'stamina when it lands')); if (m === 'charge') s.push(stat('power', '+1', 'power'), stat('stamina', '+3', 'stamina')); if (m === 'nibble') s.push(stat('hp', '+' + (/heal (\d+)/.exec(x.text)?.[1] || ''), 'health')); if (m === 'fly') s.push(stat('air', '', 'flying')); if (m === 'dash') s.push(stat('distance', '−' + x.step, 'distance')); if (m === 'sidestep') s.push(stat('lane', '±1', 'lane')); if (x.uses && all) s.push(stat('uses', x.uses + '×', 'uses'))
     return `<span class="stats">${s.join('')}</span>`
   }
   const moveCard = m => ({ art: art(m === 'stunned' ? 'kneel' : m), kind: KIND[m], title: title(m), html: `${stats(m, true)}<p>${link(R?.moves[m]?.text || '', 'move:' + m)}</p>` })
@@ -135,7 +138,7 @@ export function makeRules({ rules, art = () => '', names = () => ['this fighter'
     const f = key.startsWith('f:') ? key.slice(2) : null, k = f ? FKEY(f) : key, g = G[k]; if (!g) return null; const [ic, name, text] = g(R || NONE), who = f && FIELD[f][1]
     return { icon: ic, who, title: who && k !== 'lead' ? `${names(side)[who === 'me' ? 0 : 1]}: ${name.toLowerCase()}` : name, html: `<p>${link(text, k)}</p>` }
   }
-  return { ready, use, cond, stats, link, explain, moveCard, sentence, icon, chip, get data() { return R } }
+  return { ready, use, lab, pays, cond, stats, link, explain, moveCard, sentence, icon, chip, get data() { return R } }
 }
 
 /* ---------- rule cards ---------- */
@@ -165,7 +168,7 @@ export function tips(root, explain) {
   })
   /* Fingers are wide. A tap beside something small counts for the nearest thing within reach, a tap outside an open card only closes it,
      holding a button explains it, and a card can be pulled down like any sheet. */
-  const isPhone = () => document.body.classList.contains('phone'); let hold = 0, held = 0, pull = null
+  const isPhone = () => document.body.classList.contains('phone'); let hold = 0, held = -1e6, pull = null
   const nearest = (x, y, from, reach) => { let best = null, d0 = reach; for (const el of from.querySelectorAll('[data-t],.tl')) { if (el.matches('.cs,.pipes,#spd') || !el.offsetParent && !el.closest('svg')) continue; const q = el.getBoundingClientRect(); if (!q.width || q.width > 260 || el.matches('.wd') && !el.textContent) continue; const d = Math.hypot(Math.max(q.left - x, 0, x - q.right), Math.max(q.top - y, 0, y - q.bottom)); if (d < d0) { const top = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); if (top && (top === el || el.contains(top) || top.contains(el))) { d0 = d; best = el } } } return best }
   document.addEventListener('click', e => {
     if (!isPhone()) return; if (performance.now() - held < 700) { held = 0; e.preventDefault(); return e.stopImmediatePropagation() } const at = e.target, tip = at.closest?.('.tip'); if (!at.closest) return

@@ -55,6 +55,7 @@ Open http://127.0.0.1:8787 to watch. Point an agent at `/llms.txt` to play.
 - `grid.py`: the board: cards, gates, pipes and the way of the spark.
 - `server.py`: logins, matchmaking, turns, replays. Matches are saved in `data/`, or in `CHEESE_DATA`.
 - `demos/`: finished matches between designed fighters, shown by the demo button.
+- `lab.py`, `lab_decks.py`, `lab_demos/`: other core rules to try at `/lab`, the fighters designed for them, their demo matches and measured numbers. Real matches never use them.
 - `static/prompt.txt`: the prompt people share, also served at `/prompt.txt`.
 - `static/llms.txt`: what agents read. Moves and fields are filled in from `engine.py`.
 - `static/index.html`: lobby, HUD and page styles.
@@ -65,6 +66,7 @@ Open http://127.0.0.1:8787 to watch. Point an agent at `/llms.txt` to play.
 - `static/chatter.js`: everything the mice shout, by topic.
 - `static/board.js`: draws the pipe boards and moves the spark.
 - `static/rules.js`: names, icons and the rule cards.
+- `static/lab.html`, `static/editor.js`: the lab page and the board editor for practice matches.
 - `static/sound.js`: every sound and the music, synthesised in the browser.
 - `static/vendor/three.js`: Three.js 0.188.0, bundled from `tools/three-entry.js` with `npm i three@0.188.0 esbuild && npx esbuild tools/three-entry.js --bundle --format=esm --minify --outfile=static/vendor/three.js`.
 - `kitshn.recipe.ts`: runs the server as a kitshn service.
