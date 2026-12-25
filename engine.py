@@ -11,7 +11,6 @@ WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
 COUNTER = 7           # damage of a parry
 NIBBLE = 20
-BLOCKED = 0.2         # share of the damage that gets through a block
 PATIENCE, BOO = 3, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage. It never knocks anyone out
 HALF = 0.5             # a move used again too soon, or an attack that lands after a faster one, does half its damage
 FRESH = 3              # beats a move needs before it is at full strength again
@@ -29,14 +28,14 @@ MELEE = {"scrap", "jab", "sweep", "kick", "jump_kick", "uppercut", "grab"}
 GROUND, AIR = {"low", "mid"}, {"high"}
 MOVES = {
     "jab":          dict(kind="strike", dmg=8, range=2, speed=5, push=0, hits=["mid"], text="The fastest attack. Also catches a dodge that is still in range."),
-    "sweep":        dict(kind="strike", dmg=8, range=2, speed=2, push=0, stun=True, hits=["low"], text="Low kick that knocks down: the target loses its next beat. Goes under parry. Also catches a dodge that is still in range."),
+    "sweep":        dict(kind="strike", dmg=7, range=2, speed=2, push=0, stun=True, hits=["low"], text="Low kick that knocks down: the target loses its next beat. Goes under parry. Also catches a dodge that is still in range."),
     "kick":         dict(kind="strike", dmg=8, range=3, speed=3, push=1, wide=1, hits=["mid"], text="Roundhouse: also reaches one lane to the side, so it catches a sidestep."),
-    "jump_kick":    dict(kind="strike", dmg=12, range=2, speed=2, push=0, leap=3, hits=["mid", "high"], text="Leaps up to 3 forward, then hits. The way in from afar, and out of the ground at a flier."),
-    "uppercut":     dict(kind="strike", dmg=24, range=2, speed=1, push=2, hits=["mid", "high"], text="The hardest punch, and a slow one."),
-    "grab":         dict(kind="grab", dmg=10, range=2, speed=2, push=3, hits=["mid"], text="Ignores block and parry."),
-    "cheese_throw": dict(kind="throw", dmg=13, range=12, speed=1, push=0, hits=["mid", "high"], text="A volley of ki cheese across the whole ring. Parry sends it back."),
-    "fondue":       dict(kind="ult", dmg=45, range=5, speed=0, push=3, uses=1, hits=["low", "mid", "high"], text="Ultimate beam, the slowest attack. Once per round. Goes under parry."),
-    "block":        dict(kind="guard", step=1, guards=["low", "mid", "high"], text="Push 1 forward behind a shield. Attacks deal 20%, with no push or stun. Loses to grab."),
+    "jump_kick":    dict(kind="strike", dmg=12, range=2, speed=2, push=0, leap=3, hits=["mid"], text="Leaps up to 3 forward, then hits. The way in from afar."),
+    "uppercut":     dict(kind="strike", dmg=24, range=2, speed=1, push=2, hits=["mid", "high"], text="The hardest punch, and a slow one. Reaches fliers."),
+    "grab":         dict(kind="grab", dmg=12, range=2, speed=2, push=3, hits=["mid"], text="Ignores block and parry."),
+    "cheese_throw": dict(kind="throw", dmg=11, range=12, speed=1, push=0, hits=["mid", "high"], text="A volley of ki cheese across the whole ring. Reaches fliers."),
+    "fondue":       dict(kind="ult", dmg=36, range=3, speed=0, push=3, uses=1, hits=["low", "mid", "high"], text="Ultimate beam, the slowest attack. Once per round. Goes under parry and reaches fliers. It needs a rival who is close and cannot answer."),
+    "block":        dict(kind="guard", step=1, guards=["low", "mid", "high"], text="Push 1 forward behind a shield that stops everything but a grab."),
     "parry":        dict(kind="guard", step=1, guards=["mid", "high"], text=f"Slide 1 forward into a counter: the attacker deals nothing, takes {COUNTER}. Loses to grab and to what comes in low."),
     "dodge":        dict(kind="guard", step=-1, text="Steps back 1 first, then avoids everything except a jab or sweep that still reaches."),
     "dash":         dict(kind="move", step=3, text="Move up to 3 forward and into the opponent's lane."),
@@ -250,7 +249,7 @@ def land(att, df, move, dmove):
     guards = set() if gap or m["kind"] == "grab" else set(d.get("guards", ()))      # a guard faces forward, and a grab ignores it
     if hits & body(df, dmove) - guards:
         return "hit", 1
-    return ("parried", 0) if dmove == "parry" else ("blocked", BLOCKED)
+    return ("parried", 0) if dmove == "parry" else ("blocked", 0)
 
 
 def calc(ev, base, by):
@@ -363,8 +362,8 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 continue
             o, m = 1 - i, MOVES[mv[i]]
             ev[i]["result"] = res[i][0]
-            if res[i][0] in ("hit", "blocked"):
-                by = dict(power=1 + POWER_HIT * f[i].power, wear=HALF if f[i].wear[mv[i]][1] else 1, late=HALF if i == late else 1, heat=hot, guard=res[i][1])
+            if res[i][0] == "hit":
+                by = dict(power=1 + POWER_HIT * f[i].power, wear=HALF if f[i].wear[mv[i]][1] else 1, late=HALF if i == late else 1, heat=hot)
                 d = calc(ev[i], m["dmg"], by)
                 hurt[o] += d
                 ev[i]["dmg"] += d
@@ -374,7 +373,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                     push[o] = m["push"]
                     stun[o] = stun[o] or bool(m.get("stun"))
             elif res[i][0] == "parried":
-                back = calc(ev[o], MOVES["cheese_throw"]["dmg"] if mv[i] == "cheese_throw" else COUNTER, dict(power=1 + POWER_HIT * f[o].power, heat=hot))
+                back = calc(ev[o], COUNTER, dict(power=1 + POWER_HIT * f[o].power, heat=hot))
                 hurt[i] += back
                 ev[o]["dmg"] += back
                 ev[o]["result"] = "parry"
