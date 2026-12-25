@@ -57,6 +57,12 @@ class Engine(unittest.TestCase):
         self.assertEqual(worn(moves[:E.FRESH + 1]), 0)
         self.assertGreater(worn(moves[:E.FRESH]), 0)
 
+    def test_a_counter_tires_like_any_attack(self):
+        r = E.run_round([C("parry"), C("sidestep")], [C("jab"), C("kick", "beat > 30"), C("jab")])["beats"]
+        back = [k["a"]["calc"]["by"].get("wear", 1) for k in r if k["a"]["result"] == "parry"]
+        self.assertGreater(len(back), 2)
+        self.assertEqual(back[:3], [1, E.HALF, E.TIRED])
+
     def test_no_guard_loop(self):
         r = E.run_round([C("parry"), C("parry"), C("block"), C("dodge")], [C("parry"), C("parry")])
         for x, y in zip(r["beats"], r["beats"][1:]):

@@ -9,7 +9,7 @@ HOT_PATIENCE = 1       # the crowd wants a finish: during the meltdown it forgiv
 CARDS_PER_ROUND, MAX_CONDS, ARENA = 3, 3, 12
 WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
-COUNTER = 8           # damage of a parry
+COUNTER = 10           # damage of a parry
 NIBBLE = 20
 PATIENCE, BOO = 3, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage. It never knocks anyone out
 HALF = 0.5             # an attack that lands after a faster one does half its damage, and so does a move used again too soon
@@ -30,7 +30,7 @@ GROUND, AIR = {"low", "mid"}, {"high"}
 MOVES = {
     "jab":          dict(kind="strike", dmg=9, range=2, speed=5, push=0, hits=["mid"], text="The fastest attack. Also catches a dodge that is still in range."),
     "sweep":        dict(kind="strike", dmg=7, range=2, speed=2, push=0, stun=True, hits=["low"], text="Low kick that knocks down: the target loses its next beat. Goes under parry. Also catches a dodge that is still in range."),
-    "kick":         dict(kind="strike", dmg=10, range=3, speed=3, push=1, wide=1, hits=["mid"], text="Roundhouse: also reaches one lane to the side, so it catches a sidestep."),
+    "kick":         dict(kind="strike", dmg=9, range=3, speed=3, push=1, wide=1, hits=["mid"], text="Roundhouse: also reaches one lane to the side, so it catches a sidestep."),
     "jump_kick":    dict(kind="strike", dmg=13, range=2, speed=2, push=0, leap=3, hits=["mid"], text="Leaps up to 3 forward, then hits. The way in from afar."),
     "uppercut":     dict(kind="strike", dmg=24, range=2, speed=1, push=2, hits=["mid", "high"], text="The hardest punch, and a slow one. Reaches fliers."),
     "grab":         dict(kind="grab", dmg=13, range=2, speed=2, push=2, hits=["mid"], text="Ignores block and parry."),
@@ -374,7 +374,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                     push[o] = m["push"]
                     stun[o] = stun[o] or bool(m.get("stun"))
             elif res[i][0] == "parried":
-                back = calc(ev[o], COUNTER, dict(power=1 + POWER_HIT * f[o].power, heat=hot))
+                back = calc(ev[o], COUNTER, dict(power=1 + POWER_HIT * f[o].power, wear=max(TIRED, HALF ** f[o].wear[mv[o]][1]), heat=hot))
                 hurt[i] += back
                 ev[o]["dmg"] += back
                 ev[o]["result"] = "parry"
