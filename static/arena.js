@@ -21,7 +21,7 @@ const SCENES = [
 // [lean, lift, frontArm, frontElbow, backArm, backElbow, frontLeg, frontKnee, backLeg, backKnee]
 const S = {
   idle: [10, -8, 48, 78, 12, 105, 34, -34, -30, -20], hover: [16, 8, 38, 62, -38, 58, 18, -46, -22, -40], face: [4, -4, 30, 96, 44, 84, 26, -14, -26, -10],
-  hurt: [-30, 2, 20, 40, -50, 50, 40, -30, -8, -46], gut: [38, -14, 30, 30, -10, 40, 20, -50, -30, -40], fly: [-58, 40, -60, -20, -95, -10, 50, -40, 5, -60], down: [-87, -64, 76, 12, 108, 34, 84, 8, 68, 34], sprawl: [-87, -64, -98, -12, -124, -10, 84, 8, 66, 30], dizzy: [22, -14, 12, 8, -6, 10, 24, -34, -16, -34], situp: [-34, -60, 70, 10, -62, 14, 70, -62, 52, -84], kneel: [30, -44, 52, 26, 16, 40, 80, -98, -8, -88], crouch: [34, -34, 30, 60, -10, 80, 62, -84, -14, -62], burn: [26, -16, 120, 40, 96, 60, 44, -50, -40, -20],
+  hurt: [-30, 2, 20, 40, -50, 50, 40, -30, -8, -46], gut: [38, -14, 30, 30, -10, 40, 20, -50, -30, -40], fly: [-58, 40, -60, -20, -95, -10, 50, -40, 5, -60], down: [-86, -64, 82, 8, -98, -14, 86, 4, 132, -98], sprawl: [-85, -64, 88, 4, -98, 10, 136, -104, 80, 10], flop: [-74, -64, 100, -6, -104, 10, 154, -30, 132, -44], plant: [112, -30, -66, -30, -88, 8, 18, -104, -6, -86], dizzy: [22, -14, 12, 8, -6, 10, 24, -34, -16, -34], situp: [-34, -60, 70, 10, -62, 14, 70, -62, 52, -84], kneel: [30, -44, 52, 26, 16, 40, 80, -98, -8, -88], crouch: [34, -34, 30, 60, -10, 80, 62, -84, -14, -62], burn: [26, -16, 120, 40, 96, 60, 44, -50, -40, -20],
   jab: [22, -6, 92, 0, 20, 118, 46, -36, -42, -6], jab2: [24, -6, 22, 118, 90, 0, 46, -36, -42, -6], jab0: [-8, -10, 6, 130, -20, 120, 30, -34, -28, -22],
   kick: [-28, 6, 30, 60, -60, 40, 100, 0, -4, -8], kick0: [10, -14, 60, 80, -30, 90, 20, -70, -20, -30],
   jump_kick: [-36, 20, 30, 40, -80, 20, 94, 0, 30, -118], jump_kick0: [30, -34, -50, 30, -60, 20, 60, -100, -10, -70],
@@ -36,10 +36,12 @@ const S = {
   win: [-6, 4, 172, 4, -30, 60, 22, -8, -22, -8], sad: [36, -26, 8, 4, 2, 4, 34, -60, -14, -46]
 }
 // Blows fold a body around the place they land. trip, launch and fly are the three ways to leave the ground.
-Object.assign(S, { gut: [30, -10, 74, 16, 52, 24, 34, -30, -12, -40], hurt: [-26, -2, -34, 40, -62, 50, 40, -26, -14, -40], launch: [-40, 22, -40, -24, -96, -10, 30, -46, -12, -58], trip: [-34, -14, -70, 20, 66, 30, 78, 6, 56, 14], fly: [-24, 34, 92, 6, 70, 12, 82, -16, 62, -30], brace: [2, -24, 70, 96, 54, 108, 50, -56, -44, -10], lunge: [44, -16, -46, 30, -84, 14, 78, -58, -52, -14], win2: [-6, 4, 172, 4, 150, 8, 22, -8, -22, -8] })
+Object.assign(S, { gut: [30, -10, 74, 16, 52, 24, 34, -30, -12, -40], hurt: [-26, -2, -34, 40, -62, 50, 40, -26, -14, -40], launch: [-40, 22, -40, -24, -96, -10, 30, -46, -12, -58], trip: [-34, -14, -70, 20, 66, 30, 78, 6, 56, 14], fly: [-24, 34, 92, 6, 100, 8, 82, -16, 62, -30], brace: [2, -24, 70, 96, 54, 108, 50, -56, -44, -10], lunge: [44, -16, -46, 30, -84, 14, 78, -58, -52, -14], win2: [-6, 4, 172, 4, 150, 8, 22, -8, -22, -8] })
 // How far the spine curls: positive folds forward, negative arches back.
-const BEND = { sprawl: -8, dizzy: 40, idle: 10, hover: 14, gut: 58, hurt: -40, launch: -52, fly: 56, trip: -20, down: -6, situp: 34, kneel: 30, crouch: 30, block: 26, brace: 34, jab: 12, jab2: 12, scrap: 16, jab0: -10, kick: -26, kick0: 26, jump_kick: -22, jump_kick0: 40, uppercut: -34, uppercut0: 48, scrap0: 40, sweep: -14, sweep0: 40, grab: 18, grab0: -14, toss: -38, cheese_throw: 14, cheese_throw0: -28, cheese_throw2: 12, fondue: 16, fondue0: 34, charge: -16, charge0: 44, sidestep: 24, dash: -14, lunge: -16, dodge: -20, sad: 40, win: -18, win2: -20, burn: 24, parry: 14, parry1: -8, fly0: 40, rise: -14, nibble: 6 }
-const posed = (n, tw = 0) => [...S[n], tw, BEND[n] || 0]
+const BEND = { sprawl: -20, flop: -24, plant: 20, dizzy: 40, idle: 10, hover: 14, gut: 58, hurt: -40, launch: -52, fly: 56, trip: -20, down: -10, situp: 34, kneel: 30, crouch: 30, block: 26, brace: 34, jab: 12, jab2: 12, scrap: 16, jab0: -10, kick: -26, kick0: 26, jump_kick: -22, jump_kick0: 40, uppercut: -34, uppercut0: 48, scrap0: 40, sweep: -14, sweep0: 40, grab: 18, grab0: -14, toss: -38, cheese_throw: 14, cheese_throw0: -28, cheese_throw2: 12, fondue: 16, fondue0: 34, charge: -16, charge0: 44, sidestep: 24, dash: -14, lunge: -16, dodge: -20, sad: 40, win: -18, win2: -20, burn: 24, parry: 14, parry1: -8, fly0: 40, rise: -14, nibble: 6 }
+// How far limbs open sideways, in degrees. Only bodies on the floor need it: that is what makes them lie instead of lean.
+const SPLAY = { down: 64, sprawl: 72, flop: 52, plant: 30, situp: 26 }
+const posed = (n, tw = 0) => [...S[n], tw, BEND[n] || 0, SPLAY[n] || 0]
 S.instinct = S.scrap = S.jab2; S.instinct0 = S.jab0; S.scrap0 = S.uppercut0 || S.jab0; S.rest = S.charge; S.retreat = S.dodge
 // Shoulders turn into each blow: degrees around the spine, wind-up then strike.
 const TWIST = { jab: [-30, 38], instinct: [40, -40], scrap: [60, -55], kick: [50, -40], jump_kick: [-20, 30], uppercut: [-45, 50], sweep: [40, -30], grab: [-20, 0], cheese_throw: [-40, 30], fondue: [-55, 10], parry: [-30, 45], block: [10, 10] }
@@ -203,7 +205,7 @@ export function arena(mid, get) {
   /* ---------- fighters ---------- */
   // The fighters are drawn, not simulated. Every limb is one brush stroke with weight, and the body moves the way key frames do:
   // hold a pose, cross to the next one fast, hold again. There are no springs, so nothing wobbles. Contacts are worked out from the poses.
-  const capsule = (r, l) => new T3.CapsuleGeometry(r, l, 4, 10), UP = V3(0, 1, 0), FWD = V3(1, 0, 0), F = { a: {}, b: {} }, CH = 12
+  const capsule = (r, l) => new T3.CapsuleGeometry(r, l, 4, 10), UP = V3(0, 1, 0), FWD = V3(1, 0, 0), F = { a: {}, b: {} }, CH = 13
   const RAD = 10, SEG = 14, tA = V3(), tN = V3(), tB = V3(), tP = V3()
   /** A brush stroke: a tube along SEG + 1 points whose width follows a profile. The outline is a second, wider tube seen from inside. */
   function stroke(parent, mat, width, ink = .045) {
@@ -233,6 +235,7 @@ export function arena(mid, get) {
     f.head = new T3.Group(); rig.add(f.head)
     const skull = part(new T3.SphereGeometry(.37, 22, 16), f.skin); rig.remove(skull); f.head.add(skull)
     f.eyes = [-1, 1].map(z => { const e = new T3.Mesh(new T3.SphereGeometry(.085, 10, 8), new T3.MeshBasicMaterial({ color: '#0c0714' })); e.scale.set(.5, 1, .8); e.position.set(.33, .04, z * .14); const b = new T3.Mesh(new T3.BoxGeometry(.05, .05, .2), INK.clone()); b.material.side = T3.FrontSide; b.position.set(.35, .15, z * .15); b.rotation.x = z * .5; f.head.add(e, b); return e })
+    f.cross = [-1, 1].map(z => { const x = new T3.Group(); for (const q of [-1, 1]) { const m = new T3.Mesh(new T3.CapsuleGeometry(.024, .15, 3, 6), new T3.MeshBasicMaterial({ color: '#0c0714' })); m.rotation.x = q * .8; x.add(m) } x.position.set(.352, .04, z * .15); x.rotation.y = z * -.42; x.visible = false; f.head.add(x); return x })
     const band = new T3.Mesh(new T3.TorusGeometry(.355, .05, 8, 24), f.white); band.rotation.x = Math.PI / 2; band.position.y = .15; f.head.add(band)
     f.hair = new T3.Group(); f.head.add(f.hair)
     // Fighter a has a wild mane, fighter b a tall flame. Both shoot up in the golden form.
@@ -253,7 +256,7 @@ export function arena(mid, get) {
       else{vec2 d=min(q,1.-q)*vec2(asp,1.);e=smoothstep(.09,.03,min(d.x,d.y));float ch=step(.5,fract(q.x*asp*1.2-abs(q.y-.5)*1.2-k*2.));f=step(q.x,k)*(.2+.35*ch);}
       float v=clamp(e+f,0.,1.)*a;gl_FragColor=vec4(c*v*1.5,v);}` })); f.zone.rotation.order = 'YXZ'; f.zone.rotation.x = -Math.PI / 2; f.zone.visible = false; scene.add(f.zone)
     f.tether = new T3.Mesh(new T3.CylinderGeometry(.02, .02, 1, 5), add('#fff', { opacity: .35 })); f.spot = new T3.Mesh(new T3.RingGeometry(.5, .6, 28), add('#fff', { opacity: .6 })); f.spot.rotation.x = -Math.PI / 2; scene.add(f.tether, f.spot)
-    Object.assign(f, { q: posed('idle'), key: null, P: V3(X(s === 'a' ? 4 : 8), 0, 0), yaw: s === 'a' ? 0 : Math.PI, spin: 0, flip: 0, shove: null, loose: 0, aim: null, feet: [1, 2].map(() => ({ p: V3(), from: V3(), to: V3(), k: 1, w: 0 })), reach: 0, lay: null, hp: 100, st: 4, power: 0, sup: 0, glow: 0, fly: false, limit: false, z: 0, x: s === 'a' ? 4 : 8, j: {} })
+    Object.assign(f, { q: posed('idle'), key: null, P: V3(X(s === 'a' ? 4 : 8), 0, 0), yaw: s === 'a' ? 0 : Math.PI, spin: 0, flip: 0, shove: null, loose: 0, aim: null, floor: 'down', floorT: 1, feet: [1, 2].map(() => ({ p: V3(), from: V3(), to: V3(), k: 1, w: 0 })), reach: 0, lay: null, hp: 100, st: 4, power: 0, sup: 0, glow: 0, fly: false, limit: false, z: 0, x: s === 'a' ? 4 : 8, j: {} })
   }
   function paint(s, color) { const f = F[s]; if (f.color === color) return; f.color = color; f.skin.color.set(color).lerp(new T3.Color('#ffffff'), .25); f.skin.emissive.set(color).multiplyScalar(.22); f.gi.color.set(color).multiplyScalar(.62); f.gi.emissive.set(color).multiplyScalar(.1); f.skinE = f.skin.emissive.clone(); f.giE = f.gi.emissive.clone(); f.tail.forEach(t => t.material.color.set(color)); f.zoneU.c.value.set(color); f.spot.material.color.set(color); $('arena').style.setProperty('--' + s, color); for (const k of ['d', 'c']) $(k + s).style.setProperty('--c', color) }
   // Two fighters may pick nearly the same colour. Then b gets the opposite hue, in the arena only.
@@ -263,13 +266,17 @@ export function arena(mid, get) {
   function joints(p) {
     const v = (o, a, l) => [o[0] + Math.sin(a * DEG) * l, o[1] + Math.cos(a * DEG) * l], d = (o, a, l) => v(o, 180 - a, l)
     const solve = lift => { const c = (p[11] || 0) / 2, up = p[0] + c, hip = [0, 78 + lift], mid = v(hip, p[0] - c, 31), neck = v(mid, up, 31), sh = v(neck, 180 + up, 9), e1 = d(sh, p[2], 33), h1 = d(e1, p[2] + p[3], 31), e2 = d(sh, p[4], 33), h2 = d(e2, p[4] + p[5], 31), k1 = d(hip, p[6], 41), f1 = d(k1, p[6] + p[7], 40), k2 = d(hip, p[8], 41), f2 = d(k2, p[8] + p[9], 40); return { hip, mid, neck, head: v(neck, up * .75, 24), sh1: sh, sh2: sh, e1, h1, e2, h2, hp1: hip, hp2: hip, k1, f1, k2, f2 } }
-    let j = solve(p[1]); const low = Math.min(...Object.values(j).map(q => q[1])) - 8; if (low < 0) j = solve(p[1] - low)
+    let j = solve(p[1]); const low = Math.min(...Object.values(j).map(q => q[1])) - 8, open = (p[12] || 0) * DEG; if (low < 0) j = solve(p[1] - low)
     const tw = (p[10] || 0) * DEG, ht = -tw * .4, off = { sh1: [tw, .23, 0], e1: [tw, .23, .06], h1: [tw, .23, -.03], sh2: [tw, -.23, 0], e2: [tw, -.23, -.06], h2: [tw, -.23, .03], hp1: [ht, .12, 0], k1: [ht, .12, .06], f1: [ht, .12, .05], hp2: [ht, -.12, 0], k2: [ht, -.12, -.06], f2: [ht, -.12, -.05] }, o = {}
     for (const k in j) { const [a, r, z] = off[k] || [0, 0, 0]; o[k] = V3(j[k][0] * U + Math.sin(a) * r, j[k][1] * U, Math.cos(a) * r + z) }
+    if (open) { // swing every limb outward around the vertical, joint by joint, and rest the head on the floor instead of in it
+      for (const [a, b, c, side] of [['sh1', 'e1', 'h1', 1], ['sh2', 'e2', 'h2', -1], ['hp1', 'k1', 'f1', .55], ['hp2', 'k2', 'f2', -.55]]) { const w = open * side, u = o[b].clone().sub(o[a]), v = o[c].clone().sub(o[b]), out = q => V3(q.x * Math.cos(w), q.y, Math.abs(q.x) * Math.sin(w)); o[b].copy(o[a]).add(out(u)); o[c].copy(o[b]).add(out(v)) }
+      o.head.y = Math.max(o.head.y, .4)
+    }
     return o
   }
   /** Two-bone IK: puts the end of a limb on a target and bends the middle joint toward the pole. */
-  const ik1 = V3(), ik2 = V3(), ik3 = V3(), BASIS = new T3.Matrix4(), WHITE = new T3.Color(.8, .76, .7)
+  const ik1 = V3(), ik2 = V3(), ik3 = V3(), BASIS = new T3.Matrix4(), TURN = new T3.Quaternion(), WHITE = new T3.Color(.8, .76, .7)
   function limb(root, mid, end, target, l1, l2, pole, w) {
     if (w <= .001) return; ik1.copy(target).sub(root); const len = ik1.length(), d = cl(len, Math.abs(l1 - l2) + .03, l1 + l2 - .015); if (len < .001) return; ik1.divideScalar(len)
     const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - a * a)); ik2.copy(pole).addScaledVector(ik1, -pole.dot(ik1)); if (ik2.lengthSq() < 1e-6) ik2.set(0, 0, 1); ik2.normalize()
@@ -279,7 +286,7 @@ export function arena(mid, get) {
   const LAG = [0, 0, .12, .3, .12, .3, 0, .14, 0, .14, 0, .04], CURVE = { snap: u => 1 - (1 - u) ** 4, calm: u => inout(u), fall: u => u * u, strike: u => 1 - (1 - u) ** 2.2 }
   /** Brings a fighter to a named pose in d seconds and holds it there. A hold keeps creeping a few degrees onward, which keeps it alive. */
   function pose(f, n, d, curve, tw, live, dt) {
-    const to = posed(n, tw); let k = f.key; if (!k || k.n !== n) k = f.key = { n, from: f.q.slice(), t: 0, d: Math.max(.001, d), curve }; k.t += dt; const u = cl(k.t / k.d), late = 1 - Math.exp(-Math.max(0, k.t - k.d) * 2.2)
+    const to = posed(n, tw); let k = f.key; if (!k || k.n !== n) { const from = f.q.slice(); for (const i of [2, 4]) from[i] += 360 * Math.round((to[i] - from[i]) / 360); k = f.key = { n, from, t: 0, d: Math.max(.001, d), curve } } /* arms take the short way round, never through the floor */ k.t += dt; const u = cl(k.t / k.d), late = 1 - Math.exp(-Math.max(0, k.t - k.d) * 2.2)
     for (let i = 0; i < CH; i++) { const go = to[i] - k.from[i], v = CURVE[k.curve](cl((u - LAG[i] * .55) / (1 - LAG[i] * .55))); f.q[i] = k.from[i] + go * v + cl(go * .06, -4, 4) * late + (live?.[i] || 0) * v }
   }
   /** Straight to the last frame of a pose: the contact of a blow is never in between. */
@@ -289,6 +296,7 @@ export function arena(mid, get) {
     if (f.struck > 0) f.struck -= stop > 0 ? 1 / 60 * PACE * speed : dt; { const w = calm ? 0 : cl((f.struck || 0) * 22); f.skin.emissive.copy(f.skinE).lerp(WHITE, w); f.gi.emissive.copy(f.giE).lerp(WHITE, w); f.white.emissive.copy(WHITE).multiplyScalar(w) }
     // A shove moves the whole body once: out fast, back slowly.
     f.g.position.copy(f.P); if (f.shove) { const k = f.shove; k.t += dt; f.g.position.addScaledVector(k.d, k.a * CURVE.snap(cl(k.t / .1)) * (1 - inout((k.t - .16) / .3))); if (k.t > .46) f.shove = null }
+    f.back = lerp(f.back || 0, f.floor === 'plant' && f.lay != null && f.lay < .5 ? .95 : 0, cl(dt * 9)); f.g.position.x -= Math.cos(f.yaw) * f.back; f.g.position.z += Math.sin(f.yaw) * f.back // a face plant folds forward, so the feet give way
     f.g.rotation.y = f.yaw; f.body.rotation.set(0, f.spin, f.flip); f.g.updateMatrixWorld(true)
     const j = f.j = joints(f.q), [thigh, shin] = [41 * U, 40 * U], [arm, fore] = [33 * U, 31 * U]
     f.feet.forEach((q, i) => {
@@ -303,13 +311,15 @@ export function arena(mid, get) {
     const I = f.ink; I.torso.set(arc3(j.hip, j.mid, j.neck, 1)); I.yoke.set(arc3(j.sh1, ik3.copy(j.neck).lerp(j.mid, .16), j.sh2, .8)); I.arm1.set(arc3(j.sh1, j.e1, j.h1, .62)); I.arm2.set(arc3(j.sh2, j.e2, j.h2, .62)); I.leg1.set(arc3(j.hp1, j.k1, j.f1, .55)); I.leg2.set(arc3(j.hp2, j.k2, j.f2, .55))
     f.balls.forEach(b => { b.m.position.copy(j[b.j]); if (b.j[0] !== 'f') return; const n = b.j[1], flat = f.feet[n - 1].w; ik1.copy(j['k' + n]).sub(j[b.j]).normalize().lerp(UP, flat).normalize(); ik2.copy(FWD).addScaledVector(ik1, -ik1.x); if (ik2.lengthSq() < .02) ik2.set(0, 1, 0).addScaledVector(ik1, -ik1.y); ik2.normalize(); b.m.quaternion.setFromRotationMatrix(BASIS.makeBasis(ik2, ik1, ik3.crossVectors(ik2, ik1))); b.m.position.addScaledVector(ik2, .1) })
     // The head keeps its eyes on the rival while the fighter is in control, and goes with the neck when not.
-    f.head.position.copy(j.head); f.loose = lerp(f.loose, f.ev && t >= HIT && o && hurtBy(o) || f.lay != null || f.hp <= 0 ? 1 : 0, cl(dt * 20)); { const look = o ? Math.atan2(o.P.y - f.P.y, Math.max(1.5, Math.hypot(o.P.x - f.P.x, o.P.z - f.P.z))) * .55 : 0; ik1.copy(j.head).sub(j.neck); const roll = Math.atan2(-ik1.x, ik1.y); f.head.rotation.set(0, (f.q[10] || 0) * DEG * -.2 * (1 - f.loose), lerp(roll * .3 + look, roll, f.loose)) }
+    f.head.position.copy(j.head); f.loose = lerp(f.loose, f.ev && t >= HIT && o && hurtBy(o) || f.lay != null || f.hp <= 0 ? 1 : 0, cl(dt * 20)); { const look = o ? Math.atan2(o.P.y - f.P.y, Math.max(1.5, Math.hypot(o.P.x - f.P.x, o.P.z - f.P.z))) * .55 : 0; ik1.copy(j.head).sub(j.neck); const roll = Math.atan2(-ik1.x, ik1.y); f.head.rotation.set(0, (f.q[10] || 0) * DEG * -.2 * (1 - f.loose), lerp(roll * .3 + look, roll, f.loose))
+      const lies = f.lay != null && f.lay < .5; f.loll = lerp(f.loll || 0, lies ? 1 : 0, cl(dt * 9)); if (f.loll > .01 && f.floor !== 'plant') f.head.quaternion.premultiply(TURN.setFromAxisAngle(ik1.normalize(), f.loll * .85 * (Math.cos(f.yaw) >= 0 ? -1 : 1))) // the face rolls toward the camera
+      f.tail.forEach(t => t.rotation.z = f.loll * (f.floor === 'plant' ? 1.45 : -1.3)) }
     f.belt.position.copy(j.hip).lerp(j.mid, .22); f.belt.quaternion.setFromUnitVectors(UP, ik1.copy(j.mid).sub(j.hip).normalize())
     // Hair and headband drag behind the movement of the head.
     const h = f.rig.localToWorld(ik3.copy(j.head)); f.headAt = f.headAt || h.clone(); const drag = dt > 1e-5 && stop <= 0 ? cl(((h.x - f.headAt.x) * (Math.cos(f.yaw) >= 0 ? 1 : -1)) / dt * .06, -.7, .7) : f.drag || 0; f.drag = lerp(f.drag || 0, drag, cl(dt * 12)); f.headAt.copy(h)
     const up = f.sup; f.spikes.forEach((h, i) => { h.rotation.z = -h.userData.lean * (1 - up * .55) + f.drag * .7 + Math.sin(clock * (3 + up * 14) + i) * (.02 + up * .05); h.scale.set(1 + up * .15, 1 + up * .45, 1 + up * .15) })
     f.tail.forEach((t, i) => { const a = t.geometry.attributes.position; for (let k = 0; k < a.count; k++) { const q = -a.getX(k); a.setZ(k, Math.sin(clock * 7 - q * 5 + i) * .11 * q); a.setY(k, (k < 9 ? .065 : -.065) - q * (.3 + i * .3) * (1 - Math.min(.9, Math.abs(f.drag) * 1.4)) + Math.sin(clock * 5 - q * 4 + i * 2) * .08 * q) } a.needsUpdate = true })
-    f.hairM.color.set('#1b1426').lerp(tmpC.set('#ffd21a'), up); f.hairM.emissive.set('#ffb000').multiplyScalar(up * .9); f.eyes.forEach(e => e.material.color.set('#0c0714').lerp(hot('#3affd0', 1.6), up)); f.g.updateMatrixWorld(true); smear(f, dt)
+    f.hairM.color.set('#1b1426').lerp(tmpC.set('#ffd21a'), up); f.hairM.emissive.set('#ffb000').multiplyScalar(up * .9); { const out = f.hp <= 0 && f.lay != null; f.cross.forEach(e => e.visible = out); f.eyes.forEach(e => e.visible = !out) } f.eyes.forEach(e => e.material.color.set('#0c0714').lerp(hot('#3affd0', 1.6), up)); f.g.updateMatrixWorld(true); smear(f, dt)
   }
   /** The stroke a fast fist or foot leaves behind: it grows during the strike, stands through the freeze and is gone right after. */
   function smear(f, dt) {
@@ -419,7 +429,7 @@ export function arena(mid, get) {
   }
   const done = {}
   const mark = () => document.querySelectorAll('#jump button').forEach(b => { const q = M.rounds[+b.dataset.i], known = q && done[b.dataset.i]; b.classList.toggle('wa', !!known && q.winner === 'a'); b.classList.toggle('wb', !!known && q.winner === 'b'); b.classList.toggle('ko', !!known && q.ko); b.classList.toggle('on', phase === 'end' ? b.dataset.i === 'end' : phase !== 'wait' && +b.dataset.i === ri) })
-  function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, key: null, shove: null, loose: 0, headAt: null, held: null, aim: null, reach: 0, sup: 0, lay: null, yaw: s === 'a' ? 0 : Math.PI }); f.P.set(X(x), 0, 0); f.q = posed('idle'); f.trail.length = 0; f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
+  function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, key: null, shove: null, loose: 0, headAt: null, held: null, aim: null, floor: 'down', floorT: 1, reach: 0, sup: 0, lay: null, yaw: s === 'a' ? 0 : Math.PI }); f.P.set(X(x), 0, 0); f.q = posed('idle'); f.trail.length = 0; f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
   function begin(i) {
     ri = i; bi = -1; t = 0; skip = held = false; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
     for (const s of SIDES) { reset(s, s === 'a' ? 4 : 8); Object.assign(F[s], { hp: 100, st: 4, power: r.beats[0]?.[s].power == null ? 0 : i, rich: r.beats[0]?.[s].power != null }); if (r.taunts[s]) bubbles.push({ s, text: r.taunts[s] }) }
@@ -469,7 +479,7 @@ export function arena(mid, get) {
     return later + (first ? 1.7 : .85)
   }
   function ways() { // The sparks run through the pipes before the blow: gates first, then the move.
-    phase = 'route'; t = 0; tripEnd = Math.max(0, ...SIDES.map(s => F[s].lay != null && !F[s].stunned && F[s].hp > 0 ? .78 - F[s].lay : 0)); const b = M.rounds[ri].beats[bi]
+    phase = 'route'; t = 0; tripEnd = Math.max(0, ...SIDES.map(s => F[s].lay != null && !F[s].stunned && F[s].hp > 0 ? .84 - F[s].lay : 0)); const b = M.rounds[ri].beats[bi]
     for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, start: c.start && 'near', get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; const legs = trip[s].r[0]; let at = legs.some(q => q.exit != null && !q.why) ? .14 : .05; trip[s].at = legs.map((q, i) => i ? at += HOP : at); trip[s].go = trip[s].at.slice()
       let gates = 0; legs.forEach((q, i) => { const rest = q.card == null || q.exit == null || !i ? 0 : q.why ? .1 : gates++ ? .22 : .42; if (rest) { trip[s].go[i] += rest; for (let n = i + 1; n < legs.length; n++) { trip[s].at[n] += rest; trip[s].go[n] += rest } } }); tripEnd = Math.max(tripEnd, trip[s].at.at(-1)); nets[s].forEach((n, k) => { n.paint({ start: c.start && 'near', near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
   }
@@ -632,13 +642,15 @@ if (touch(e)) {
   const hurtBy = o => o.ev.result === 'hit' || o.ev.result === 'parry', thrown = o => o.ev.result === 'hit' && (o.ev.dmg >= 18 && o.ev.move !== 'fondue' || o.ev.move === 'grab' || F[other(o === F.a ? 'a' : 'b')].ev.splat)
   const FALL = .74 // the part of a throw that is flight; the rest is lying still
   /** Back on the feet: lie, sit up, one knee, stand. Runs on its own clock, so it carries over from beat to beat. */
-  const getUp = f => f.lay < .24 ? [f.floor || 'down', .1, 'strike'] : f.lay < .48 ? ['situp', .2, 'calm'] : f.lay < .74 ? ['kneel', .2, 'calm'] : ['crouch', .16, 'calm']
+  const lying = f => f.floorT < .11 && f.floor !== 'plant' ? ['flop', .07, 'strike', 0] : [f.floor || 'down', f.floor === 'plant' ? .14 : .17, 'fall', 0]
+  const getUp = f => f.lay < .32 ? lying(f) : f.lay < .54 ? [f.floor === 'plant' ? 'kneel' : 'situp', .2, 'calm'] : f.lay < .76 ? ['kneel', .18, 'calm'] : ['crouch', .14, 'calm']
   function falling(f, o, s, dt) {
     const e = f.ev, beaten = phase === 'beat' && e && t >= HIT && hurtBy(o), buried = phase === 'beat' && e?.boo && t >= HIT && f.hp <= 0, over = buried || beaten && (thrown(o) || f.stunned || f.hp <= 0) && !(o.ev.move === 'fondue' && t < .84), air = beaten && thrown(o)
     if (phase === 'beat' && e && t < HIT && t > .02) f.lay = null
     if (over && f.lay == null && t > (air ? HIT + .5 * FALL : o.ev.move === 'fondue' ? .9 : HIT + sec(.4))) { f.lay = 0; if (!paused) { const h = f.hp <= 0 ? 1 : air ? .65 : .3; sound.play('thud', { h }, panOf(f.P)); shake = Math.max(shake, calm ? 0 : .1 + h * .3); if (!calm) kickV.y -= 4 + h * 9; ring(V3(f.P.x, 0, f.P.z), '#fff', f.hp <= 0 ? 5 : 2.6, { flat: true, life: .45 }); for (let i = 0; i < 16; i++) { const a = rnd(TAU); spark(V3(f.P.x + Math.cos(a) * .5, .12, f.P.z + Math.sin(a) * .5), V3(Math.cos(a) * rnd(5, 2), rnd(1.4, .3), Math.sin(a) * rnd(4, 1)), '#b9a88f', rnd(.9, .4), rnd(.8, .4), 0, 3) } } }
     if (f.lay != null && !f.stunned && (f.hp > 0 || phase === 'outro' && M.rounds[ri].winner === s && t > .7)) { // the winner of a double knockout gets up again
-      const was = f.lay; f.lay += dt; if (was < .24 && f.lay >= .24) sound.play('rise'); if (f.lay > .9) f.lay = null }
+      const was = f.lay; f.lay += dt; if (was < .32 && f.lay >= .32) sound.play('rise'); if (f.lay > .92) f.lay = null }
+    f.floorT = f.lay == null ? 0 : f.floorT + dt
   }
   const sec = x => x / dur, trades = (f, o) => touch(f.ev) && touch(o.ev) && f.ev.result === 'hit' && o.ev.result === 'hit'
   /** When a fighter leaves the wind-up. The crossing is always short, whatever the distance: about a tenth of a second and a bit. */
@@ -668,20 +680,20 @@ if (touch(e)) {
   function goal(f, o, s) {
     const calmly = f.P.y > 1.2 ? 'hover' : 'idle', base = [calmly, .24, 'calm', 0]
     if (phase === 'intro') return t < 2.7 ? ['face', .3, 'calm', 0] : ['idle', .16, 'snap', 0]
-    if (phase === 'beat' && f.ev?.move === 'stunned' && !(t >= HIT && hurtBy(o))) return t < .09 ? [f.floor || 'down', .1, 'calm', 0] : t < .2 ? ['situp', .14, 'calm', 0] : t < .29 ? ['kneel', .13, 'calm', 0] : t < .8 ? ['dizzy', .16, 'calm', 0] : base
+    if (phase === 'beat' && f.ev?.move === 'stunned' && !(t >= HIT && hurtBy(o))) return t < .08 ? [f.floor || 'down', .1, 'calm', 0] : t < .19 ? [f.floor === 'plant' ? 'kneel' : 'situp', .14, 'calm', 0] : t < .29 ? ['kneel', .13, 'calm', 0] : t < .8 ? ['dizzy', .16, 'calm', 0] : base
     if (f.lay != null) return getUp(f)
     if (phase === 'route') return f.stunned ? [f.floor || 'down', .1, 'calm', 0] : base
-    if (phase === 'outro') { const r = M.rounds[ri], w = r.winner; if (!r.ko && t < 1.5) return base; return !w ? base : w === s ? ['win', .22, 'snap', 0] : r.ko ? ['down', .2, 'fall', 0] : ['sad', .5, 'calm', 0] }
+    if (phase === 'outro') { const r = M.rounds[ri], w = r.winner; if (!r.ko && t < 1.5) return base; return !w ? base : w === s ? ['win', .22, 'snap', 0] : r.ko ? [f.floor || 'down', .2, 'fall', 0] : ['sad', .5, 'calm', 0] }
     if (phase !== 'beat' || !f.ev) return base
     const e = f.ev, m = e.move, tw = TWIST[m] || [0, 0], after = t - HIT, hit = after >= 0 && hurtBy(o)
     if (hit && !(trades(f, o) && after < sec(.05))) {
       if (o.ev.move === 'fondue' && t < .86) return ['burn', .05, 'snap', Math.sin(clock * 40) * 5]
       const fold = FOLD[o.ev.move] || 'hurt', down = f.stunned || f.hp <= 0
-      if (thrown(o)) return after < sec(.04) ? [fold, .001, 'snap', 0] : after > .5 * FALL - sec(.06) ? [f.floor = fold === 'launch' ? 'sprawl' : 'down', .13, 'strike', 0] : [fold === 'launch' ? 'launch' : 'fly', .1, 'snap', 0]
-      if (down) return after < sec(.14) ? [fold, .001, 'snap', 0] : fold === 'trip' || after > sec(.3) ? ['down', .14, 'fall', 0] : ['kneel', .16, 'calm', 0]
+      if (thrown(o)) return after < sec(.04) ? [fold, .001, 'snap', 0] : after > .5 * FALL - sec(.06) ? (f.floor = fold === 'launch' ? 'sprawl' : 'down', ['flop', .1, 'strike', 0]) : [fold === 'launch' ? 'launch' : 'fly', .1, 'snap', 0]
+      if (down) return after < sec(.14) ? [fold, .001, 'snap', 0] : fold === 'trip' ? (f.floor = 'down', ['flop', .12, 'fall', 0]) : after > sec(.3) ? [f.floor = 'plant', .15, 'fall', 0] : ['kneel', .16, 'calm', 0]
       return after < sec(.24) ? [fold, .001, 'snap', 0] : ['idle', .22, 'calm', 0]
     }
-    if (e.boo && after >= 0 && (after < sec(.26) || f.hp <= 0)) return [f.hp <= 0 && after > sec(.2) ? 'down' : 'gut', .08, 'snap', 0]
+    if (e.boo && after >= 0 && (after < sec(.26) || f.hp <= 0)) return f.hp <= 0 && after > sec(.2) ? [f.floor = 'plant', .15, 'fall', 0] : ['gut', .08, 'snap', 0]
     if (melee(e)) {
       const go = strikeAt(f), blow = HIT - sec(.05); if (after < 0) return t < go ? [m + '0', .15, 'snap', tw[0]] : t < blow && (f.from.distanceTo(f.con) > 1.3 || e.dive) && m !== 'kick' && m !== 'jump_kick' ? ['lunge', .05, 'snap', tw[0] * .6] : t < blow && m === 'jump_kick' ? ['jump_kick0', .06, 'snap', tw[0]] : t < HIT - sec(m === 'kick' ? .1 : .05) ? [m + '0', .1, 'snap', tw[0]] : [m, m === 'kick' ? .1 : .05, 'strike', tw[1]]
       if (m === 'jab' && touch(e) && after < sec(.3)) { f.swap = Math.floor(after / sec(.075)) % 2 === 1; return [f.swap ? 'jab2' : 'jab', .035, 'snap', f.swap ? -36 : 38] }
@@ -782,7 +794,7 @@ if (touch(e)) {
       else if (shot === 9 && fo) { const f = F[fo]; if (t < HIT - .03) { if (!cued.fc) { cued.fc = 1; camP.set(f.P.x + f.face * 4.4, f.P.y + .9, f.P.z + 3.6) } wantP.set(f.P.x + f.face * 3, f.P.y + 1.6, f.P.z + 4 * Math.max(1, 1.2 / asp)); wantL.set(f.P.x + f.face * .2, f.P.y + 1.9, f.P.z); return go(dt, 2) } if (!cued.fw) { cued.fw = 1; camP.set(f.P.x - f.face * 5, 3.6 + up, f.P.z + dist * .75) } ang = -f.face * .42; k = 2.4 }
       else { ang += [0, .34, -.34, .16, -.16][shot] ?? 0; /* shot 9 is the beam: it has no angle once the beam is over */ if (shot > 2) high = 1.4; if (depth > 1) { high = 5.2; ang = Math.sign(ang || 1) * .5 } if (up > 1.5) high = 1.6; if (phase === 'beat' && hitDone && Math.max(F.a.ev?.dmg || 0, F.b.ev?.dmg || 0) >= 18) { dist *= .84; k = 6 } }
       if (M.rounds[ri].ko && bi === M.rounds[ri].beats.length - 1 && hitDone && phase === 'beat') { ang += (t - HIT) * 1.1; high = 1.5; dist *= .9 }
-    } else if (phase === 'outro') { const w = M.rounds[ri].winner; if (w) { wantL.x = lerp(mx, F[w].P.x, .55); dist = Math.max(8.6, dist * .84); high = 1.5; ang = F[w].face * .3 + t * .05 } }
+    } else if (phase === 'outro') { const w = M.rounds[ri].winner; if (w) { wantL.x = lerp(mx, F[w].P.x, M.rounds[ri].ko ? .2 : .55); dist = Math.max(8.6, dist * (M.rounds[ri].ko ? 1.04 : .84)); high = 1.5; ang = F[w].face * .3 + t * .05 } }
     else if (phase === 'end') { dist = Math.max(15, 6.2 / (half * asp)); high = 2.4; ang = Math.sin(clock * .2) * .3; wantL.set(M.winner ? .8 : 0, 4.2, 0); k = 1.6 }
     else { ang = Math.sin(clock * .12) * .6; dist = 17; high = 4.5; k = 1; wantL.set(0, 2.6, 0) }
     wantP.set(wantL.x + Math.sin(ang) * dist, high + (phase === 'beat' || phase === 'route' ? up * .35 : 0), wantL.z + Math.cos(ang) * dist); go(dt, k)
