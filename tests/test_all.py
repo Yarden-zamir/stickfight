@@ -19,7 +19,7 @@ class Engine(unittest.TestCase):
         self.assertTrue(vs("jab", "parry")["a"]["stunned"])
         self.assertEqual(vs("sweep", "parry")["a"]["result"], "hit")
         self.assertEqual(vs("jab", "uppercut")["b"]["result"], "hit")
-        self.assertEqual(vs("jump_kick", "uppercut")["b"]["dmg"], 32)  # 20 x 1.5, plus one power level from the charge
+        self.assertEqual([vs("jump_kick", "uppercut")[s]["result"] for s in "ab"], ["hit", "hit"])  # armored: they trade
         self.assertEqual(vs("kick", "dodge")["a"]["result"], "dodged")
 
     def test_symmetry_and_bounds(self):
@@ -76,7 +76,7 @@ class Engine(unittest.TestCase):
         self.assertEqual((first("jump_kick")["b"]["result"], first("jump_kick")["b"]["z"]), ("hit", 1))
         for guard in ("block", "parry"):  # Guards only face forward.
             r = beat([side, C("kick")], [wait, C(guard)], 1)["a"]
-            self.assertEqual((r["result"], r["flank"], r["dmg"]), ("hit", True, round(13 * E.FLANK)))
+            self.assertEqual((r["result"], r["flank"], r["dmg"]), ("hit", True, E.MOVES["kick"]["dmg"]))
         r = beat([side, C("dash")], [side, C("dash")], 1)  # Both line up: they meet in the middle.
         self.assertEqual((r["a"]["z"], r["b"]["z"]), (0, 0))
 
@@ -125,12 +125,12 @@ class Engine(unittest.TestCase):
                             c = e["calc"]
                             seen |= {*c["by"], *c} - {"base", "by"}
                             d = c["base"] * math.prod(c["by"].values())
-                            self.assertAlmostEqual(min(c.get("limit", 999), max(1, d)) + c.get("wall", 0), e["dmg"], delta=0.6)
-        self.assertGreaterEqual(seen, {"power", "flank", "dive", "wear", "heat", "guard", "open", "wall"})
+                            self.assertAlmostEqual(max(1, d), e["dmg"], delta=0.6)
+        self.assertEqual(seen, {"power", "wear", "heat", "guard"})
 
-    def test_scrap_gives_stamina_only_when_it_lands(self):
+    def test_scrap_is_free_and_gives_nothing_back(self):
         r = E.run_round([], [C("charge", "beat == 1")])["beats"][0]
-        self.assertEqual((r["a"]["move"], r["a"]["result"], r["a"]["st"]), ("scrap", "hit", E.START_ST + E.REGEN + E.SCRAP_ST))
+        self.assertEqual((r["a"]["move"], r["a"]["result"], r["a"]["st"]), ("scrap", "hit", E.START_ST + E.REGEN))
         r = E.run_round([], [C("fly", "beat == 1")])["beats"][0]["a"]
         self.assertEqual((r["result"], r["st"]), ("whiff", E.START_ST + E.REGEN))
         r = E.run_round([], [C("block", "beat == 1")])["beats"][0]["a"]
@@ -141,9 +141,24 @@ class Engine(unittest.TestCase):
         self.assertEqual(r[1]["a"]["z"], r[1]["b"]["z"])
         self.assertTrue(all(k["a"]["result"] != "whiff" for k in r[1:]))
 
-    def test_jab_follows_a_dodge(self):
-        r = beat([C("dash", "beat == 1"), C("charge", "beat == 2"), C("jab")], [C("charge", "beat == 1"), C("nibble", "beat == 2"), C("dodge")], 2)
-        self.assertEqual(r["a"]["result"], "hit")
+    def test_one_rule_decides_who_hits_whom(self):
+        """An attack lands if it hits a height the target is at and does not guard. Every pair of moves, face to face."""
+        from types import SimpleNamespace as At
+        for a, m in E.MOVES.items():
+            if "hits" not in m:
+                continue
+            for d, v in E.MOVES.items():
+                for flies in (False, True):
+                    at = {"high"} if flies or d in ("fly", "jump_kick") else {"low", "mid"}
+                    reach = at & set(m["hits"])
+                    open_ = reach if a == "grab" else reach - set(v.get("guards", []))
+                    want = "whiff" if not reach else "dodged" if d == "dodge" and a not in ("jab", "sweep") else "hit" if open_ else "parried" if d == "parry" else "blocked"
+                    self.assertEqual(E.land(At(x=4, z=0, air=False), At(x=5, z=0, air=flies), a, d)[0], want, (a, d, flies))
+        self.assertTrue(all("hits" in m for m in E.MOVES.values() if m["kind"] in E.ATTACK))
+
+    def test_jab_catches_a_dodge_in_reach(self):
+        r = beat([C("dash", "beat == 1"), C("jab")], [C("charge", "beat == 1"), C("dodge")], 1)
+        self.assertEqual((r["a"]["result"], r["b"]["x"] - r["a"]["x"]), ("hit", 2))
 
     def test_height(self):
         up, wait = C("fly", "beat == 1"), C("charge", "beat == 1")
@@ -159,7 +174,7 @@ class Engine(unittest.TestCase):
         self.assertEqual((hit(1)["dmg"], hit(6)["dmg"], hit(6)["power"]), (10, round(10 * (1 + 5 * E.POWER_HIT)), 5))
         r = E.run_round([C("jab"), C("jab"), C("kick")], [C("charge"), C("charge")], 6)["beats"]
         self.assertEqual(sum(bool(k["b"].get("limit")) for k in r), 1)
-        self.assertTrue(all(0 <= k[s]["power"] <= 9 and k[s]["dmg"] <= E.MAX_HIT + E.WALL_SPLAT for k in r for s in "ab"))
+        self.assertTrue(all(0 <= k[s]["power"] <= 9 for k in r for s in "ab"))
 
     def test_chains(self):
         combo = [dict(C("sweep", "beat == 1"), then="uppercut", **{"else": "dodge"}), C("charge")]
@@ -248,6 +263,12 @@ class Api(unittest.TestCase):
         hurt = sum(bool(x["b"]["dmg"] or x["a"].get("boo")) for x in r["beats"] if x["a"]["move"] == "charge")
         self.assertEqual((k["move"], k["worked"]), ("charge", k["played"] - hurt))
         self.assertGreater(k["worked"], 0)
+
+    def test_older_matches_keep_their_rules(self):
+        old, new = self.call("/api/rules/1")[1], self.call("/api/rules")[1]
+        self.assertEqual((old["moves"]["uppercut"]["dmg"], old["wall_splat"]), (20, 5))
+        self.assertNotIn("wall_splat", new)
+        self.assertEqual(S.public(S.new_match(dict(login="", name="x", color="#ffffff")))["rules"], 2)
 
     def test_shared_prompt(self):
         with urllib.request.urlopen(self.url + "/prompt.txt") as f:

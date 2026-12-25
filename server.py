@@ -114,7 +114,7 @@ def house_cards(m, side):
 # ---------- matches ----------
 def new_match(a, room=None):
     m = dict(id=secrets.token_hex(5), status="waiting", room=room, created=time.time(), round=1, pot=0,
-             a=seat(a), b=None, rounds=[], winner=None, reason=None, deadline=None, house=False)
+             a=seat(a), b=None, rounds=[], winner=None, reason=None, deadline=None, house=False, rules=2)
     MATCHES[m["id"]] = m
     return m
 
@@ -221,6 +221,7 @@ def public(m, full=True):
              winner=m["winner"], reason=m["reason"], deadline=m["deadline"], created=m["created"], rounds_played=len(m["rounds"]))
     if full:
         v["rounds"] = m["rounds"]
+        v["rules"] = m.get("rules", 1)  # the version of the rules it was fought with
         if m.get("start"):
             v["start"] = m["start"]  # what the START card did when this match was fought
     return v
@@ -526,7 +527,8 @@ def docs(host):
     base = base_url(host)
     moves = "\n".join(f"- `{k}` ({v['cost']} stamina" + (f", {v['dmg']} dmg, range {v['range']}, speed {v['speed']}" if "dmg" in v else "") + f"): {v['text']}" for k, v in E.MOVES.items() if k in E.CARDS)
     fields = "\n".join(f"- `{k}`: {v}" for k, v in E.FIELDS.items())
-    return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields).replace("{{PUSH}}", ", ".join(f"{k} {v['push']}" for k, v in E.MOVES.items() if v.get("push")))
+    heights = "\n".join(["  | move | hits | guards |", "  |---|---|---|"] + [f"  | `{k}` | {', '.join(v.get('hits', [])) or '-'} | {', '.join(v.get('guards', [])) or '-'} |" for k, v in E.MOVES.items() if v.get("hits") or v.get("guards")])
+    return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields).replace("{{HEIGHTS}}", heights).replace("{{PUSH}}", ", ".join(f"{k} {v['push']}" for k, v in E.MOVES.items() if v.get("push")))
 
 
 class H(BaseHTTPRequestHandler):
@@ -587,6 +589,8 @@ class H(BaseHTTPRequestHandler):
             return ASSETS[path].read_bytes(), KINDS[ASSETS[path].suffix], "public, max-age=86400"
         if path == "/prompt.txt":
             return prompt(self.headers.get("Host", "")), "text/plain"
+        if path == "/api/rules/1":  # to explain matches from before the three heights
+            return json.loads((HERE / "rules_1.json").read_text())
         if path == "/api/rules":
             return E.rules() | dict(cards=E.CARDS, cards_per_round=dict(first=G.FIRST, later=G.EACH, gates_among_them=G.GATES),
                                     board=dict(columns=G.COLS, rows=G.ROWS, start=G.START, directions=list(G.SIDES), max_branches=G.MAX_BRANCHES, max_tests=E.MAX_TESTS))
