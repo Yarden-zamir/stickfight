@@ -513,7 +513,7 @@ export function arena(mid, get) {
   }
   const ATT = e => ['hit', 'blocked', 'parried', 'dodged', 'stuffed', 'whiff'].includes(e.result), melee = e => MELEE.includes(e.move), touch = e => melee(e) && TOUCH.includes(e.result)
   function next() {
-    const r = M.rounds[ri]; bi++; t = 0; skip = held = false; slow = 1; cued = {}; tale = []
+    const r = M.rounds[ri]; bi++; t = 0; skip = held = false; slow = 1; cued = {} // the caption stays, like a subtitle, until the next one replaces it
     if (bi >= r.beats.length) { phase = 'outro'; dur = 1; mark1('a'); mark1('b'); best(r); done[ri] = 1; mark(); for (const s of SIDES) { const f = F[s]; f.ev = null; f.spin = f.flip = 0 } sound.heat(0); if (r.ko) sound.play('cheer'); else { sound.music(0); sound.play('decision'); after(1.55, () => { sound.play(r.winner ? 'cheer' : 'gong') }) } if (r.winner) for (let i = 0; i < r.prize + r.bonus; i++) after((r.ko ? .3 : 1.7) + i * .16, () => { sound.play('wedge', i); burst(V3(F[r.winner].P.x, 5, 0), 16, [GOLD, '#ff9f1c'], 5) }); return }
     if (nets) { for (const s of SIDES) { F[s].ev = null; F[s].spin = F[s].flip = 0 } ways(); tripEnd = Math.max(tripEnd, countdown()); return } fight()
   }
@@ -556,7 +556,7 @@ export function arena(mid, get) {
   }
   let score = { list: [], at: {}, end: .6, last: .3 }, played = 0, closed = false
   function fight() {
-    const r = M.rounds[ri]; t = 0; cued = {}; tale = []; phase = 'beat'; closed = false; played = 0; dur = SPAN
+    const r = M.rounds[ri]; t = 0; cued = {}; phase = 'beat'; closed = false; played = 0; dur = SPAN
     watched[ri] = Math.max(watched[ri] ?? -1, bi - 1)
     if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; const down = e.move === 'stunned'; if (e.move === 'scrap' || down) { nets[s].forEach(n => n.paint({ start: !down && 'now', lit: trip[s]?.lit, pipes: trip[s]?.pipes, now: down ? could(s, bi).from : null })); $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${down ? 'guard' : 'start'} show ${down ? 'none' : ''}" data-t="${down ? 'stunned' : 'start'}"><header><b>${title(e.move)}</b>${down ? '' : '<i>START</i>'}</header>${art(down ? 'kneel' : e.move)}${down ? '' : rule.stats(e.move)}<div class="if"><span class="any">${down ? 'loses this beat' : reason(s, e)}</span></div></div>` } say(s, down ? 'Stunned' : 'Plays ' + term(e.move) + (e.move === 'scrap' ? ': ' + reason(s, e) : '')) }
     const b = r.beats[bi]; score = compose(b, r.beats[bi - 1], [M.match, ri, bi].join())
@@ -1069,6 +1069,7 @@ export function arena(mid, get) {
   function seek(r, b, to) { // Show one beat of one round. Also used to check single frames.
     if (r === 'end') { ending(); while (t < to) step(1 / 60); hud(); return draw() }
     sound.hush = true; begin(r); clear(); line(''); const beats = M.rounds[r].beats
+    if (b) { bi = b - 1; for (const s of SIDES) F[s].hp = beats[b - 2]?.[s].hp ?? 100; tale = story(beats[b - 1]) } // a jump also shows what just happened
     if (b) for (const s of SIDES) { const f = F[s], q = beats[b - 1][s]; reset(s, q.x); Object.assign(f, { hp: q.hp, st: q.st, power: q.power ?? 0, z: q.z || 0, fly: !!q.air, stunned: q.stunned, limit: beats.slice(0, b).some(k => k[s].limit) }); f.P.set(X(q.x), q.air ? FLY : 0, (q.z || 0) * LZ); f.q = posed(q.stunned ? 'down' : q.air ? 'hover' : 'idle'); f.key = null; if (q.stunned) f.lay = 0 }
     bi = b - 1; next(); if (phase === 'route') { t = 99; travelSpark(); fight() } view(1); let n = 0; if (to < 0) to = score.last + .02; while (t < to && bi === b && n++ < 600) step(1 / 60); sound.hush = false; hud(); draw()
   }
