@@ -16,10 +16,10 @@ class Engine(unittest.TestCase):
         self.assertEqual(vs("grab", "block")["a"]["result"], "hit")
         self.assertEqual(vs("kick", "block")["a"]["result"], "blocked")
         self.assertEqual(vs("jab", "parry")["a"]["result"], "parried")
-        self.assertTrue(vs("jab", "parry")["a"]["stunned"])
+        self.assertEqual((vs("jab", "parry")["a"]["stunned"], vs("jab", "parry")["b"]["dmg"] > 0), (False, True))  # it strikes back, nothing more
         self.assertEqual(vs("sweep", "parry")["a"]["result"], "hit")
         self.assertEqual(vs("jab", "uppercut")["b"]["result"], "hit")
-        self.assertEqual([vs("jump_kick", "uppercut")[s]["result"] for s in "ab"], ["hit", "hit"])  # armored: they trade
+        self.assertEqual([vs("jump_kick", "uppercut")[s]["result"] for s in "ab"], ["stuffed", "hit"])  # the uppercut is faster and reaches high
         self.assertEqual(vs("kick", "dodge")["a"]["result"], "dodged")
 
     def test_symmetry_and_bounds(self):
@@ -32,14 +32,13 @@ class Engine(unittest.TestCase):
             self.assertEqual(x["hp"], y["hp"][::-1])
             for k in x["beats"]:
                 self.assertTrue(0 <= k["a"]["x"] < k["b"]["x"] <= E.ARENA)
-                self.assertTrue(all(0 <= k[s]["st"] <= 10 and 0 <= k[s]["hp"] <= 100 for s in "ab"))
+                self.assertTrue(all(0 <= k[s]["hp"] <= 100 for s in "ab"))
 
     def test_no_guard_loop(self):
         r = E.run_round([C("parry"), C("parry"), C("block"), C("dodge")], [C("parry"), C("parry")])
         for x, y in zip(r["beats"], r["beats"][1:]):
             for s in "ab":
                 self.assertFalse(all(E.MOVES.get(k[s]["move"], {}).get("kind") == "guard" for k in (x, y)))
-        self.assertLess(r["beats"][0]["a"]["st"], E.START_ST)
 
     def test_crowd_punishes_stalling(self):
         r = E.run_round([C("block"), C("charge"), C("charge")], [C("block"), C("charge"), C("charge")])["beats"]
@@ -128,13 +127,20 @@ class Engine(unittest.TestCase):
                             self.assertAlmostEqual(max(1, d), e["dmg"], delta=0.6)
         self.assertEqual(seen, {"power", "wear", "heat", "guard"})
 
-    def test_scrap_is_free_and_gives_nothing_back(self):
-        r = E.run_round([], [C("charge", "beat == 1")])["beats"][0]
-        self.assertEqual((r["a"]["move"], r["a"]["result"], r["a"]["st"]), ("scrap", "hit", E.START_ST + E.REGEN))
-        r = E.run_round([], [C("fly", "beat == 1")])["beats"][0]["a"]
-        self.assertEqual((r["result"], r["st"]), ("whiff", E.START_ST + E.REGEN))
-        r = E.run_round([], [C("block", "beat == 1")])["beats"][0]["a"]
-        self.assertEqual((r["result"], r["st"]), ("blocked", E.START_ST + E.REGEN))
+    def test_nothing_costs_anything_and_wear_is_the_only_brake(self):
+        r = E.run_round([C("cheese_throw"), C("cheese_throw")], [C("sidestep", "beat > 9"), C("jab", "beat > 9"), C("charge"), C("charge")])["beats"]
+        self.assertEqual([k["a"]["move"] for k in r[:4]], ["cheese_throw"] * 4)
+        self.assertEqual([k["a"]["calc"]["by"].get("wear", 1) for k in r[:4]], [1, E.STALE, E.STALE ** 2, E.STALE_MIN])
+        self.assertFalse(any("cost" in m for m in E.MOVES.values()) or any("stamina" in f for f in E.FIELDS))
+
+    def test_double_knockout_says_how_far(self):
+        import random, grid as G
+        R = random.Random(2)
+        both = [r for r in (E.run_round(*(G.Board(G.clean_cards(G.improvise([], 1, R))) for _ in "ab"), 6) for _ in range(500)) if r["hp"] == [0, 0]]
+        self.assertTrue(both)
+        for r in both:
+            a, b = r["beyond"]
+            self.assertEqual(r["winner"], None if a == b else "a" if a < b else "b")
 
     def test_scrap_finds_the_lane(self):
         r = E.run_round([C("sidestep", "beat == 1")], [C("block", "beat == 1")])["beats"]
@@ -171,7 +177,7 @@ class Engine(unittest.TestCase):
 
     def test_power_scales(self):
         hit = lambda n: E.run_round([C("cheese_throw")], [C("sidestep", "beat > 1"), C("dodge", "beat > 1"), C("grab")], n)["beats"][0]["a"]
-        self.assertEqual((hit(1)["dmg"], hit(6)["dmg"], hit(6)["power"]), (10, round(10 * (1 + 5 * E.POWER_HIT)), 5))
+        self.assertEqual((hit(1)["dmg"], hit(6)["dmg"], hit(6)["power"]), (8, round(8 * (1 + 5 * E.POWER_HIT)), 5))
         r = E.run_round([C("jab"), C("jab"), C("kick")], [C("charge"), C("charge")], 6)["beats"]
         self.assertEqual(sum(bool(k["b"].get("limit")) for k in r), 1)
         self.assertTrue(all(0 <= k[s]["power"] <= 9 for k in r for s in "ab"))
@@ -268,7 +274,8 @@ class Api(unittest.TestCase):
         old, new = self.call("/api/rules/1")[1], self.call("/api/rules")[1]
         self.assertEqual((old["moves"]["uppercut"]["dmg"], old["wall_splat"]), (20, 5))
         self.assertNotIn("wall_splat", new)
-        self.assertEqual(S.public(S.new_match(dict(login="", name="x", color="#ffffff")))["rules"], 2)
+        self.assertEqual(S.public(S.new_match(dict(login="", name="x", color="#ffffff")))["rules"], E.VERSION)
+        self.assertEqual(self.call("/api/rules/2")[1]["moves"]["parry"]["cost"], 2)
 
     def test_shared_prompt(self):
         with urllib.request.urlopen(self.url + "/prompt.txt") as f:
@@ -294,7 +301,7 @@ class Api(unittest.TestCase):
         import re
         js = (S.HERE / "static" / "rules.js").read_text()
         fields = set(re.findall(r"(\w+): \['\w+', '(?:me|foe|)', '", js))
-        self.assertEqual(fields, set(E.FIELDS))
+        self.assertEqual(fields, set(E.FIELDS) | set(json.loads((S.HERE / "rules_2.json").read_text())["fields"]))  # older boards still ask about stamina
         names = js[js.index("NAMES = {"):js.index("KIND = {")]
         for move in E.MOVES:
             self.assertRegex(names, rf"\b{move}: '")

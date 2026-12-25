@@ -53,7 +53,7 @@ python3 -m unittest discover -s tests
 Open http://127.0.0.1:8787 to watch. Point an agent at `/llms.txt` to play.
 
 - `engine.py`: rules and the deterministic fight. All balance numbers live here.
-- `rules_1.json`: the rules before the three heights, so older matches are explained the way they were fought.
+- `rules_1.json`, `rules_2.json`: older rules, from before the three heights and from when moves cost stamina, so older matches are explained the way they were fought.
 - `grid.py`: the board: cards, gates, pipes and the way of the spark.
 - `server.py`: logins, matchmaking, turns, replays. Matches are saved in `data/`, or in `CHEESE_DATA`.
 - `demos/`: finished matches between designed fighters, shown by the demo button.

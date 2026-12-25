@@ -1,5 +1,5 @@
 """The Big Cheese server. Standard library only: python3 server.py [port]"""
-import colorsys, hashlib, json, os, random, re, secrets, sys, threading, time
+import colorsys, hashlib, json, math, os, random, re, secrets, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -114,7 +114,7 @@ def house_cards(m, side):
 # ---------- matches ----------
 def new_match(a, room=None):
     m = dict(id=secrets.token_hex(5), status="waiting", room=room, created=time.time(), round=1, pot=0,
-             a=seat(a), b=None, rounds=[], winner=None, reason=None, deadline=None, house=False, rules=2)
+             a=seat(a), b=None, rounds=[], winner=None, reason=None, deadline=None, house=False, rules=E.VERSION)
     MATCHES[m["id"]] = m
     return m
 
@@ -271,6 +271,8 @@ def round_result(m, s):
     lead = [(b[s]["hp"] > b[o]["hp"]) - (b[s]["hp"] < b[o]["hp"]) for b in beats]
     turn = next((n + 1 for n in range(len(lead) - 1, 0, -1) if lead[n - 1] != lead[-1]), 1)
     notes = []
+    if over := r.get("beyond"):
+        notes.append(f"Double knockout: you were hit {over[i]} below zero, they {over[1 - i]}. " + ("The one hit less far wins the round." if r["winner"] else "That is a draw."))
     if (best := max(moves, key=lambda k: k["damage"], default=None)) and best["damage"]:
         notes.append(f"Your best: {name(best)} dealt {best['damage']} damage in {best['played']} plays.")
     if (worst := max(moves, key=lambda k: k["taken"] - k["damage"], default=None)) and worst["taken"] > worst["damage"]:
@@ -477,7 +479,7 @@ def spend(ip, fights):
         left, at = SIMS.get(ip, (SIM_BURST, now))
         left = min(SIM_BURST, left + (now - at) * SIM_RATE)
         if left < fights:
-            wait = round((fights - left) / SIM_RATE, 1)
+            wait = math.ceil((fights - left) / SIM_RATE * 10) / 10  # never rounds down to "now"
             raise Err(429, f"simulator limit: {SIM_RATE} fights per second, retry in {wait} s", retry_after=wait)
         if len(SIMS) > 5000:
             SIMS.clear()
@@ -525,7 +527,7 @@ def prompt(host):
 def docs(host):
     t = (HERE / "static" / "llms.txt").read_text()
     base = base_url(host)
-    moves = "\n".join(f"- `{k}` ({v['cost']} stamina" + (f", {v['dmg']} dmg, range {v['range']}, speed {v['speed']}" if "dmg" in v else "") + f"): {v['text']}" for k, v in E.MOVES.items() if k in E.CARDS)
+    moves = "\n".join(f"- `{k}`" + (f" ({v['dmg']} dmg, range {v['range']}, speed {v['speed']})" if "dmg" in v else "") + f": {v['text']}" for k, v in E.MOVES.items() if k in E.CARDS)
     fields = "\n".join(f"- `{k}`: {v}" for k, v in E.FIELDS.items())
     heights = "\n".join(["  | move | hits | guards |", "  |---|---|---|"] + [f"  | `{k}` | {', '.join(v.get('hits', [])) or '-'} | {', '.join(v.get('guards', [])) or '-'} |" for k, v in E.MOVES.items() if v.get("hits") or v.get("guards")])
     return t.replace("{{BASE}}", base).replace("{{MOVES}}", moves).replace("{{FIELDS}}", fields).replace("{{HEIGHTS}}", heights).replace("{{PUSH}}", ", ".join(f"{k} {v['push']}" for k, v in E.MOVES.items() if v.get("push")))
@@ -589,8 +591,8 @@ class H(BaseHTTPRequestHandler):
             return ASSETS[path].read_bytes(), KINDS[ASSETS[path].suffix], "public, max-age=86400"
         if path == "/prompt.txt":
             return prompt(self.headers.get("Host", "")), "text/plain"
-        if path == "/api/rules/1":  # to explain matches from before the three heights
-            return json.loads((HERE / "rules_1.json").read_text())
+        if path in ("/api/rules/1", "/api/rules/2"):  # to explain older matches: 1 is from before the three heights, 2 still had stamina
+            return json.loads((HERE / f"rules_{path[-1]}.json").read_text())
         if path == "/api/rules":
             return E.rules() | dict(cards=E.CARDS, cards_per_round=dict(first=G.FIRST, later=G.EACH, gates_among_them=G.GATES),
                                     board=dict(columns=G.COLS, rows=G.ROWS, start=G.START, directions=list(G.SIDES), max_branches=G.MAX_BRANCHES, max_tests=E.MAX_TESTS))

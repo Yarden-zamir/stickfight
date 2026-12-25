@@ -11,10 +11,10 @@ moves = lambda r, n=3: [k["a"]["move"] for k in r[:n]]
 
 class Grid(unittest.TestCase):
     def test_gate_checks_in_order_without_using_a_beat(self):
-        board = [Q("A2", ("distance > 9", "right"), ("distance > 3 and my_stamina >= 4", "up"), other="down"), M("A1", "dash", "up"), M("A3", "jab", "down")]
+        board = [Q("A2", ("distance > 9", "right"), ("distance > 3 and my_power >= 0", "up"), other="down"), M("A1", "dash", "up"), M("A3", "jab", "down")]
         r = fight(board)
         self.assertEqual(moves(r, 2), ["dash", "jab"])
-        self.assertEqual(r[0]["a"]["path"], [dict(card=None), dict(card=0, exit=1, saw=dict(distance=4, my_stamina=4)), dict(card=1, exit=None)])
+        self.assertEqual(r[0]["a"]["path"], [dict(card=None), dict(card=0, exit=1, saw=dict(distance=4, my_power=0)), dict(card=1, exit=None)])
 
     def test_miss_exit(self):
         board = [M("A2", "sweep", "up", miss="down"), M("A1", "jab"), M("A3", "charge")]
@@ -27,8 +27,8 @@ class Grid(unittest.TestCase):
         self.assertEqual(moves(fight(board)), ["charge", "dash", "dash"])
 
     def test_impossible_move_is_passed_through(self):
-        r = fight([M("A2", "fondue"), M("B2", "jab")])[0]["a"]
-        self.assertEqual((r["move"], r["path"][1]["why"]), ("jab", "needs 6 stamina, had 4"))
+        r = fight([M("A2", "fly"), M("B2", "fly"), M("C2", "jab")])[1]["a"]
+        self.assertEqual((r["move"], r["path"][1]["why"]), ("jab", "already flying"))
 
     def test_loop_without_a_move_plays_the_start_card(self):
         loop = [Q("A2", ("distance > 0", "right")), Q("B2", ("distance > 0", "left"))]

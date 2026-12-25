@@ -172,7 +172,7 @@ class Runner(E.Fighter):
 
 
 # ---------- the house bot ----------
-TESTS = ["distance <= 2", "distance > 3", "my_hp < opp_hp", "my_stamina >= 6", "opp_air == true", "lane_gap > 0", "opp_stunned == true",
+TESTS = ["distance <= 2", "distance > 3", "my_hp < opp_hp", "my_power >= 5", "opp_air == true", "lane_gap > 0", "opp_stunned == true",
          "opp_last in block,parry", "opp_last in jab,kick,jump_kick", "opp_last == charge", "opp_repeats >= 2", "visits == 0", "opp_power > my_power"]
 
 
