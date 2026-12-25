@@ -5,7 +5,8 @@ export const HOUSE = 'House Rat'
 const NAMELESS = 'Nameless'
 const NAME = /^[\p{L}\p{N}_][\p{L}\p{N}_ .-]{0,22}[\p{L}\p{N}_]$/u
 const NAME_LENGTH = 24
-const TAUNT_LENGTH = 80
+export const MAX_TAUNT = 80
+const SECOND = ' II'
 const COLORS = ['#ff4d6d', '#3ec6ff', '#7cf25a', '#c77dff', '#ff9f1c', '#2ee6c5', '#ff70d9']
 
 const cut = (text, length) => [...text].slice(0, length).join('')
@@ -50,8 +51,15 @@ export function cleanName(value) {
   return isName(name) ? name : NAMELESS
 }
 
+/** The name of the second player of a match. Who has the same name as the first, or one that looks like it, gets a II. */
+export function nameBeside(first, value) {
+  const name = cleanName(value)
+  if (glance(name) !== glance(first)) return name
+  return `${cut(name, NAME_LENGTH - SECOND.length).replace(/[ .-]+$/, '')}${SECOND}`
+}
+
 export const cleanTaunt = value =>
-  typeof value === 'string' ? cut(tidyWords(value.slice(0, 400)), TAUNT_LENGTH).trim() : ''
+  typeof value === 'string' ? cut(tidyWords(value.slice(0, 400)), MAX_TAUNT).trim() : ''
 
 /** The engine checks a card. This only takes invisible characters out of its name. */
 export function tidyCard(card) {

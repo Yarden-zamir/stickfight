@@ -2,7 +2,7 @@ import { sec } from '../fight/score.js'
 import { $ } from '../lib/dom.js'
 import { DEG, V3, clamp, easeInOut, hot, lerp } from '../lib/math.js'
 import { PACE, SIDES, calm, isMelee } from '../lib/ring.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 import { buildFighter } from './build.js'
 import { FWD, LONG, THICK, UNIT, UP, bendLimb, chestAt, evenCurve, jointAt, limbCurve, skeleton } from './skeleton.js'
 import { keepSolid, makeRoom } from './solid.js'
@@ -240,7 +240,7 @@ export function createBodies({ fighters, stage, feel, show }) {
     const { t } = show
     const event = show.phase === 'beat' && fighter.event
     const runs = event && (event.move === 'dash' || event.move === 'dodge')
-    if (!event || calm || (!isMelee(event) && !runs)) {
+    if (!event || calm || (!isMelee(event.move) && !runs)) {
       trail.length = 0
       return smear.show(false)
     }

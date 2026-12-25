@@ -6,7 +6,7 @@ import { createCrowd } from './crowd.js'
 import { flatGround, groundTexture, roughGround } from './ground.js'
 import { createMaps } from './maps.js'
 import { SCENES } from './scenes.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 export function createStage() {
   // Scratch values, so that a frame allocates little

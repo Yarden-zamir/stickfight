@@ -15,9 +15,8 @@ export function strikeStart({ event, hitTime, from, contactAt }) {
 }
 
 /** Moves without a contact: when they set off, and how long they take. */
-const STEPS = {
+export const STEPS = {
   dodge: [0.08, 0.1],
-  retreat: [0.08, 0.1],
   sidestep: [0.07, 0.13],
   fly: [0.12, 0.2],
   nibble: [0.05, 0.16],
@@ -28,7 +27,7 @@ export function createTravel({ show }) {
   /** Is this fighter still going to strike? Then it takes hits without losing its wind-up. */
   const stillStriking = ({ event, blows }) =>
     event &&
-    isMelee(event) &&
+    isMelee(event.move) &&
     event.result !== 'stuffed' &&
     blows.some(blow => blow.t > show.t + 0.001 && blow.kind === 'hit')
 
@@ -42,7 +41,7 @@ export function createTravel({ show }) {
     }
     if (fighter.fall?.launch) beThrown(fighter, rival)
     else if (fighter.hit && !stillStriking(fighter)) reel(fighter)
-    else if (isMelee(event) && event.result !== 'stuffed') closeIn(fighter, rival)
+    else if (isMelee(event.move) && event.result !== 'stuffed') closeIn(fighter, rival)
     else walk(fighter)
   }
 

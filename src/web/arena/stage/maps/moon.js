@@ -1,7 +1,7 @@
 import { toon, glow, wheel, rockGeo } from '../../lib/materials.js'
 import { hot, seeded, TAU } from '../../lib/math.js'
 import { SIDES3, canvas } from './kit.js'
-import * as THREE from '../../vendor/three.js'
+import * as THREE from 'three'
 
 /** Cheese Moon: seats that float, glass helmets and the Earth coming up. */
 export const moon = {

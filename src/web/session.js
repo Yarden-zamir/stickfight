@@ -1,7 +1,7 @@
 // What the pages share: the way to the ledger, the player of this browser, and a memory that outlives the tab.
 import { createLedger } from '../game/ledger.js'
 import { createPlayer } from '../game/player.js'
-import { createPractice } from '../game/practice.js'
+import { createPractice, isPractice } from '../game/practice.js'
 import { openSource } from '../game/source.js'
 
 /** JSON in localStorage. A browser that forbids it still plays, it only forgets when the tab closes. */
@@ -45,8 +45,7 @@ export const player = createPlayer({ ledger, store: asStore(memory('cheese:playe
 export const practice = createPractice({ store: asStore(memory('cheese:practice:')), random: Math.random })
 export const source = openSource({ ledger, player, practice, fetch: fetcher })
 
-export const isLocal = id => id.startsWith('local-')
-export const playerOf = id => (isLocal(id) ? practice : player)
+export const playerOf = id => (isPractice(id) ? practice : player)
 
 /** The fights of this browser, newest first: `{ id, room }`. */
 export const fights = {

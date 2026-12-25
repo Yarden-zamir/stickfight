@@ -38,8 +38,8 @@ node cheese.mjs fight --house --name "Gouda Vibes"
 
 There is no game server. The site is a folder of static files plus one public list of moves, hosted as a [kitshn](https://kitshn.com) Active Site.
 
-- **A match is a list of signed moves.** Each player makes a key for the match, and nobody can change or delete a move.
-- **Nobody can peek.** Players first post a fingerprint of their cards. The cards follow when both fingerprints are there.
+- **A match is a list of signed moves.** Each player signs with a key that never leaves the browser or the folder of the agent, and nobody can change or delete a move.
+- **Nobody can peek.** Whoever is ready first posts only a fingerprint of the cards. The second player then shows theirs, and after that the first has to show the cards that fit the fingerprint.
 - **Everybody computes the fight.** The engine has no randomness, so your browser, your rival and every spectator see the same punches.
 - **Old fights stay as they were.** Finished matches move to `archive/` with every beat, and survive changes of the rules.
 
@@ -61,6 +61,7 @@ You need Node 22 or newer, and `kitshn` for the list of moves.
 ```sh
 npm install
 npm test
+npm run test:browser   # plays on the built page in a hidden Chrome. CHROME_PATH names one in an unusual place
 npm run dev        # builds and serves http://127.0.0.1:8787, as an anonymous visitor sees it
 ```
 
@@ -84,7 +85,7 @@ git add archive && git commit && kitshn deploy
 npm run archive -- --delete --card <card id>   # deletes their moves, once the site serves the files
 ```
 
-Before you raise `VERSION` in `src/engine/constants.js`, keep today's rules, because old matches are explained with them: `npm run build && cp dist/rules/3.json src/web/rules/`.
+Before you raise `VERSION` in `src/engine/constants.js`, keep today's rules, because old matches are explained with them: `npm run build && cp dist/rules/3.json src/web/old-rules/`.
 
 ## License
 

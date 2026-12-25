@@ -1,9 +1,8 @@
 // Draws a deck as a board of cards joined by pipes, and moves the spark through it.
-export const SIDES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
+import { COLS, ROWS, SIDES, START, exits, isGate, neighbours } from '../engine/index.js'
+
 export const ARROW = { up: '↑', down: '↓', left: '←', right: '→' }
-const COLS = 4
-const ROWS = 3
-const START = 'A2'
+const INK = '#0b0712'
 const PIPE = {
   0: '#19b35a',
   1: '#3a8dff',
@@ -13,109 +12,130 @@ const PIPE = {
   out: '#19b35a',
   plain: '#cbbce6',
 }
-export const exits = c =>
-  c.if ? [...c.if.map((t, i) => [i, t.go]), ['else', c.else]] : [['out', c.out], ...(c.miss ? [['miss', c.miss]] : [])]
-const spot = at => [at.charCodeAt(0) - 65, +at[1] - 1]
-const name = (x, y) => String.fromCharCode(65 + x) + (y + 1)
+const TAG = { out: '✓', miss: '✗', else: 'E' }
 
+/** All cells in reading order. */
+const CELLS = Array.from(
+  { length: COLS * ROWS },
+  (_, i) => String.fromCharCode(65 + (i % COLS)) + (Math.floor(i / COLS) + 1),
+)
+
+/** el becomes the board. html(card, i) draws a card, start is what stands on START. mini is the small board of the arena. */
 export function makeBoard(el, deck, { mini = false, html, start = 'START' }) {
-  const top = {}
-  deck.forEach((c, i) => (top[c.at] = i)) // later cards cover earlier ones
+  const top = {} // the card that counts on each cell: later cards cover earlier ones
   const depth = {}
-  deck.forEach(c => (depth[c.at] = (depth[c.at] || 0) + 1))
-  let h = ''
-  for (let y = 0; y < ROWS; y++)
-    for (let x = 0; x < COLS; x++) {
-      const at = name(x, y)
-      const i = top[at]
-      h += `<div class="cell ${i == null ? 'empty' : ''}" data-at="${at}">${i == null ? (mini ? '' : `<em>${at}</em>`) : html(deck[i], i)}${!mini && depth[at] > 1 ? `<span class="pile" data-t="pile" data-x="${at}">+${depth[at] - 1}</span>` : ''}</div>`
-    }
+  deck.forEach(({ at }, i) => {
+    top[at] = i
+    depth[at] = (depth[at] || 0) + 1
+  })
+
+  function drawCell(at) {
+    const i = top[at]
+    const empty = i === undefined
+    const label = mini ? '' : `<em>${at}</em>`
+    const pile =
+      !mini && depth[at] > 1 ? `<span class="pile" data-t="pile" data-x="${at}">+${depth[at] - 1}</span>` : ''
+    return `<div class="cell ${empty ? 'empty' : ''}" data-at="${at}">${empty ? label : html(deck[i], i)}${pile}</div>`
+  }
+
   el.classList.add('pipes')
   el.classList.toggle('mini', mini)
   el.innerHTML =
-    h +
+    CELLS.map(drawCell).join('') +
     `<svg class="net" aria-hidden="true"></svg><div class="start k-start" data-t="start" ${mini ? '' : 'tabindex="0"'}>${start}</div><div class="spark"></div>`
-  const cells = [...el.querySelectorAll('.cell')]
+  const cells = Object.fromEntries([...el.querySelectorAll('.cell')].map(cell => [cell.dataset.at, cell]))
   const net = el.querySelector('.net')
   const spark = el.querySelector('.spark')
   const startEl = el.querySelector('.start')
-  const at = i => {
-    const [x, y] = spot(deck[i].at)
-    const c = cells[y * COLS + x]
-    return {
-      x: c.offsetLeft + c.offsetWidth / 2,
-      y: c.offsetTop + c.offsetHeight / 2,
-      w: c.offsetWidth / 2,
-      h: c.offsetHeight / 2,
-    }
-  }
-  const next = (i, way) => {
-    const go = way === 'else' || typeof way !== 'number' ? deck[i][way] : deck[i].if[way].go
-    const [x, y] = spot(deck[i].at)
-    const [dx, dy] = SIDES[go]
-    return top[name(x + dx, y + dy)]
-  }
-  let pipe = {}
-  let home = [0, 0]
-  let rest = null // rest: the card under the spark, so that it stays there when the board changes size
 
+  /** Middle and half size of a card. */
+  function boxOf(i) {
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = cells[deck[i].at]
+    const w = offsetWidth / 2
+    const h = offsetHeight / 2
+    return { x: offsetLeft + w, y: offsetTop + h, w, h }
+  }
+
+  /** The card that a way leads to, or undefined. */
+  function next(i, way) {
+    const [, side] = exits(deck[i]).find(([exit]) => exit === way)
+    return top[neighbours(deck[i].at)[side]]
+  }
+
+  let pipe = {} // both ends of every pipe, by card and way
+  let home = [0, 0] // where the spark waits on START
+  let rest = null // the card under the spark, so that it stays there when the board changes size
+
+  /** Draws the pipes. The browser says where the cards are, so this runs again whenever the board changes its size. */
   function lay() {
     if (!el.offsetWidth) return
-    pipe = {}
-    const k = mini ? 0.5 : 1
-    const gx = cells[1].offsetLeft - cells[0].offsetLeft - cells[0].offsetWidth
-    const st = cells[COLS]
-    home = [startEl.offsetLeft + startEl.offsetWidth / 2, st.offsetTop + st.offsetHeight / 2]
-    startEl.style.top = home[1] + 'px'
+    const entry = cells[START]
     const door = startEl.offsetLeft + startEl.offsetWidth
-    // Pipes between the same two cells run side by side.
-    const all = []
-    const lanes = {}
-    for (const i of Object.values(top))
-      for (const [way, go] of exits(deck[i])) {
-        const [x, y] = spot(deck[i].at)
-        const [dx, dy] = SIDES[go]
-        const j = top[name(x + dx, y + dy)]
-        const edge = [x + ',' + y, x + dx + ',' + (y + dy)].sort().join('|')
-        ;(lanes[edge] = lanes[edge] || []).push(all.length)
-        all.push({ i, way, dx, dy, j, edge, x, y })
-      }
-    let out = `<path class="pg on" data-k="s" d="M${door},${home[1]}H${st.offsetLeft - 2}" stroke="#ffd23f" stroke-width="${6 * k}"/>`
-    all.forEach((p, n) => {
-      const c = at(p.i)
-      const row = lanes[p.edge]
-      const off = (row.indexOf(n) - (row.length - 1) / 2) * (p.dx ? (mini ? 8 : 22) : mini ? 11 : 30)
-      const inside = p.x + p.dx >= 0 && p.x + p.dx < COLS && p.y + p.dy >= 0 && p.y + p.dy < ROWS
-      const a = [c.x + p.dx * c.w + (p.dy ? off : 0), c.y + p.dy * c.h + (p.dx ? off : 0)]
-      let len = gx
-      if (p.j != null) {
-        const d = at(p.j)
-        len = p.dx ? Math.abs(d.x - c.x) - d.w - c.w : Math.abs(d.y - c.y) - d.h - c.h
-      } else len = inside ? (mini ? 6 : 12) : mini ? 4 : 9
-      const b = [a[0] + p.dx * len, a[1] + p.dy * len]
-      const lone = p.way === 'out' && !deck[p.i].miss
-      const col = PIPE[lone ? 'plain' : p.way]
-      const tip = 7 * k
-      const q = [b[0] - p.dx * tip, b[1] - p.dy * tip]
-      const id = p.i + '-' + p.way
-      pipe[id] = [a, b]
-      const head = `M${b}L${[q[0] - p.dy * tip - p.dx * tip * 0.3, q[1] - p.dx * tip - p.dy * tip * 0.3]}L${[q[0] + p.dy * tip - p.dx * tip * 0.3, q[1] + p.dx * tip - p.dy * tip * 0.3]}z`
-      const m = [(a[0] + b[0]) / 2 - p.dx * 3, (a[1] + b[1]) / 2 - p.dy * 3]
-      const tag = { out: '✓', miss: '✗', else: 'E' }[p.way] ?? p.way + 1
-      out += `<g class="pg" data-k="${id}" ${mini ? '' : 'data-t="pipe"'}><path d="M${a}L${p.j != null ? q : b}" stroke="#0b0712" stroke-width="${13 * k}" stroke-linecap="round"/><path d="M${a}L${p.j != null ? q : b}" stroke="${col}" stroke-width="${6.5 * k}" ${p.j == null ? `stroke-dasharray="${3 * k} ${3 * k}"` : ''}/>${p.j != null ? `<path d="${head}" fill="${col}" stroke="#0b0712" stroke-width="${2 * k}"/>` : ''}${!mini && !lone ? `<circle cx="${m[0]}" cy="${m[1]}" r="8" fill="${col}" stroke="#0b0712" stroke-width="2"/><text x="${m[0]}" y="${m[1] + 3.8}">${tag}</text>` : ''}</g>`
-    })
-    net.innerHTML = out
+    home = [startEl.offsetLeft + startEl.offsetWidth / 2, entry.offsetTop + entry.offsetHeight / 2]
+    startEl.style.top = home[1] + 'px'
+    pipe = {}
+    const pipes = Object.values(top).flatMap(i =>
+      exits(deck[i]).map(([way, side]) => ({ i, way, side, edge: edgeOf(i, side) })),
+    )
+    const first = `<path class="pg on" data-k="s" d="M${door},${home[1]}H${entry.offsetLeft - 2}" stroke="#ffd23f" stroke-width="${mini ? 3 : 6}"/>`
+    net.innerHTML = first + pipes.map(one => drawPipe(one, pipes)).join('')
     go(rest == null ? home : mid(rest))
   }
+
+  /** Two cells that are joined, or a cell and the side where the board ends. The same for both directions. */
+  const edgeOf = (i, side) => [deck[i].at, neighbours(deck[i].at)[side] ?? side].sort().join()
+
+  function drawPipe({ i, way, side, edge }, all) {
+    const [dx, dy] = SIDES[side]
+    const k = mini ? 0.5 : 1
+    const box = boxOf(i)
+    const cell = neighbours(deck[i].at)[side]
+    const goal = top[cell]
+    const leads = goal !== undefined
+    // Pipes between the same two cells run side by side.
+    const beside = all.filter(other => other.edge === edge)
+    const lane = beside.findIndex(other => other.i === i && other.way === way) - (beside.length - 1) / 2
+    const off = lane * (dx ? (mini ? 8 : 22) : mini ? 11 : 30)
+    let length = cell ? (mini ? 6 : 12) : mini ? 4 : 9
+    if (leads) {
+      const to = boxOf(goal)
+      length = dx ? Math.abs(to.x - box.x) - to.w - box.w : Math.abs(to.y - box.y) - to.h - box.h
+    }
+    const from = [box.x + dx * box.w + (dy ? off : 0), box.y + dy * box.h + (dx ? off : 0)]
+    const to = [from[0] + dx * length, from[1] + dy * length]
+    const id = i + '-' + way
+    pipe[id] = [from, to]
+
+    const only = way === 'out' && !deck[i].miss
+    const color = PIPE[only ? 'plain' : way]
+    const tip = 7 * k
+    const neck = [to[0] - dx * tip, to[1] - dy * tip]
+    const wing = sign => [neck[0] + sign * dy * tip - dx * tip * 0.3, neck[1] + sign * dx * tip - dy * tip * 0.3]
+    const line = `M${from}L${leads ? neck : to}`
+    const dashes = leads ? '' : `stroke-dasharray="${3 * k} ${3 * k}"`
+    const head = leads
+      ? `<path d="M${to}L${wing(-1)}L${wing(1)}z" fill="${color}" stroke="${INK}" stroke-width="${2 * k}"/>`
+      : ''
+    const [x, y] = [(from[0] + to[0]) / 2 - dx * 3, (from[1] + to[1]) / 2 - dy * 3]
+    const tag =
+      mini || only
+        ? ''
+        : `<circle cx="${x}" cy="${y}" r="8" fill="${color}" stroke="${INK}" stroke-width="2"/><text x="${x}" y="${y + 3.8}">${TAG[way] ?? way + 1}</text>`
+    return `<g class="pg" data-k="${id}" ${mini ? '' : 'data-t="pipe"'}><path d="${line}" stroke="${INK}" stroke-width="${13 * k}" stroke-linecap="round"/><path d="${line}" stroke="${color}" stroke-width="${6.5 * k}" ${dashes}/>${head}${tag}</g>`
+  }
+
+  /** Moves the spark to a point. */
   const go = p => {
     spark.style.transform = `translate(${p[0]}px,${p[1]}px)`
     const box = el.parentElement
     if (!mini && box.scrollWidth > box.clientWidth + 4)
       box.scrollLeft += (p[0] - box.clientWidth / 2 - box.scrollLeft) * 0.12
   }
-  /** Every move that the next beat could reach from a card, whatever the gates say. */
+  /**
+   * Every move that the next beat could reach from a card, whatever the gates say.
+   * could: what the engine says was possible. Other moves are passed through.
+   */
   function reach(from, worked, could) {
-    // could: what the engine says was possible; other moves are passed through
     const cards = new Set()
     const pipes = new Set()
     const seen = new Set()
@@ -127,7 +147,7 @@ export function makeBoard(el, deck, { mini = false, html, start = 'START' }) {
       }
       if (seen.has(i)) return
       seen.add(i)
-      if (!deck[i].if) {
+      if (!isGate(deck[i])) {
         if (!could || could.includes(i)) return cards.add(i)
         const w = deck[i].miss ? 'miss' : 'out'
         pipes.add(i + '-' + w)
@@ -146,9 +166,10 @@ export function makeBoard(el, deck, { mini = false, html, start = 'START' }) {
     }
     return { cards, pipes }
   }
+  /** The middle of a card. */
   const mid = i => {
-    const c = at(i)
-    return [c.x, c.y]
+    const { x, y } = boxOf(i)
+    return [x, y]
   }
   /** The way of the spark as points, from the path that the engine reported. */
   function route(path, from) {

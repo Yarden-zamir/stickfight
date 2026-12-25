@@ -12,7 +12,6 @@ export function createState() {
 
   const show = {
     match: null,
-    legacy: false, // a match from before the engine reported the mood of the crowd
     preview: false, // a simulated round is on, not the match
     /** missing, wait, intro, route (the sparks run), beat (the blow), outro (the result) or end (the finale). */
     phase: 'wait',
@@ -30,7 +29,8 @@ export function createState() {
     played: 0, // contacts of the score that have landed
     told: false, // the beat has been summed up
     lastBlow: false, // this beat ends in a knockout
-    caption: [],
+    /** What the last beat brought, as lines of HTML, and since when it can be read. */
+    caption: { lines: [], beat: -1, at: 0 },
     taunts: [],
     boards: null, // the drawn boards, or null for matches from before the boards
     watched: {}, // round index: last beat that may be told, so that nothing is given away
@@ -47,10 +47,15 @@ export function createState() {
     get fighting() {
       return show.phase === 'beat' || show.phase === 'route'
     },
+    /** Fighters had no power in the oldest matches. */
+    get hasPower() {
+      return show.match.old?.power !== false
+    },
     /** Damage of this beat is multiplied by this much. More than 1 is the meltdown. */
     heat: () => (show.fighting ? show.beat?.heat || 1 : 1),
     /** Which of the six arenas is on. */
     sceneIndex: () => (show.phase === 'end' ? 5 : show.match ? show.roundIndex % 6 : 0),
+    tell: lines => (show.caption = { lines, beat: show.beatIndex, at: show.clock }),
     /** Runs fn after some seconds of the fight's clock. */
     after: (seconds, fn) => show.timers.push({ l: seconds, fn }),
     /** Runs fn once in this phase, when its time has come. */

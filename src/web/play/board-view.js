@@ -1,9 +1,9 @@
 // The board on screen: the shared pipe board, plus cells that can be chosen, marks for trouble, and a spark that
 // shows the way.
+import { START, exits, isGate } from '../../engine/index.js'
 import { makeBoard } from '../board.js'
-import { esc, icon } from '../rules.js'
-import { art } from './art.js'
-import { exits, isGate } from './draft.js'
+import { esc } from '../rulebook/index.js'
+import { art } from '../rulebook/art.js'
 import { nameOf } from './question.js'
 import { cardName, kindOf, waysOut } from './panel.js'
 import { ARROW, short, title } from './words.js'
@@ -31,10 +31,10 @@ function face(card, i, state) {
 }
 
 /**
- * `draft` gives the words for the ways out, `insight` is the analysis of `cards`. With `pick` undefined the board is
- * only for looking.
+ * `draft` gives the words for the ways out, `insight` is the analysis of `cards`. `mine` is false for the board of the
+ * rival, and a board that is not `live` is only for looking.
  */
-export function drawBoard(host, { cards, draft, insight, round, pick, next, live = true }) {
+export function drawBoard(host, { cards, draft, insight, round, pick, next, live, mine }) {
   const box = document.createElement('div')
   host.replaceChildren(box)
   const lost = new Set(insight.idle)
@@ -42,7 +42,7 @@ export function drawBoard(host, { cards, draft, insight, round, pick, next, live
     start: `<b>START</b>${art('scrap')}`,
     html: (card, i) =>
       face(card, i, {
-        fresh: live && card.round === round,
+        fresh: mine && card.round === round,
         lost: lost.has(i),
       }),
   })
@@ -51,15 +51,15 @@ export function drawBoard(host, { cards, draft, insight, round, pick, next, live
   box.querySelector('.start').removeAttribute('tabindex')
   box.querySelector('.start').setAttribute('aria-hidden', 'true')
   box.setAttribute('role', 'group')
-  box.setAttribute('aria-label', live ? 'Your board, 4 columns and 3 rows' : "The rival's board, 4 columns and 3 rows")
-  const focusable = pick || next || 'A2'
+  box.setAttribute('aria-label', mine ? 'Your board, 4 columns and 3 rows' : "The rival's board, 4 columns and 3 rows")
+  const focusable = pick || next || START
   for (const cell of box.querySelectorAll('.cell')) {
     const { at } = cell.dataset
     const i = insight.top.get(at)
     const card = cards[i]
     const words = card
-      ? `${at}, ${cardName(card)}${card.round === round && live ? ', new' : ''}. ${waysOut(draft, card)}${lost.has(i) ? '. The spark never gets here' : ''}`
-      : `${at}, empty${at === 'A2' ? '. The spark enters here' : ''}`
+      ? `${at}, ${cardName(card)}${card.round === round && mine ? ', new' : ''}. ${waysOut(draft, card)}${lost.has(i) ? '. The spark never gets here' : ''}`
+      : `${at}, empty${at === START ? '. The spark enters here' : ''}`
     cell.setAttribute('aria-label', words)
     cell.setAttribute('role', live ? 'button' : 'img')
     if (!live) continue
@@ -79,7 +79,7 @@ export function drawBoard(host, { cards, draft, insight, round, pick, next, live
     clearTimeout(timer)
     if (calm.matches || insight.empty) return
     const visits = new Map()
-    let at = insight.top.get('A2')
+    let at = insight.top.get(START)
     box.classList.add('tracing')
     let left = beats
     const step = () => {
@@ -92,7 +92,7 @@ export function drawBoard(host, { cards, draft, insight, round, pick, next, live
       const way = ways[n % ways.length][0]
       const to = board.next(at, way)
       const wasGate = isGate(cards[at])
-      at = to ?? insight.top.get('A2')
+      at = to ?? insight.top.get(START)
       timer = setTimeout(
         to === undefined && !wasGate ? () => (board.go(board.home), (timer = setTimeout(step, STEP))) : step,
         wasGate ? STEP * 0.6 : STEP,

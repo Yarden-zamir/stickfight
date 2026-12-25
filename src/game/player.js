@@ -1,6 +1,6 @@
 // The one way to take part, for people and for agents. Every step can be interrupted and repeated: what a move needs
 // is in the store before the move is posted, and a move that arrives twice counts once.
-import { BadCard, VERSION, cleanCards } from '../engine/index.js'
+import { BadCard, VERSION, cleanCards, otherSeat } from '../engine/index.js'
 import { isSmall } from './canon.js'
 import { tidyCard } from './clean.js'
 import { look } from './look.js'
@@ -26,7 +26,6 @@ const JOIN_MARGIN = 10_000 // a match that is about to expire is not worth joini
 const LATE_MARGIN = 500 // the clock of the site is only estimated
 const SHOW_MARGIN = 15_000 // so close to the deadline, a show could come after a `late` and reveal cards for nothing
 const MAX_OWED = 3 // moves without a decision in one go: late, show, and one to spare
-const other = seat => (seat === 'a' ? 'b' : 'a')
 
 const seatKey = id => `seat:${id}`
 const sealKey = (id, round, hash) => `seal:${id}:${round}:${hash}` // never overwritten, so two tabs cannot lose cards
@@ -111,7 +110,7 @@ export function createPlayer({ ledger, store }) {
     if (!seat || match.status !== 'live') return null
     const { match: id, round, phase, deadline } = match
     if (match[seat].ready) {
-      const late = !match[other(seat)].ready && ledger.now() >= deadline + LATE_MARGIN
+      const late = !match[otherSeat(seat)].ready && ledger.now() >= deadline + LATE_MARGIN
       return late ? { match: id, kind: 'late', seat, round } : null
     }
     const sealed = phase === 'show' && (await store.get(sealKey(id, round, match.seals[seat])))
@@ -244,7 +243,7 @@ export function createPlayer({ ledger, store }) {
     const hash = sealHash(move)
     await store.set(sealKey(id, round, hash), { ...hand, salt })
     const until = deadline - SHOW_MARGIN
-    const rivalIsBound = match.seals[other(seat)] !== null
+    const rivalIsBound = match.seals[otherSeat(seat)] !== null
     const shown = rivalIsBound && ledger.now() < until && (await postInTime(me, { ...move, kind: 'show' }, until))
     if (!shown) await post(me, { match: id, kind: 'seal', seat, round, hash })
 

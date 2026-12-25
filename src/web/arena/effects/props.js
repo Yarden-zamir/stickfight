@@ -1,6 +1,6 @@
 import { wheel } from '../lib/materials.js'
 import { V3, hot, random } from '../lib/math.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 export function createProps({ stage }) {
   const { scene } = stage

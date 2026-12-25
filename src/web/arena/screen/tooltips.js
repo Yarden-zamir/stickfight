@@ -1,10 +1,11 @@
-import { ARROW, exits } from '../../board.js'
-import { icon, tips, title } from '../../rules.js'
+import { exits, isGate, isMeltdown, isOvertime } from '../../../engine/index.js'
+import { ARROW } from '../../board.js'
+import { icon, tips, title } from '../../rulebook/index.js'
 import { $, esc } from '../lib/dom.js'
 import { SIDES, otherSide } from '../lib/ring.js'
 
-export function createTooltips({ show, cards, fighters, texts }) {
-  const { rulebook, oldCondition } = cards
+export function createTooltips({ show, cards, fighters, texts, old }) {
+  const { rulebook } = cards
   const { damageTag } = texts
 
   /** A card on a board: what it does, where its ways lead, and how it did in this round. */
@@ -20,11 +21,11 @@ export function createTooltips({ show, cards, fighters, texts }) {
       const j = at?.next(index, way)
       return j == null
         ? 'to <button class="tl" data-t="start">START</button>'
-        : `<b>${deck[j].at}</b> ${deck[j].if ? '<button class="tl" data-t="gate">Gate</button>' : `<button class="tl" data-t="move:${deck[j].move}">${title(deck[j].move)}</button>`}`
+        : `<b>${deck[j].at}</b> ${isGate(deck[j]) ? '<button class="tl" data-t="gate">Gate</button>' : `<button class="tl" data-t="move:${deck[j].move}">${title(deck[j].move)}</button>`}`
     }
     const dir = go => `<s>${ARROW[go]}</s>`
     const foot = `<p class="why">${c.at ? `Cell ${c.at} · ` : ''}added in round ${c.round}${at && c.at && at.topOf(c.at) !== index ? ' · covered by a newer card' : ''}</p>`
-    if (c.if) {
+    if (isGate(c)) {
       const by = {}
       B.forEach(e => e.path?.forEach(q => q.card === index && (by[q.exit] = (by[q.exit] || 0) + 1)))
       return {
@@ -35,7 +36,7 @@ export function createTooltips({ show, cards, fighters, texts }) {
         )
           .map(
             ([w, go]) =>
-              `<li class="w${w}"><u>${w === 'else' ? 'E' : w + 1}</u><div>${w === 'else' ? 'Otherwise' : rulebook.cond(c.if[w].test) + `<span class="say2">If ${esc(rulebook.sentence(c.if[w].test, [fighters[side].name, fighters[otherSide(side)].name]))}</span>`}<span class="to">${dir(go)} ${to(w)}${by[w] ? ` <em>taken ${by[w]}×</em>` : ''}</span></div></li>`,
+              `<li class="w${w}"><u>${w === 'else' ? 'E' : w + 1}</u><div>${w === 'else' ? 'Otherwise' : rulebook.drawCondition(c.if[w].test) + `<span class="say2">If ${esc(rulebook.sayCondition(c.if[w].test, [fighters[side].name, fighters[otherSide(side)].name]))}</span>`}<span class="to">${dir(go)} ${to(w)}${by[w] ? ` <em>taken ${by[w]}×</em>` : ''}</span></div></li>`,
           )
           .join('')}</ol>${foot}`,
       }
@@ -43,12 +44,7 @@ export function createTooltips({ show, cards, fighters, texts }) {
     const m = rulebook.moveCard(c.move)
     const on = B.filter(e => e.card === index)
     const dmg = on.reduce((a, e) => a + (e.dmg || 0), 0)
-    if (!c.at)
-      return {
-        ...m,
-        html:
-          m.html + (c.when?.length ? `<div class="big">${c.when.map(w => oldCondition(w)).join('')}</div>` : '') + foot,
-      }
+    if (!c.at) return old.explainCard(c, m, foot)
     return {
       ...m,
       title: c.name ? `${c.name} (${m.title})` : m.title,
@@ -62,6 +58,7 @@ export function createTooltips({ show, cards, fighters, texts }) {
     next: ['next', 'Next beat', 'Right arrow'],
     turns: ['turns', 'Turn by turn', 'Stops after every beat until you ask for the next one. T'],
     speed: ['speed', 'Speed', 'Up and down arrows'],
+    live: ['play', 'Live', 'This match is being fought right now. Goes to the latest round.'],
     sound: ['sound', 'Sound on or off', 'M'],
     volume: ['sound', 'Volume', ''],
     music: ['music', 'Music on or off', 'Effects stay on'],
@@ -85,19 +82,18 @@ export function createTooltips({ show, cards, fighters, texts }) {
     const about = EXPLAIN[key]?.(data, side)
     if (about) return about
     const rule = rulebook.explain(key, data, side)
-    const now = valueNow(key, fighters[side], fighters[otherSide(side)])
+    const now = valueNow(key, side, otherSide(side))
     if (!rule || now === undefined || show.phase === 'end') return rule
     return { ...rule, html: `<p class="now2">Now <b>${now}</b></p>` + rule.html }
   }
 
   const valueNow = (key, me, rival) =>
     ({
-      'f:my_hp': me.hp,
-      'f:opp_hp': rival.hp,
-      'f:my_stamina': me.stamina,
-      'f:opp_stamina': rival.stamina,
-      'f:my_power': me.power + 1 + 'k',
-      'f:opp_power': rival.power + 1 + 'k',
+      'f:my_hp': fighters[me].hp,
+      'f:opp_hp': fighters[rival].hp,
+      'f:my_power': fighters[me].power + 1 + 'k',
+      'f:opp_power': fighters[rival].power + 1 + 'k',
+      ...(show.match.old && old.staminaNow(me, rival)),
     })[key]
 
   function explainMood({ name, mood }, side) {
@@ -123,7 +119,7 @@ export function createTooltips({ show, cards, fighters, texts }) {
     const what = beat
       ? `<ol class="ways">${SIDES.map(row).join('')}</ol>`
       : '<p>Not watched yet. Click to jump here.</p>'
-    const part = index > 15 ? 'Part of overtime.' : index > 11 ? 'Part of the meltdown.' : ''
+    const part = isOvertime(index + 1) ? 'Part of overtime.' : isMeltdown(index + 1) ? 'Part of the meltdown.' : ''
     const heat = part && `<p>${rulebook.link(part, '')}</p>`
     return { icon: 'beat', title: `Beat ${index + 1}`, html: what + heat }
   }
@@ -139,57 +135,59 @@ export function createTooltips({ show, cards, fighters, texts }) {
 
   const hints = tips($('arena'), explain)
 
+  const row = (symbol, key, text, value) =>
+    `<li><span class="tl2" data-t="${key}">${icon(symbol)}</span><div>${text}</div><b>${value}</b></li>`
+  const word = (key, text) => `<button class="tl" data-t="${key}">${text}</button>`
+
+  function heatRow(index, factor) {
+    const key = isOvertime(index + 1) ? 'overtime' : 'meltdown'
+    return row('meltdown', key, word(key, rulebook.nameOf(key)), '×' + factor)
+  }
+
   /** The damage of one blow, step by step, as the engine worked it out. */
   function explainDamage(data) {
-    const n = +data.b
-    const s = data.x
-    const round = show.round
-    const beat = round.beats[n]
-    const event = beat[s]
-    const o = otherSide(s)
-    const row = (ic, k, text, v) =>
-      `<li><span class="tl2" data-t="${k}">${icon(ic)}</span><div>${text}</div><b>${v}</b></li>`
-    const tl = (k, t) => `<button class="tl" data-t="${k}">${t}</button>`
-    if (data.k === 'boo') {
-      const h = beat.heat || 1
-      return {
-        icon: 'crowd',
-        title: `−${event.boo} from the crowd`,
-        html: `<ol class="sum">${row('crowd', 'crowd', `${tl('crowd', 'Cheese')} for stalling`, h > 1 ? Math.round(event.boo / h) : event.boo)}${h > 1 ? row('meltdown', 'meltdown', tl('meltdown', n > 15 ? 'Overtime' : 'Meltdown'), '×' + h) : ''}</ol><p class="why">${esc(fighters[s].name)} did not reach the rival for too many beats in a row.</p>`,
-      }
-    }
-    const c = event.calc
-    const back = event.move === 'parry'
-    const name = tl('move:' + event.move, title(event.move))
-    const head = { icon: 'damage', title: `−${event.dmg} for ${fighters[o].name}` }
-    if (!c)
-      return {
-        ...head,
-        html: `<p>${name} by ${esc(fighters[s].name)}. This match is older than the damage breakdown, so only the total was kept.</p>`,
-      }
-    const lvl = (round.beats[n - 1]?.[s].power ?? show.roundIndex) + 1
-    const x = c.by
-    const v = k => '×' + +x[k].toFixed(2)
-    const foe = title(beat[o].move)
+    const index = +data.b
+    const side = data.x
+    const beat = show.round.beats[index]
+    if (data.k === 'boo') return explainCheese(index, side)
+    const event = beat[side]
+    const { calc, move } = event
+    const name = word('move:' + move, title(move))
+    const head = { icon: 'damage', title: `−${event.dmg} for ${fighters[otherSide(side)].name}` }
+    if (!calc) return { ...head, html: old.noCalculation(name, esc(fighters[side].name)) }
+    const { by } = calc
+    const level = (show.round.beats[index - 1]?.[side].power ?? show.roundIndex) + 1
+    const times = factor => '×' + +factor.toFixed(2)
     const steps = [
-      row('damage', 'damage', `${name}${back ? ' strikes back' : ', base damage'}`, c.base),
-      x.power && row('power', 'power', `${tl('power', 'Power')} ${lvl}k`, v('power')),
-      x.guard && row('shield', 'guard', `Blocked by ${tl('move:' + beat[o].move, foe)}`, v('guard')),
-      x.antiair && row('air', 'air', `Catches a ${tl('air', 'flier')}`, v('antiair')),
-      x.open && row('power', 'move:charge', `Rival wide open: ${tl('move:' + beat[o].move, foe)}`, v('open')),
-      x.flank && row('flank', 'flank', `${tl('flank', 'Flank')}: from another lane`, v('flank')),
-      x.dive && row('dive', 'dive', `${tl('dive', 'Dive')} from the air`, v('dive')),
-      x.wear &&
-        row('wear', 'wear', `${tl('wear', show.match.rules === 3 ? 'Tired' : 'Wear')}: used again too soon`, v('wear')),
-      x.late && row('speed', 'late', `${tl('late', 'Second to land')}: ${foe} was faster`, v('late')),
-      x.heat &&
-        row('meltdown', 'meltdown', tl(n > 15 ? 'overtime' : 'meltdown', n > 15 ? 'Overtime' : 'Meltdown'), v('heat')),
-      c.limit && row('shield', 'damage', 'Most one blow may take', '≤' + c.limit),
-      c.wall && row('wall', 'wall', `${tl('wall', 'Wall splat')}`, '+' + c.wall),
+      row('damage', 'damage', name + (move === 'parry' ? ' strikes back' : ', base damage'), calc.base),
+      by.power && row('power', 'power', `${word('power', 'Power')} ${level}k`, times(by.power)),
+      ...(show.match.old ? old.factors(by) : []).map(([symbol, key, text, before = '', after = '', factor]) =>
+        row(symbol, key, before + word(key, text) + after, times(factor)),
+      ),
+      by.wear && row('wear', 'wear', `${word('wear', rulebook.nameOf('wear'))}: used again too soon`, times(by.wear)),
+      by.late &&
+        row(
+          'speed',
+          'late',
+          `${word('late', rulebook.nameOf('late'))}: ${title(beat[otherSide(side)].move)} was faster`,
+          times(by.late),
+        ),
+      by.heat && heatRow(index, +by.heat.toFixed(2)),
     ].filter(Boolean)
+    const total = `<li class="tot"><span></span><div>Total</div><b>${event.dmg}</b></li>`
+    return { ...head, html: `<ol class="sum">${steps.join('')}${total}</ol>` }
+  }
+
+  /** What the crowd threw. Cheese grows with the meltdown too. */
+  function explainCheese(index, side) {
+    const beat = show.round.beats[index]
+    const { boo } = beat[side]
+    const heat = beat.heat || 1
+    const cheese = row('crowd', 'crowd', `${word('crowd', 'Cheese')} for stalling`, Math.round(boo / heat))
     return {
-      ...head,
-      html: `<ol class="sum">${steps.join('')}<li class="tot"><span></span><div>Total</div><b>${event.dmg}</b></li></ol>`,
+      icon: 'crowd',
+      title: `−${boo} from the crowd`,
+      html: `<ol class="sum">${cheese}${heat > 1 ? heatRow(index, heat) : ''}</ol><p class="why">${esc(fighters[side].name)} did not reach the rival for too many beats in a row.</p>`,
     }
   }
 

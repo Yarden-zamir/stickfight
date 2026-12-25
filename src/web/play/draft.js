@@ -1,17 +1,10 @@
 // The new cards of one round while they are still being chosen: what may be laid, and a way back from every change.
-import { EACH, FIRST, GATES, START } from '../../engine/index.js'
-import { beside } from './words.js'
-
-export const isGate = card => 'if' in card
-/** The ways out of a card: `[name, direction]`. A gate names its questions 0, 1, 2 and else. */
-export const exits = card =>
-  isGate(card)
-    ? [...card.if.map((branch, i) => [i, branch.go]), ['else', card.else]]
-    : [['out', card.out], ...(card.miss ? [['miss', card.miss]] : [])]
+import { EACH, FIRST, GATES, START, exits, isGate } from '../../engine/index.js'
+import { RULES, beside } from './words.js'
 
 const MAX_UNDO = 60
-const MAX_QUESTIONS = 3
-export const FIRST_QUESTION = 'distance <= 2'
+export const MAX_QUESTIONS = RULES.max_conditions
+const FIRST_QUESTION = 'distance <= 2'
 
 /**
  * `laid` are the cards of earlier rounds, `cards` a draft that was saved before.

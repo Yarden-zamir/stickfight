@@ -1,19 +1,15 @@
 import { makeBoard } from '../../board.js'
-import { KIND, icon, title } from '../../rules.js'
+import { KIND, icon, title } from '../../rulebook/index.js'
 import { $, esc } from '../lib/dom.js'
 import { SIDES } from '../lib/ring.js'
 
-export function createBoards({ fighters, show, cards, texts, sound }) {
+export function createBoards({ fighters, show, cards, texts, old }) {
   const { art, rulebook, card } = cards
   const { moveName } = texts
 
-  const hasBoard = round => ['a', 'b'].some(s => round.decks[s].some(c => c.at)) || !!round.beats[0]?.a.path
-
   function dealBoards(round) {
-    if (!hasBoard(round)) {
-      show.boards = null
-      return dealOldDecks(round)
-    }
+    show.boards = null
+    if (show.match.old?.cells === false) return old.dealHands(round)
     show.boards = { a: [], b: [] }
     for (const side of SIDES) {
       $('d' + side).innerHTML =
@@ -39,56 +35,14 @@ export function createBoards({ fighters, show, cards, texts, sound }) {
     }
   }
 
-  function dealOldDecks(round) {
-    for (const side of SIDES) {
-      const n = round.decks[side].length
-      $('d' + side).innerHTML =
-        `<h2><span>${esc(fighters[side].name)}</span><span>${n} card${n === 1 ? '' : 's'}</span></h2><div class="grid">${round.decks[side].map((c, i) => card(c, i, c.round === round.round ? 'new' : '')).join('') || '<p>No cards yet.</p>'}</div>`
-      $('c' + side).innerHTML =
-        `<div class="hand">${round.decks[side].map((c, i) => `<i class="k-${KIND[c.move] || 'move'}" data-i="${i}" data-t="card">${art(c.move)}</i>`).join('')}</div><div class="play"></div>`
-    }
-  }
-
   /** The place next to the small board where the played card lies. */
   const playSlot = side => $('c' + side).querySelector('.play')
 
-  /** Matches from before the boards: lights up the played card. With boards only the end of a round clears them. */
-  function markCard(side, event) {
-    if (show.boards) {
-      if (!event) {
-        $('c' + side).querySelector('.play').innerHTML = ''
-        show.boards[side]?.forEach(n => n.paint())
-      }
-      return
-    }
-    const d = $('d' + side)
-    const c = $('c' + side)
-    const i = event?.card
-    document.querySelectorAll(`#d${side} .hot,#c${side} .hot`).forEach(x => x.classList.remove('hot'))
-    const slot = c.querySelector('.play')
-    if (!slot) return
-    if (!event) return (slot.innerHTML = '')
-    if (i != null) {
-      const x = d.querySelector(`[data-i="${i}"]`)
-      x?.classList.add('hot')
-      if (x) x.parentElement.scrollTop = x.offsetTop - x.parentElement.offsetTop - 60
-      c.querySelector(`.hand [data-i="${i}"]`)?.classList.add('hot')
-    }
-    const src = i == null ? null : show.round.decks[side][i]
-    slot.innerHTML = src
-      ? card(
-          event.via
-            ? { ...src, move: event.move, when: [`after ${title(src.move)}`], then: null, else: null, name: '' }
-            : src,
-          i,
-          'show' + (event.via ? ' via' : ''),
-        )
-      : `<div class="cd k-${event.move === 'stunned' ? 'guard' : 'move'} show none"><header><b>${title(event.move)}</b></header>${art(event.move === 'stunned' ? 'kneel' : event.move)}<div class="if"><span class="any">${event.move === 'stunned' ? 'loses this beat' : 'no card fits'}</span></div></div>`
-    if (event.via)
-      slot.insertAdjacentHTML(
-        'afterbegin',
-        `<div class="combo ${event.via === 'then' ? 'y' : 'n'}">${event.via === 'then' ? 'COMBO!' : 'PLAN B'}</div>`,
-      )
+  /** Nobody plays a card any more in this round. */
+  function clearCard(side) {
+    if (!show.boards) return old.clearCard(side)
+    playSlot(side).innerHTML = ''
+    for (const board of show.boards[side]) board.paint()
   }
 
   /** Where the spark waits: the card of the last beat that was not lost to a stun, and whether that move worked. */
@@ -105,16 +59,13 @@ export function createBoards({ fighters, show, cards, texts, sound }) {
 
   /** Why the spark came back to START, in a few words. */
   function whyNoMove(side, event) {
-    const why = (event.path || []).filter(q => q.why)
-    const deck = show.round.decks[side]
-    if (!why.length) return 'no move on this way'
-    const q = why.find(q => /stamina/.test(q.why)) || why[0]
-    const n = title(deck[q.card].move)
-    if (/stamina/.test(q.why)) return `too tired for ${n}`
-    if (/guarded/.test(q.why)) return 'no guard twice in a row'
-    if (/uses/.test(q.why)) return `${n} is used up`
-    if (/lane/.test(q.why)) return `no free lane to ${n}`
-    return 'already flying'
+    const blocked = event.path?.find(step => step.why)
+    if (event.reason) return event.reason
+    if (!blocked) return 'no move on this way'
+    const name = title(show.round.decks[side][blocked.card].move)
+    if (/guarded/.test(blocked.why)) return 'no guard twice in a row'
+    if (/uses/.test(blocked.why)) return `${name} is used up`
+    return /lane/.test(blocked.why) ? `no free lane to ${name}` : 'already flying'
   }
 
   /** Every move that a beat could bring, before the gates decide. from is where the spark waits. */
@@ -163,5 +114,5 @@ export function createBoards({ fighters, show, cards, texts, sound }) {
     }
   }
 
-  return { dealBoards, markCard, showBestCards, whyNoMove, options, tell, playSlot }
+  return { dealBoards, clearCard, showBestCards, whyNoMove, options, tell, playSlot }
 }

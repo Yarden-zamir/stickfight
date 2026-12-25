@@ -7,19 +7,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { improvise } from '../../src/engine/index.js'
-import { RECENT_SQL, createLedger } from '../../src/game/ledger.js'
+import { createLedger } from '../../src/game/ledger.js'
 import { createPlayer } from '../../src/game/player.js'
 import { replay, verify } from '../../src/game/protocol.js'
-import { memoryStore } from './site.js'
+import { STORAGE } from '../../tools/site.mjs'
+import { check, duel } from '../agent/duel.js'
+import { memoryStore } from '../site.js'
 
 const live = { skip: !process.env.CHEESE_LIVE && 'set CHEESE_LIVE=1', timeout: 90_000 }
+// The settings of the real recipe, with a page that needs no build.
 const recipe = `import { defineApps, site } from 'kitshn'
 export default defineApps({ stickfight: site({
-  output: 'public', hostname: 'stickfight', spa: true,
-  collections: { moves: {
-    rules: { create: 'view', read: 'view', update: 'control', delete: 'control' },
-    indexes: ['match', 'room'], createRateLimit: { max: 60, windowSec: 60 }, maxCreateBodyBytes: 8192 } },
-  queries: { recent: { sql: ${JSON.stringify(RECENT_SQL)} } } }) })`
+  output: 'public', hostname: 'stickfight', spa: true, ...${JSON.stringify(STORAGE)} }) })`
 
 let dir, site, origin
 
@@ -109,4 +108,8 @@ test('two players meet, fight six rounds, and one of them stops and comes back',
   const lobby = (await createLedger({ origin }).recent()).find(({ match }) => match === id)
   assert.deepEqual(replay(await verify(lobby.rows), { now: strangers.now() }), result, 'the lobby sees it too')
   assert.ok(Math.abs(strangers.now() - Date.now()) < 1500)
+})
+
+test('two agents play a match on the same site', live, async () => {
+  check(await duel(origin))
 })

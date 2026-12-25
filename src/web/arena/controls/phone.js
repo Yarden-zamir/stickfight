@@ -1,4 +1,4 @@
-import { title } from '../../rules.js'
+import { title } from '../../rulebook/index.js'
 import { $, esc, keep, phone } from '../lib/dom.js'
 import { clamp } from '../lib/math.js'
 import { SIDES, calm } from '../lib/ring.js'

@@ -42,7 +42,7 @@ export function createContacts({
     const weight = impact.weightOf(blow.last ? Math.max(blow.n, blow.total * 0.85) : blow.n) * (blow.last ? 1 : 0.8)
 
     takeHealth(victim, blow)
-    if (blow.limb && blow.kind !== 'miss' && isMelee(striker.event)) takeStrikePose(striker, victim, blow)
+    if (blow.limb && blow.kind !== 'miss' && isMelee(striker.event.move)) takeStrikePose(striker, victim, blow)
     if (blow.kind === 'hit' || blow.kind === 'block') pleaseFans(striker, weight)
     KINDS[blow.kind]?.({ blow, striker, victim, force, weight })
 
@@ -93,7 +93,7 @@ export function createContacts({
 
   function playHit({ blow, striker, victim, force, weight }) {
     const { event } = striker
-    const close = blow.limb && isMelee(event)
+    const close = blow.limb && isMelee(event.move)
     if (travels.stillStriking(victim)) victim.flinch = flinch(blow, 1 + weight * 0.6)
     else {
       const [pain, turn, extra] = painPose(blow)
@@ -141,7 +141,7 @@ export function createContacts({
     snapToPose(victim, 'brace', 6 + blow.side * 14, null, 'g' + blow.i)
     moveFighters(0)
     moveFighters(0)
-    const close = blow.limb && isMelee(striker.event)
+    const close = blow.limb && isMelee(striker.event.move)
     const point = close
       ? (striker.aim || contactPoint(striker, victim, blow)).clone()
       : above(victim, 2).setX(victim.pos.x - force.x * 0.9)
@@ -169,7 +169,7 @@ export function createContacts({
     sound.play('parry', null, pan(between))
     striker.hit = { ...blow, part: 'head', side: -1, n: 6 }
     striker.hitFrom = striker.pos.clone().sub(striker.drift)
-    pops.pop('COUNTER!', above(victim, 4.3), 'word', '#bfefff', 38)
+    pops.pop(blow.to, 'COUNTER!', above(victim, 4.3), 'word', '#bfefff', 38)
   }
 
   /** Thrown to the ground, or pushed into the wall. */
@@ -183,21 +183,21 @@ export function createContacts({
     victim.struck = 0.06
   }
 
-  function playWall({ victim }) {
+  function playWall({ blow, victim }) {
     const { x } = victim.event
     const point = V3(tileX(x) + Math.sign(x - 6) * 0.9, 1.6, victim.pos.z)
     crash(victim, point, { size: 4.5, flat: false, shake: 0.58 })
-    pops.pop('WALL SPLAT', above(victim, 4.8), 'word', '#ff4d6d', 38)
+    pops.pop(blow.to, 'WALL SPLAT', above(victim, 4.8), 'word', '#ff4d6d', 38)
     sound.play('wall', null, pan(point))
   }
 
-  function playSlam({ victim, weight }) {
+  function playSlam({ blow, victim, weight }) {
     const point = V3(victim.pos.x, 0.15, victim.pos.z)
     const h = clamp(0.45 + weight * 0.5)
     crash(victim, point, { size: 6, flat: true, shake: 0.3 + h * 0.4 })
     if (!calm) feel.kickSpeed.y -= 14
     crater(point.x, 1.7, point.z)
-    pops.pop('SLAM!', above(victim, 4.8), 'word', '#ff4d6d', 38)
+    pops.pop(blow.to, 'SLAM!', above(victim, 4.8), 'word', '#ff4d6d', 38)
     sound.play('impact', { move: 'grab', h, side: 'slam' }, pan(point))
   }
 

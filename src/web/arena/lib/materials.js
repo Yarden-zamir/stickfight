@@ -1,6 +1,6 @@
 import { TAU, hot } from './math.js'
 import { GOLD } from './ring.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 const ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 175, 175, 175, 255, 255, 255, 255, 255]), 3, 1)
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter

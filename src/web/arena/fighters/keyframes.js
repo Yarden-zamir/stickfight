@@ -1,4 +1,4 @@
-import { poseAngles } from './poses.js'
+import { poseAngles } from '../../figure/poses.js'
 import { clamp, easeInOut } from '../lib/math.js'
 
 /** Numbers in a pose, see poses.js. */

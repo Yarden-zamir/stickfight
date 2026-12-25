@@ -1,4 +1,4 @@
-// The engine was ported from Python. These files hold what the original did.
+// Recorded fights, cards and rules. A change of the engine that is not a change of the rules must not change them.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'

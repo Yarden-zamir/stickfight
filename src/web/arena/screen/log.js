@@ -1,6 +1,10 @@
-import { KIND, icon } from '../../rules.js'
+import { BEATS, isMeltdown } from '../../../engine/index.js'
+import { KIND, icon } from '../../rulebook/index.js'
 import { $, esc } from '../lib/dom.js'
-import { SIDES, otherSide } from '../lib/ring.js'
+import { POWER_UPS, SIDES, otherSide } from '../lib/ring.js'
+
+/** Beats before the meltdown. */
+const calmBeats = Array.from({ length: BEATS }, (_, i) => i + 1).filter(beat => !isMeltdown(beat)).length
 
 export function createLog({ texts, cards, boards, fighters, show }) {
   const { damageTag, whyMissed, booTag, moveName, shortName } = texts
@@ -38,19 +42,14 @@ export function createLog({ texts, cards, boards, fighters, show }) {
             dash: 'closes in',
             fly: 'takes off',
             sidestep: 'changes lane',
-            charge: `+${rulebook.data?.power.charge || 1} power`,
-            rest: '+1 power',
           }[event.move] ||
-          ''
+          (POWER_UPS.has(event.move) ? `+${rulebook.rules.power.charge} power` : '')
     const tags = [
       event.move === 'scrap' && event.path && tag('start', whyNoMove(side, event)),
       event.flank && tag('flank', 'flank', 'up'),
       event.dive && tag('dive', 'dive', 'up'),
       reply.splat && tag('wall', 'into the wall', 'up'),
-      event.move === 'scrap' &&
-        event.result === 'hit' &&
-        rulebook.data?.scrap_stamina &&
-        tag('stamina', '+2 stamina', 'up'),
+      event.bonus && tag(event.bonus.about, event.bonus.tag, 'up'),
       event.limit && tag('limit', 'limit break', 'up'),
       event.stunned && tag('stunned', 'down next beat', 'dn'),
       event.boo && `<span class="tg dn"><span data-t="crowd">crowd</span>${booTag(index, side, event.boo)}</span>`,
@@ -78,7 +77,7 @@ export function createLog({ texts, cards, boards, fighters, show }) {
 
   /** Health of both fighters after every beat you have watched. Solid is the left fighter, dashed the right one, so color is never needed to tell them apart. */
   function healthGraph(round, beats, current, width, height, mini) {
-    const n = Math.max(16, beats.length)
+    const n = Math.max(BEATS, beats.length)
     const L = mini ? 2 : 34
     const R = mini ? 2 : Math.min(150, width * 0.27)
     const T = mini ? 3 : 14
@@ -104,7 +103,7 @@ export function createLog({ texts, cards, boards, fighters, show }) {
       }),
     ).join('')
     return `<svg width="${width}" height="${height}" role="img" aria-label="Health after each beat. ${SIDES.map(side => `${esc(fighters[side].name)}: ${hp(side).join(', ')}`).join('. ')}">
-      <rect class="hotz" x="${x(12)}" y="${T}" width="${x(n) - x(12)}" height="${height - T - B}"/><text class="zl" x="${x(12) + 5}" y="${T + 12}">Meltdown</text>${[0, 50, 100].map(v => `<path class="${v ? 'gr' : 'ax'}" d="M${L} ${y(v)}H${x(n)}"/><text class="tk" x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}${Array.from(
+      <rect class="hotz" x="${x(calmBeats)}" y="${T}" width="${x(n) - x(calmBeats)}" height="${height - T - B}"/><text class="zl" x="${x(calmBeats) + 5}" y="${T + 12}">Meltdown</text>${[0, 50, 100].map(v => `<path class="${v ? 'gr' : 'ax'}" d="M${L} ${y(v)}H${x(n)}"/><text class="tk" x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join('')}${Array.from(
         { length: n },
         (_, i) => i + 1,
       )

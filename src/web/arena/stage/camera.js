@@ -1,7 +1,7 @@
 import { dice } from '../fight/score.js'
 import { jointAt } from '../fighters/skeleton.js'
 import { V3, clamp, glide, lerp } from '../lib/math.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 import { planBeat } from './director.js'
 import { createShots } from './shots.js'
 

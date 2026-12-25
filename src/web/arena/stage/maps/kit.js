@@ -2,7 +2,7 @@ import { toon } from '../../lib/materials.js'
 import { seeded } from '../../lib/math.js'
 import { calm } from '../../lib/ring.js'
 import { NOISE, VUV, clockU } from '../../lib/shaders.js'
-import * as THREE from '../../vendor/three.js'
+import * as THREE from 'three'
 
 /** Seconds of the fight's clock between the starts of two events. */
 const GAP = 8

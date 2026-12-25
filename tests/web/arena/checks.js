@@ -1,7 +1,17 @@
-import { clockU } from './lib/shaders.js'
-import { FIST, FOOT, SEGMENTS, SKULL, WIDE, girth, jointAt, limbCurve } from './fighters/skeleton.js'
-import { SIDES } from './lib/ring.js'
+import { clockU } from '../../../src/web/arena/lib/shaders.js'
+import {
+  FIST,
+  FOOT,
+  SEGMENTS,
+  SKULL,
+  WIDE,
+  girth,
+  jointAt,
+  limbCurve,
+} from '../../../src/web/arena/fighters/skeleton.js'
+import { SIDES } from '../../../src/web/arena/lib/ring.js'
 
+/** A remote control for a built arena: any moment, any camera, and numbers about what is drawn. */
 export function createChecks({ fighters, stage, feel, picture, hud, playback, seeking, controls, director, show }) {
   const { camera, maps } = stage
   const { render, pictureState, renderer } = picture
@@ -80,7 +90,7 @@ export function createChecks({ fighters, stage, feel, picture, hud, playback, se
     ;[feel.speedLines, feel.flash, feel.negative, feel.punch] = k
   }
 
-  window.__arena = {
+  return {
     sunk: overlaps,
     hud: drawHud,
     seek,

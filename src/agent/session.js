@@ -2,13 +2,12 @@
 import { join } from 'node:path'
 import { VERSION } from '../engine/index.js'
 import { createLedger } from '../game/ledger.js'
-import { checkFighter, createPlayer } from '../game/player.js'
-import { createPractice } from '../game/practice.js'
+import { cleanTaunt } from '../game/clean.js'
+import { cardsToSeal, checkFighter, createPlayer } from '../game/player.js'
+import { createPractice, isPractice } from '../game/practice.js'
 import { trial } from './simulate.js'
 import { fighters, fileStore, slug } from './store.js'
 import { isYourTurn, view } from './view.js'
-
-const BOT = 'local-'
 
 /** An error that tells the agent what to do about it. */
 export class Advice extends Error {
@@ -32,13 +31,13 @@ export async function whoIs(dir, as) {
 const START = 'Start one with: fight --name "Your Name"'
 
 /** `command` is how this program was called, for the advice in `next`. */
-export function createSession({ dir, as, site, command, fetch: request = fetch }) {
+export function createSession({ dir, as, site, command, beats = false, fetch: request = fetch }) {
   const home = join(dir, as)
   const own = fileStore(home)
   const ledger = createLedger({ origin: site, fetch: named(request) })
   const player = createPlayer({ ledger, store: fileStore(join(home, 'player')) })
   const practice = createPractice({ store: fileStore(join(home, 'practice')), random: Math.random })
-  const sideOf = id => (id.startsWith(BOT) ? practice : player)
+  const sideOf = id => (isPractice(id) ? practice : player)
   const run = (name, rest = '') => `${command} ${name}${rest && ' ' + rest} --as ${as}`
 
   async function current() {
@@ -61,7 +60,7 @@ export function createSession({ dir, as, site, command, fetch: request = fetch }
 
   async function show(id, match, note) {
     const seat = await sideOf(id).seat(id)
-    const seen = view(match, seat, { site, now: id.startsWith(BOT) ? Date.now() : await ledger.now() })
+    const seen = view(match, seat, { site, beats, now: isPractice(id) ? Date.now() : ledger.now() })
     await own.set('shown', match.status)
     await own.set('boards', { round: match.round, your_board: seen.your_board, opponent_board: seen.opponent_board })
     const { match: name, watch, ...rest } = seen
@@ -79,7 +78,7 @@ export function createSession({ dir, as, site, command, fetch: request = fetch }
     if (isYourTurn(match, seat)) {
       return `${match.rounds.length ? 'Read round_result, then lay' : 'Lay'} your cards with: ${run('cards', `${match.round} '[...]'`)}`
     }
-    return `Your cards are locked. Run this again now, because they only open while it runs: ${run('wait')}`
+    return `Your cards are locked, and only open while a command runs. Keep it open with: ${run('wait')}`
   }
 
   /** Follows the match until it needs this fighter, is over, or the time is up. Resolves with the last state seen. */
@@ -150,7 +149,9 @@ export function createSession({ dir, as, site, command, fetch: request = fetch }
       if (round !== match.round) throw wrong(`this is round ${match.round}, not ${round}`)
       const locked = !isYourTurn(match, seat)
       if (!locked) await side.lock(id, cards, taunt, { round })
-      const note = locked ? 'Your cards for this round were locked before. The ones you sent now were not used.' : ''
+      const note = locked
+        ? 'Your cards for this round were locked before. The ones you sent now were not used.'
+        : whatChanged(cards, taunt, round)
       return show(id, await follow(id, wait, now => now.round > round), note)
     },
 
@@ -163,8 +164,21 @@ export function createSession({ dir, as, site, command, fetch: request = fetch }
     },
 
     /** Fights boards on this computer, with the boards that `cards` or `look` showed last. */
-    simulate: async input => trial(input, await own.get('boards')),
+    simulate: async input => trial({ beats, ...input }, await own.get('boards')),
   }
+}
+
+/** Names and taunts that were cut or lost a character, in words. Nobody should wonder what the others see. */
+function whatChanged(cards, taunt, round) {
+  const kept = cardsToSeal(cards, round)
+  const pairs = [
+    ...cards.map((card, i) => [`the name of ${card.at}`, card.name, kept[i].name]),
+    ['your taunt', taunt, cleanTaunt(taunt)],
+  ]
+  const changed = pairs.filter(([, given, shown]) => given && given !== shown)
+  if (!changed.length) return ''
+  const list = changed.map(([what, , shown]) => `${what} ${shown ? `became "${shown}"` : 'is empty'}`)
+  return `Over the limits, so ${list.join(', ')}.`
 }
 
 /** The network in front of the site turns away clients without a name. */

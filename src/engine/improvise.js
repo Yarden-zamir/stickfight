@@ -1,5 +1,5 @@
 import { CARDS, GATES, START } from './constants.js'
-import { CELLS, budget, isGate, neighbours } from './board.js'
+import { CELLS, budget, exits, neighbours } from './board.js'
 
 const TESTS = [
   'distance <= 2',
@@ -30,13 +30,13 @@ export function improvise(cards, round, random) {
   }
 
   const layMove = at => {
-    const sides = Object.keys(neighbours(at))
+    const sides = sidesOf(at)
     const card = { at, move: pick(CARDS), out: pick(sides) }
     const miss = pick(sides)
     return miss === card.out ? card : { ...card, miss }
   }
   const layGate = at => {
-    const [otherwise, ...sides] = shuffle(Object.keys(neighbours(at)))
+    const [otherwise, ...sides] = shuffle(sidesOf(at))
     const tests = shuffle(TESTS).slice(0, pick([1, 2]))
     const branches = sides.slice(0, tests.length).map((go, i) => ({ test: tests[i], go }))
     return { at, if: branches, else: otherwise }
@@ -58,8 +58,12 @@ export function improvise(cards, round, random) {
   return added
 }
 
+/** The sides of a cell that do not lead off the board. */
+const sidesOf = cell => Object.keys(neighbours(cell)).filter(side => neighbours(cell)[side])
+
 /** The cells that the pipes of a card point at. */
 function leadsTo(card) {
-  const sides = isGate(card) ? [...card.if.map(branch => branch.go), card.else] : [card.out, card.miss ?? card.out]
-  return sides.map(side => neighbours(card.at)[side]).filter(Boolean)
+  return exits(card)
+    .map(([, side]) => neighbours(card.at)[side])
+    .filter(Boolean)
 }

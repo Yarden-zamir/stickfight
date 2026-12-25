@@ -1,38 +1,59 @@
-import { icon } from '../rules.js'
+import { ROUNDS } from '../../engine/index.js'
+import { icon } from '../rulebook/index.js'
 import { $ } from './lib/dom.js'
+import { adapt } from './old/adapt.js'
+import { learnOldMoves } from './old/moves.js'
+import { rulesOf } from './old/rules.js'
 import { SIDES } from './lib/ring.js'
 
 const RETRY = 1500
 
 /** Follows the match: who fights, which rounds there are, and what to show next. */
-export function createFollow({ id, source, me, show, fighters, bodies, cards, texts, track, rounds, seeking }) {
+export function createFollow({
+  id,
+  source,
+  me,
+  show,
+  fighters,
+  bodies,
+  cards,
+  texts,
+  track,
+  rounds,
+  seeking,
+  choreography,
+}) {
   const { rulebook } = cards
   const { paint, distinctColor } = bodies
   const { beginRound, beginFinale } = rounds
   let latest = null
+  let shown = null // what show.match was made from
   let arrived = false
 
   function start() {
     source.watch(id, receive).catch(error => {
-      if (error.code === 'missing' || error.message === '404') show.phase = 'missing'
+      if (error.code === 'missing') show.phase = 'missing'
       else console.error(error)
     })
   }
 
-  async function receive(match) {
-    latest = match
+  async function receive(news) {
+    latest = news
     if (show.preview) return // taken up again by resume()
-    const legacy = (match.rules ?? 1) < 3 && match.rounds.length > 0 && !match.rounds.some(hasMoods)
+    const match = adapt(news)
+    let rules = []
     try {
-      await rulebook.use(match.start, legacy, match.rules)
+      if (match.old) rules = await rulesOf(match)
     } catch {
-      setTimeout(() => latest === match && receive(match), RETRY)
+      setTimeout(() => latest === news && receive(news), RETRY)
       return
     }
-    if (latest !== match || show.preview) return
+    if (latest !== news || show.preview) return
+    if (match.old) learnOldMoves({ choreography })
+    rulebook.use(...rules)
     show.match = match
-    show.legacy = legacy
-    $('stage').classList.toggle('nost', !!rulebook.data.version)
+    shown = news
+    $('stage').classList.toggle('nost', !match.old)
     introduce(match)
     drawTabs(match)
     if (show.phase !== 'wait') return
@@ -41,8 +62,6 @@ export function createFollow({ id, source, me, show, fighters, bodies, cards, te
     else if (match.status === 'done' && match.b) beginFinale()
     arrived = true
   }
-
-  const hasMoods = round => round.beats.some(beat => beat.a.stall || beat.b.stall)
 
   /** Names and colors of both fighters, everywhere. */
   function introduce(match) {
@@ -56,15 +75,20 @@ export function createFollow({ id, source, me, show, fighters, bodies, cards, te
     document.title = match.b ? `${match.a.name} vs ${match.b.name} | The Big Cheese` : 'The Big Cheese'
   }
 
-  /** One button per round, and one for the finale. */
+  /** One button per round, and one for the finale. While the match runs: the rounds to come, and for spectators the way to now. */
   function drawTabs({ rounds: all, status, b }) {
     const key = all.length + status
     if ($('jump').dataset.k !== key) {
-      const tab = (index, tip, name, text) =>
-        `<button data-i="${index}" data-t="${tip}" aria-label="${name}">${text}</button>`
+      const tab = (index, tip, name, text, more = '') =>
+        `<button data-i="${index}" data-t="${tip}" aria-label="${name}" ${more}>${text}</button>`
+      const live = status === 'live'
+      const rounds = Array.from({ length: live ? ROUNDS : all.length }, (_, i) =>
+        tab(i, 'round', `Round ${i + 1}`, i + 1, all[i] ? '' : 'disabled'),
+      )
       $('jump').dataset.k = key
       $('jump').innerHTML =
-        all.map((_, i) => tab(i, 'round', `Round ${i + 1}`, i + 1)).join('') +
+        rounds.join('') +
+        (live && !me ? tab('live', 'key:live', 'Live', '<i></i>Live', 'class="live"') : '') +
         (status === 'done' && b ? tab('end', 'crown', 'Finale', icon('crown')) : '')
     }
     track.markTabs()
@@ -72,7 +96,7 @@ export function createFollow({ id, source, me, show, fighters, bodies, cards, te
 
   /** After a preview: whatever happened in the match meanwhile. */
   function resume() {
-    if (latest && latest !== show.match) receive(latest)
+    if (latest && latest !== shown) receive(latest)
   }
 
   return { start, resume, introduce }

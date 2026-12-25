@@ -1,46 +1,77 @@
 // Fights on this computer, as many as an agent likes. The engine is the one that decides the match.
 import { BadCard, cleanCards, simulate } from '../engine/index.js'
+import { knockedOut } from '../game/report.js'
+import { beatLine } from './beats.js'
 
-const isMany = list => Array.isArray(list) && list.length > 0 && list.every(Array.isArray)
+const KNOWN = ['cards', 'opponent_cards', 'my_board', 'opponent_board', 'round', 'beats']
 
 /**
  * `cards` and `opponent_cards` are laid on the boards of the match. `my_board` and `opponent_board` replace those boards.
- * Each may be one list, or a list of lists: then every one of mine fights every one of theirs.
+ * Several hands, as an object with a name for each or as a list of lists, all fight each other.
  */
 export function trial(input, match) {
-  const known = ['cards', 'opponent_cards', 'my_board', 'opponent_board', 'round']
-  const wrong = Object.keys(input).filter(key => !known.includes(key))
-  if (wrong.length) throw new BadCard(`unknown keys ${wrong.join(', ')}; simulate takes ${known.join(', ')}`)
+  const wrong = Object.keys(input).filter(key => !KNOWN.includes(key))
+  if (wrong.length) throw new BadCard(`unknown keys ${wrong.join(', ')}; simulate takes ${KNOWN.join(', ')}`)
   const round = input.round ?? match?.round ?? 1
-  const mine = boards('my_board', input.my_board ?? match?.your_board ?? [], input.cards ?? [], round)
-  const theirs = boards(
+  const ideas = lay('my_board', input.my_board ?? match?.your_board ?? [], input.cards ?? [], 'idea', round)
+  const replies = lay(
     'opponent_board',
     input.opponent_board ?? match?.opponent_board ?? [],
     input.opponent_cards ?? [],
+    'reply',
     round,
   )
-
-  if (!mine.many && !theirs.many) return { round, ...simulate(mine.list[0], theirs.list[0], round) }
-  const fights = mine.list.map(x => theirs.list.map(y => brief(simulate(x, y, round))))
-  return { round, won: fights.map(row => row.filter(f => f.result === 'won').length), of: theirs.list.length, fights }
+  if (ideas.many || replies.many) return { round, ...compare(ideas.boards, replies.boards, round) }
+  const { beats, ko, ...result } = simulate(ideas.boards[0][1], replies.boards[0][1], round)
+  return {
+    round,
+    ...result,
+    margin: margin(result),
+    knocked_out: fallen(result),
+    beats: input.beats ? beats : beats.map(beatLine),
+  }
 }
 
-function boards(name, base, hands, round) {
-  if (isMany(base) && isMany(hands)) throw new BadCard(`give many cards or many ${name}s, not both`)
-  const lay = (board, hand) => [...board, ...cleanCards(hand, round)]
-  if (isMany(base)) return { many: true, list: base.map(board => lay(board, hands)) }
-  if (isMany(hands)) return { many: true, list: hands.map((hand, i) => numbered(i, () => lay(base, hand))) }
-  if (!Array.isArray(base)) throw new BadCard(`${name} must be a list of cards`)
-  return { many: false, list: [lay(base, hands)] }
+/** The boards of one side, as `[name, board]`. */
+function lay(what, board, hands, noun, round) {
+  if (!Array.isArray(board)) throw new BadCard(`${what} must be a list of cards`)
+  const isList = Array.isArray(hands)
+  if (isList && (!hands.length || !hands.every(Array.isArray)))
+    return { many: false, boards: [['', [...board, ...cleanCards(hands, round)]]] }
+  const named = isList ? hands.map((hand, i) => [`${noun} ${i + 1}`, hand]) : Object.entries(hands)
+  if (!named.length) throw new BadCard(`give at least one ${noun}, like {"plan A": [cards]}`)
+  return { many: true, boards: named.map(([name, hand]) => [name, [...board, ...cleaned(name, hand, round)]]) }
 }
 
-function numbered(i, lay) {
+function cleaned(name, hand, round) {
   try {
-    return lay()
+    return cleanCards(hand, round)
   } catch (error) {
-    if (error instanceof BadCard) throw new BadCard(`cards ${i}, ${error.message}`)
+    if (error instanceof BadCard) throw new BadCard(`${name}: ${error.message}`)
     throw error
   }
 }
 
-const brief = ({ result, ko, your_hp, opponent_hp }) => ({ result, ko, your_hp, opponent_hp })
+const margin = ({ your_hp, opponent_hp }) => your_hp - opponent_hp
+const fallen = ({ your_hp, opponent_hp }) => knockedOut(your_hp, opponent_hp)
+const cell = fight =>
+  `${fight.result} ${margin(fight) > 0 ? '+' : ''}${margin(fight)}${{ both: ' double KO', you: ' KO', opponent: ' KO' }[fallen(fight)] ?? ''}`
+
+/** Every idea against every reply, the safest idea first: most wins, then the best of the worst margins. */
+function compare(ideas, replies, round) {
+  const rows = ideas.map(([name, mine]) => {
+    const fights = replies.map(([reply, theirs]) => ({ reply, ...simulate(mine, theirs, round) }))
+    const wins = fights.filter(fight => fight.result === 'won').length
+    const worst = fights.reduce((least, fight) => (margin(fight) < margin(least) ? fight : least))
+    return { name, fights, wins, worst }
+  })
+  rows.sort((x, y) => y.wins - x.wins || margin(y.worst) - margin(x.worst))
+  const line = ({ fights, wins }) => ({
+    wins: `${wins} of ${fights.length}`,
+    ...Object.fromEntries(fights.map(fight => [`vs ${fight.reply || 'their board'}`, cell(fight)])),
+  })
+  return {
+    best: rows[0].name || 'your cards',
+    ideas: Object.fromEntries(rows.map(row => [row.name || 'your cards', line(row)])),
+  }
+}

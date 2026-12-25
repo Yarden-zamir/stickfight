@@ -1,8 +1,8 @@
 // The question of a gate, as a list of tests a person can edit. The text form is the one the rules check.
+import { parseCondition } from '../../engine/index.js'
 import { RULES, count, listing, title } from './words.js'
 
-const MAX_TESTS = RULES.board.max_tests
-export { MAX_TESTS }
+export const MAX_TESTS = RULES.board.max_tests
 
 const number = (group, name, say, min, max, start, unit = '') => ({
   type: 'number',
@@ -92,27 +92,18 @@ export const PRESETS = [
   ['First time through this gate', 'visits == 0'],
 ]
 
-const TEST = /^\s*(\w+)\s*(==|!=|<=|>=|<|>|\bin\b)\s*(.+?)\s*$/
-const trim = word => word.trim().replace(/^['"]+|['"]+$/g, '')
-
-/** `{ tests: [{ field, op, values }], joins: ['and' | 'or', ...] }`, with one join between two tests. */
+/**
+ * `{ tests: [{ field, op, values }], joins: ['and' | 'or', ...] }`, with one join between two tests. Values are text,
+ * and the only one is the name of a field when two fields are compared.
+ */
 export function read(text) {
-  const parts = String(text).split(/\s+(and|or)\s+/)
-  const tests = parts
-    .filter((_, i) => i % 2 === 0)
-    .map(part => {
-      const [, field, op, written] = TEST.exec(part) || []
-      if (!FIELDS[field]) return start('distance')
-      const values =
-        op === 'in'
-          ? written
-              .replace(/^[[(]+|[\])]+$/g, '')
-              .split(',')
-              .map(trim)
-          : [trim(written)]
-      return { field, op, values }
-    })
-  return { tests, joins: parts.filter((_, i) => i % 2 === 1) }
+  const { either } = parseCondition(text)
+  return {
+    tests: either
+      .flat()
+      .map(({ field, op, values, other }) => ({ field, op, values: other ? [other] : values.map(String) })),
+    joins: either.flatMap((tests, i) => tests.map((_, n) => (n ? 'and' : 'or')).slice(i ? 0 : 1)),
+  }
 }
 
 const writeTest = ({ field, op, values }) => `${field} ${op} ${op === 'in' ? values.join(',') : values[0]}`
@@ -149,11 +140,11 @@ export const valueWord = (field, value) =>
 const either = words => listing(words).replace(/ and ([^,]*)$/, ' or $1')
 
 /** One test in words, as they would follow "if". */
-export function sayTest({ field, op, values }) {
+function sayTest({ field, op, values }) {
   const meta = FIELDS[field]
   if (meta.type === 'flag') {
     if (op === 'in' && new Set(values).size > 1) return `${meta.yes} or not`
-    return (op !== '!=') === (values[0].toLowerCase() === 'true') ? meta.yes : meta.no
+    return (op !== '!=') === (values[0] === 'true') ? meta.yes : meta.no
   }
   const words = values.map(value => (FIELDS[value] ? FIELDS[value].say : valueWord(field, value)))
   if (meta.type !== 'number')

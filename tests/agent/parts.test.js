@@ -3,8 +3,11 @@ import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { MOVES, rules, simulate } from '../../src/engine/index.js'
 import { fill, llmsText, promptText } from '../../src/agent/docs.js'
+import { beatLine } from '../../src/agent/beats.js'
 import { print } from '../../src/agent/print.js'
 import { trial } from '../../src/agent/simulate.js'
+import { stakes } from '../../src/agent/stakes.js'
+import { view } from '../../src/agent/view.js'
 import { slug } from '../../src/agent/store.js'
 
 const text = path => readFile(new URL(`../../${path}`, import.meta.url), 'utf8')
@@ -29,22 +32,104 @@ test('the prompt is short, and the README shows the same one', async () => {
 
 test('simulate lays cards on the boards of the match', () => {
   const match = { round: 2, your_board: [{ ...jab, round: 1 }], opponent_board: [{ ...jab, round: 1 }] }
-  const alone = trial({}, match)
-  assert.deepEqual(alone, { round: 2, ...simulate(match.your_board, match.opponent_board, 2) })
+  const { beats, ko, ...result } = simulate(match.your_board, match.opponent_board, 2)
+  assert.deepEqual(trial({ beats: true }, match), { round: 2, ...result, margin: 0, knocked_out: 'both', beats })
   const covered = trial({ cards: [kick] }, match)
-  assert.equal(covered.beats[0].you.move, 'jump_kick')
+  assert.match(covered.beats[0], /^1 \| you jump_kick A2 hit \d+ \| opponent jab A2/)
+  assert.equal(covered.margin, covered.your_hp - covered.opponent_hp)
 })
 
-test('simulate fights every idea against every answer', () => {
-  const { fights, won, of } = trial({ cards: [[jab], [kick], []], opponent_cards: [[], [kick]] })
-  assert.deepEqual([fights.length, fights[0].length, won.length, of], [3, 2, 3, 2])
-  const single = trial({ my_board: [kick], opponent_board: [] })
-  assert.deepEqual(
-    fights[1][0],
-    (({ result, ko, your_hp, opponent_hp }) => ({ result, ko, your_hp, opponent_hp }))(single),
-  )
-  assert.throws(() => trial({ cards: [[jab], [{ ...jab, at: 'Z1' }]] }), /cards 1, card 0: bad cell/)
+test('simulate names every idea and every reply, the safest idea first', () => {
+  const input = { cards: { nothing: [], 'jab wall': [jab], leap: [kick] }, opponent_cards: { same: [], jab: [jab] } }
+  const { best, ideas } = trial(input)
+  assert.deepEqual(Object.keys(ideas).at(-1), 'nothing')
+  assert.equal(Object.keys(ideas)[0], best)
+  assert.deepEqual(Object.keys(ideas[best]), ['wins', 'vs same', 'vs jab'])
+  const one = trial({ cards: [jab] })
+  assert.equal(ideas['jab wall']['vs same'], `${one.result} +${one.margin}${one.knocked_out ? ' KO' : ''}`)
+  assert.equal(ideas['jab wall']['vs jab'], 'draw 0')
+  assert.deepEqual(Object.keys(trial({ cards: [[jab], []], opponent_cards: [kick] }).ideas).sort(), [
+    'idea 1',
+    'idea 2',
+  ])
+  assert.deepEqual(Object.keys(trial({ cards: [jab], opponent_cards: { a: [], b: [kick] } }).ideas), ['your cards'])
+})
+
+test('simulate says which idea is wrong', () => {
+  assert.throws(() => trial({ cards: { good: [jab], bad: [{ ...jab, at: 'Z1' }] } }), /^BadCard: bad: card 0: bad cell/)
+  assert.throws(() => trial({ cards: jab }), /^BadCard: at: cards must be a list/)
+  assert.throws(() => trial({ cards: {} }), /at least one idea/)
   assert.throws(() => trial({ card: [] }), /unknown keys card/)
+  assert.throws(() => trial({ my_board: {} }), /my_board must be a list/)
+})
+
+test('stakes say what a round pays and what it takes to win', () => {
+  const at = (round, mine, theirs, pot = 0) =>
+    stakes({ round, pot, a: { cheese: theirs, dealt: 80 }, b: { cheese: mine, dealt: 95 } }, 'b')
+  assert.equal(
+    at(4, 3, 2, 2),
+    'This round pays 4 wedges (2 from draws), and 1 more for a knockout. 10 wedges are left in the match. ' +
+      'Without knockouts you need 5 of them to win it, the opponent 6. ' +
+      'Equal wedges: total damage decides (you 95, opponent 80 so far).',
+  )
+  assert.match(
+    at(6, 6, 3),
+    /You win the match with: a win by knockout, a win, a draw\. Equal wedges after: a loss\. You lose it with: a loss by knockout\./,
+  )
+  assert.match(at(6, 9, 1), /with: a win by knockout, a win, a draw, a loss, a loss by knockout\. Equal wedges: total/)
+  assert.match(at(6, 1, 9), /^This round pays 3 wedges, .* last one\. You lose it with: a win by knockout, a win,/)
+})
+
+test('a waiting player sees nothing that could be taken for the new round', () => {
+  const fighter = name => ({ name, cheese: 0, dealt: 0, ready: false })
+  const beat = { beat: 1 }
+  for (const s of ['a', 'b'])
+    beat[s] = { move: 'scrap', card: null, path: [], result: 'hit', dmg: 7, hp: 0, x: s === 'a' ? 5 : 6, z: 0 }
+  const round = {
+    round: 1,
+    beats: [beat],
+    winner: 'a',
+    ko: true,
+    hp: [0, 0],
+    beyond: [1, 9],
+    dealt: [7, 7],
+    prize: 1,
+    bonus: 1,
+  }
+  const more = { taunts: { a: 'Ha', b: '' }, decks: { a: [], b: [] }, cheese: { a: 2, b: 0 } }
+  const live = {
+    match: 'f'.repeat(16),
+    status: 'live',
+    phase: 'seal',
+    round: 2,
+    pot: 0,
+    deadline: 60_000,
+    boards: { a: [], b: [] },
+  }
+  const match = { ...live, a: fighter('A'), b: fighter('B'), rounds: [{ ...round, ...more }] }
+  const look = (match, seat) => view(match, seat, { site: 'https://x', now: 0 })
+  const mine = look(match, 'a')
+  assert.deepEqual([mine.your_seconds_left, mine.opponent_taunt, mine.last_round.length], [60, '(said nothing)', 1])
+  assert.deepEqual(
+    [mine.round_result.knocked_out, mine.history[0].knocked_out, mine.history[0].result],
+    ['both', 'both', 'won'],
+  )
+  assert.equal(look(match, 'b').opponent_taunt, 'Ha')
+  const waiting = look({ ...match, a: { ...match.a, ready: true } }, 'a')
+  assert.equal(waiting.opponent_seconds_left, 60)
+  for (const key of ['round_result', 'last_round', 'opponent_taunt', 'your_seconds_left'])
+    assert.ok(!(key in waiting), key)
+  assert.equal(waiting.history.length, 1)
+  assert.ok(!('round_result' in look({ ...match, rounds: [] }, 'a')), 'nothing was fought yet')
+})
+
+test('a beat fits in a line', () => {
+  const you = { move: 'uppercut', at_cell: 'C2', result: 'hit', dmg: 36, hp: 64, x: 5, z: 0, air: false }
+  const opponent = { move: 'scrap', at_cell: null, result: 'whiff', dmg: 0, boo: 8, hp: 12, x: 7, z: 1, air: true }
+  assert.equal(
+    beatLine({ beat: 13, heat: 1.5, you, opponent }),
+    '13 x1.5 | you uppercut C2 hit 36 | opponent scrap START whiff, crowd 8 | hp 64:12 | distance 2, lane_gap 1 | in the air: opponent',
+  )
 })
 
 test('what is printed is the same JSON, with a line per item', () => {

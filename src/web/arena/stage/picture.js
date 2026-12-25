@@ -2,7 +2,12 @@ import { $ } from '../lib/dom.js'
 import { V3, clamp } from '../lib/math.js'
 import { calm } from '../lib/ring.js'
 import { NOISE, VUV, clockU } from '../lib/shaders.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
   const { scene, camera, cameraLook } = stage
@@ -40,12 +45,12 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
   if (renderer) {
     renderer.shadowMap.enabled = true
     renderer.toneMapping = THREE.NeutralToneMapping
-    composer = new THREE.EffectComposer(
+    composer = new EffectComposer(
       renderer,
       new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }),
     )
-    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.5, 1.1)
-    const fxPass = new THREE.ShaderPass(
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.5, 1.1)
+    const fxPass = new ShaderPass(
       new THREE.ShaderMaterial({
         uniforms: fx,
         vertexShader: VUV,
@@ -57,10 +62,10 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
       }),
       'tDiffuse',
     )
-    composer.addPass(new THREE.RenderPass(scene, camera))
+    composer.addPass(new RenderPass(scene, camera))
     composer.addPass(bloom)
     composer.addPass(fxPass)
-    composer.addPass(new THREE.OutputPass())
+    composer.addPass(new OutputPass())
   }
 
   let quality = Math.min(devicePixelRatio || 1, 1.6)

@@ -4,7 +4,7 @@ import { VERSION, improvise } from '../../src/engine/index.js'
 import { createPlayer } from '../../src/game/player.js'
 import { REVEAL, STALE, TURN, WAIT, createIdentity, replay, sign, verify } from '../../src/game/protocol.js'
 import { createBell, follow } from '../../src/game/watch.js'
-import { createSite, memoryStore } from './site.js'
+import { createSite, memoryStore } from '../site.js'
 
 const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
 const KICK = [{ at: 'A2', move: 'kick', out: 'right' }]

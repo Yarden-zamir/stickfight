@@ -1,7 +1,7 @@
 import { toon, glow } from '../../lib/materials.js'
 import { hot, seeded, TAU } from '../../lib/math.js'
 import { SIDES3, sign } from './kit.js'
-import * as THREE from '../../vendor/three.js'
+import * as THREE from 'three'
 
 /** Rooftop: we fight on a real roof with nothing around it. The neighbours watch from their ledges, and the train is always late. */
 export const rooftop = {

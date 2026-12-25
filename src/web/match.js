@@ -1,12 +1,19 @@
 // One match on screen: the arena, and for a player the deck builder below it. One watcher feeds both.
+import { isPractice } from '../game/practice.js'
 import { arena } from './arena/index.js'
 import { createBuilder } from './play/builder.js'
 import { copyText, promptFor } from './prompt.js'
-import { esc } from './rules.js'
-import { begin, fighter, fights, isLocal, ledger, mine, player, playerOf, roomLink, source } from './session.js'
+import { esc } from './rulebook/index.js'
+import { begin, fighter, fights, ledger, mine, player, playerOf, roomLink, source } from './session.js'
 
 const $ = id => document.getElementById(id)
 const REOPEN = 6 // how often an invitation opens again by itself while its page stays open
+
+/** Nobody has ever fought under this address. */
+function noSuchFight() {
+  $('arena').hidden = true
+  $('nofight').hidden = false
+}
 
 /** How far a match is, so that a slow answer never turns it back. */
 const progress = match =>
@@ -44,6 +51,7 @@ export async function openMatch(id) {
   const seats = playerOf(id)
   const me = await seats.seat(id).catch(() => null)
   const stage = arena(id, { source: shared, me })
+  shared.watch(id, () => {}).catch(error => error.code === 'missing' && noSuchFight())
   if (!me) return
   document.body.classList.add('seated')
 
@@ -55,7 +63,33 @@ export async function openMatch(id) {
 
   let match = null
   let shown = null // how many rounds the player has watched or skipped
-  let previewing = false
+  let colorsTold = false
+
+  /** Shows a simulated round in the arena, or null to go back to the match. On a phone it lies over the page. */
+  function preview(round) {
+    document.body.classList.toggle('previewing', !!round)
+    if (round) stage.preview(round)
+    else stage.stopPreview()
+  }
+  const shut = document.createElement('button')
+  shut.className = 'shut'
+  shut.setAttribute('aria-label', 'Close the preview')
+  shut.textContent = '×'
+  shut.onclick = () => preview(null)
+  $('player').append(shut)
+
+  /** The arena recolors the fighter on the right when both look alike. Without a word that is confusing. */
+  function tellColors() {
+    if (colorsTold || !match.b || match.rounds.length || match.status !== 'live') return
+    colorsTold = true
+    setTimeout(() => {
+      const worn = $('arena').style.getPropertyValue('--b').trim()
+      if (!worn || worn.toLowerCase() === match.b.color.toLowerCase()) return
+      builder.tell(
+        `You both picked a similar color, so ${me === 'b' ? 'you wear' : 'your rival wears'} another one in this fight.`,
+      )
+    }, 700)
+  }
 
   /** Takes an open match back. If a rival came in at the same moment, the match is on and comes back `live`. */
   async function stopWaiting() {
@@ -68,7 +102,7 @@ export async function openMatch(id) {
     el,
     me,
     memory: mine,
-    now: isLocal(id) ? Date.now : () => ledger.now(),
+    now: isPractice(id) ? Date.now : () => ledger.now(),
     player: {
       lock: async (...args) => {
         const next = await seats.lock(...args)
@@ -82,12 +116,7 @@ export async function openMatch(id) {
       },
       cancel: stopWaiting,
     },
-    onPreview(round) {
-      previewing = !!round
-      document.body.classList.toggle('previewing', previewing)
-      if (round) stage.preview(round)
-      else stage.stopPreview()
-    },
+    onPreview: preview,
     onAgain: () => begin(fights.room(id)),
   })
 
@@ -95,7 +124,9 @@ export async function openMatch(id) {
   function arrange() {
     if (!match) return
     const unseen = match.rounds.length > shown
-    document.body.dataset.mode = unseen ? 'watch' : 'build'
+    const mode = unseen ? 'watch' : 'build'
+    if (document.body.dataset.mode !== mode) scrollTo({ top: 0 }) // the fight and the board both start at the top
+    document.body.dataset.mode = mode
     el.hidden = unseen
     strip.hidden = !unseen && match.status !== 'waiting'
     if (unseen) {
@@ -105,15 +136,14 @@ export async function openMatch(id) {
     } else {
       if (match.status === 'waiting') invitation()
       builder.update(match)
+      tellColors()
     }
   }
 
   function seenAll() {
     if (!match || shown >= match.rounds.length) return
     shown = match.rounds.length
-    previewing = false
     arrange()
-    if (document.body.classList.contains('phone')) scrollTo({ top: 0 })
   }
 
   strip.addEventListener('click', async event => {

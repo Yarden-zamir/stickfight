@@ -1,3 +1,5 @@
+import { R, TUNES } from './tunes.js'
+
 // Every sound is synthesised here. No samples, no downloads.
 // Rule: nothing short, high and repeated. Rhythm comes from drums below 200 Hz, never from clicks or hi-hats.
 // Who may be heard over whom. While a sound rings, one rank below is played softly and anything lower stays silent.
@@ -52,104 +54,7 @@ const saved = (k, v) => {
   }
 } // storage can be blocked
 
-// One tune per arena. Notes are semitones from the root; a chord is [root, third, fifth].
-const m = [0, 3, 7]
-const M = [0, 4, 7]
-const R = null
-const TUNES = [
-  {
-    name: 'Cellar March',
-    bpm: 112,
-    root: 45,
-    chords: [
-      [0, m],
-      [-4, M],
-      [-2, M],
-      [-5, m],
-    ],
-    bass: [0, R, R, 0, R, R, 7, R, 0, R, R, 0, 5, R, 7, R],
-    lead: [12, R, R, 15, R, 14, R, R, 12, R, 10, R, 7, R, R, R, 12, R, R, 15, R, 17, R, R, 19, R, 17, R, 15, R, 14, R],
-    drum: 'x..x..x.x..x..x.',
-    voice: 'triangle',
-  },
-  {
-    name: 'Neon Rooftop',
-    bpm: 126,
-    root: 42,
-    chords: [
-      [0, m],
-      [3, M],
-      [-2, M],
-      [-4, M],
-    ],
-    bass: [0, R, 0, R, 12, R, 0, R, 0, R, 0, R, 10, R, 7, R],
-    lead: [19, R, 17, R, 15, R, R, R, 14, R, 15, R, 17, R, R, R, 19, R, 22, R, 24, R, R, R, 22, R, 19, R, 17, R, R, R],
-    drum: 'x...x...x...x.x.',
-    voice: 'sawtooth',
-  },
-  {
-    name: 'Dojo Dawn',
-    bpm: 96,
-    root: 50,
-    chords: [
-      [0, m],
-      [-2, M],
-      [-4, M],
-      [-2, M],
-    ],
-    bass: [0, R, R, R, R, R, 0, R, R, R, 7, R, R, R, R, R],
-    lead: [12, R, R, R, 13, R, 12, R, 8, R, R, R, 7, R, R, R, 5, R, 7, R, 8, R, R, R, 12, R, 8, R, 7, R, R, R],
-    drum: 'x.....x.x...x...',
-    voice: 'sine',
-  },
-  {
-    name: 'Mouse Hole Groove',
-    bpm: 118,
-    root: 47,
-    chords: [
-      [0, M],
-      [5, M],
-      [-3, m],
-      [7, M],
-    ],
-    bass: [0, R, R, 4, R, R, 7, R, 9, R, R, 7, R, R, 4, R],
-    lead: [12, R, 14, R, 16, R, R, 19, R, R, 16, R, 14, R, 12, R, 9, R, 12, R, 14, R, R, 16, R, R, 14, R, 12, R, R, R],
-    drum: 'x..x....x..x..x.',
-    voice: 'triangle',
-  },
-  {
-    name: 'Cheese Moon',
-    bpm: 88,
-    root: 41,
-    chords: [
-      [0, M],
-      [2, M],
-      [-3, m],
-      [5, M],
-    ],
-    bass: [0, R, R, R, R, R, R, R, 7, R, R, R, R, R, R, R],
-    lead: [19, R, R, R, 18, R, R, R, 14, R, R, R, R, R, R, R, 16, R, R, R, 12, R, R, R, 11, R, R, R, R, R, R, R],
-    drum: 'x.......x.....x.',
-    voice: 'sine',
-  },
-  {
-    name: 'Fondue Volcano',
-    bpm: 138,
-    root: 40,
-    chords: [
-      [0, m],
-      [1, M],
-      [-2, M],
-      [1, M],
-    ],
-    bass: [0, 0, R, 0, 0, R, 1, R, 0, 0, R, 0, 3, R, 1, R],
-    lead: [12, R, 13, R, 15, R, 13, R, 12, R, R, R, 10, R, 12, R, 19, R, 18, R, 15, R, 13, R, 12, R, R, R, R, R, R, R],
-    drum: 'x.x...x.x.x...x.',
-    voice: 'sawtooth',
-  },
-]
-
-export function createSound(ctx) {
+export function createSound() {
   let ac
   let out
   let sfx
@@ -179,7 +84,7 @@ export function createSound(ctx) {
   let hush = false
   const heard = {}
   const now = () => ac.currentTime
-  const live = () => on && ac && (ac.state === 'running' || !!ctx)
+  const live = () => on && ac?.state === 'running'
   const vary = (x, by = 0.06) => x * (1 + (Math.random() * 2 - 1) * by)
   const hz = n => 440 * 2 ** ((n - 69) / 12)
   // Everything with a pitch asks the music for its notes, so effects always fit the chord that is playing.
@@ -188,7 +93,7 @@ export function createSound(ctx) {
 
   function boot() {
     if (ac) return
-    ac = ctx || new AudioContext()
+    ac = new AudioContext()
     const comp = ac.createDynamicsCompressor()
     comp.threshold.value = -10
     comp.ratio.value = 4
@@ -731,13 +636,9 @@ export function createSound(ctx) {
     wet.gain.setTargetAtTime(0.17, now(), 0.1)
     return at
   }
-  if (!ctx) {
-    setInterval(music, 60)
-    document.addEventListener('visibilitychange', () => ac && (document.hidden ? ac.suspend() : on && ac.resume()))
-  }
+  setInterval(music, 60)
+  document.addEventListener('visibilitychange', () => ac && (document.hidden ? ac.suspend() : on && ac.resume()))
   return {
-    names: Object.keys(bank),
-    tunes: TUNES.map(t => t.name),
     get on() {
       return on
     },
@@ -753,7 +654,7 @@ export function createSound(ctx) {
     async unlock() {
       if (!on) return
       boot()
-      if (!ctx) await ac.resume()
+      await ac.resume()
     },
     async set(v) {
       on = v
@@ -845,14 +746,6 @@ export function createSound(ctx) {
     },
     energy(level) {
       energy = level
-    },
-    /** For tests: writes a stretch of a tune into an offline context. */
-    render(round, seconds, level = 0) {
-      boot()
-      tune = key = round
-      heat = level
-      energy = 2
-      for (let at = 0; at < seconds; at += 60 / TUNES[round - 1].bpm / 4) play16(at)
     },
   }
 }

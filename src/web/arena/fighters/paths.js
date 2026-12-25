@@ -1,14 +1,86 @@
-import { blowPose, painPose, poseAngles } from './poses.js'
+import { blowPose, painPose } from './poses.js'
+import { poseAngles } from '../../figure/poses.js'
 import { THICK, UNIT, skeleton, trunkBeads } from './skeleton.js'
 import { V3, clamp } from '../lib/math.js'
 import { FLIGHT, LANE, SIDES, isMelee, otherSide, tileX } from '../lib/ring.js'
+
+/** Two guards need this much room between the middles of the fighters. One tile is less. */
+const GUARD_ROOM = 2.5
+/** How far short of the rival a blow without contact stays. */
+const SHORT = 0.9
+const SHORT_WHEN_STUFFED = 0.3
+/** The least distance between the fighters for a move. For the others it depends on what they hit. */
+const LEAST_GAP = { uppercut: 0.8, grab: 1.1, scrap: 1.15, jump_kick: 1 }
+const ARM = 64
+const LEG = 81
+
+const jointsOf = (pose, turn, extra) => skeleton(poseAngles(pose, turn).map((angle, i) => angle + (extra?.[i] || 0)))
+
+/** The pose the rival is in when a blow lands, as [name, turn, extra angles]. coiled: about to throw a blow of its own. */
+function poseWhenHit(blow, coiled) {
+  if (blow.kind === 'block') return ['brace', 6 + blow.side * 14]
+  if (blow.kind === 'caught') return ['parry1', -30]
+  if (coiled) return [coiled + '0', 0]
+  if (blow.move === 'sweep') return ['idle', 0]
+  return painPose(blow)
+}
+
+/** How far a limb gets at the height of its target. An arm that reaches up or down covers less ground. */
+function reach(blow, joints, height) {
+  const leg = blow.limb[0] === 'f'
+  const root = joints[leg ? 'hp1' : 'sh' + blow.limb[1]]
+  const length = (leg ? LEG : ARM) * UNIT * 0.97
+  return root.x + Math.sqrt(Math.max(0.12, length * length - (height - root.y) ** 2))
+}
+
+/** Whatever the arm could reach, two heads and chests need their own room. */
+function roomForBodies(joints, rivalJoints) {
+  let room = 0
+  const rivalBeads = trunkBeads(rivalJoints)
+  for (const p of trunkBeads(joints))
+    for (const q of rivalBeads) {
+      const touch = p.r + q.r + 0.05
+      const h = touch * touch - (p.y - q.y) ** 2 - (p.z + q.z) ** 2
+      if (h > 0) room = Math.max(room, p.x + q.x + Math.sqrt(h))
+    }
+  return room
+}
+
+/**
+ * How far apart the fighters stand when a blow lands exactly on its target. Both poses are known, so the distance follows from them.
+ * height: how much higher the target is than the limb.
+ */
+function contactGap(blow, coiled) {
+  const joints = jointsOf(...blowPose(blow))
+  const rivalJoints = jointsOf(...poseWhenHit(blow, coiled))
+  const limb = joints[blow.limb]
+  const target = blow.part === 'chest' ? rivalJoints.neck.clone().lerp(rivalJoints.hip, 0.35) : rivalJoints[blow.part]
+  const straight = blow.move === 'grab' || blow.move === 'jump_kick'
+  const far = straight ? limb.x : reach(blow, joints, target.y)
+  const least = LEAST_GAP[blow.move] || (blow.part === 'head' ? 1.22 : 1.35)
+  return {
+    gap: Math.max(roomForBodies(joints, rivalJoints), least, far + target.x + THICK[blow.part] + 0.06),
+    height: target.y - limb.y,
+  }
+}
+
+/** One tile apart is closer than two guards are long: pushes both apart. face: the way a looks, if they stand on one spot. */
+function giveRoom(a, b, face) {
+  const way = b.clone().sub(a).setY(0)
+  const distance = way.length()
+  if (distance >= GUARD_ROOM || Math.abs(a.y - b.y) >= 1) return
+  if (distance < 0.01) way.set(face, 0, 0)
+  way.normalize().multiplyScalar((GUARD_ROOM - distance) / 2)
+  a.sub(way)
+  b.add(way)
+}
 
 export function createPaths({ show, fighters }) {
   /** Works out where each fighter goes this beat: start, stand, contact point, end. Paths are continuous from beat to beat. */
   function planPaths() {
     for (const side of SIDES) {
       const fighter = fighters[side]
-      const event = fighter.event
+      const { event } = fighter
       fighter.from = fighter.pos.clone()
       const aloft = event.move === 'fly' || (fighter.fly && !event.dive && event.move !== 'stunned')
       fighter.stand = V3(tileX(event.at ?? event.x), aloft ? FLIGHT : 0, (event.z || 0) * LANE)
@@ -16,86 +88,36 @@ export function createPaths({ show, fighters }) {
       fighter.fly = !!event.air
       fighter.drift = V3()
     }
-    // One tile apart is closer than two guards are long: give the bodies a little room.
-    for (const k of ['stand', 'to']) {
-      const a = fighters.a[k]
-      const b = fighters.b[k]
-      const w = b.clone().sub(a).setY(0)
-      const l = w.length()
-      const room = 2.5
-      if (l < room && Math.abs(a.y - b.y) < 1) {
-        if (l < 0.01) w.set(fighters.a.face, 0, 0)
-        w.normalize().multiplyScalar((room - l) / 2)
-        a.sub(w)
-        b.add(w)
-      }
+    for (const place of ['stand', 'to']) giveRoom(fighters.a[place], fighters.b[place], fighters.a.face)
+    for (const side of show.score.first === 'b' ? ['b', 'a'] : SIDES) planContact(side)
+  }
+
+  /** Every striker stands exactly where the limb of the first contact reaches. */
+  function planContact(side) {
+    const fighter = fighters[side]
+    const rival = fighters[otherSide(side)]
+    const { event, stand } = fighter
+    fighter.contactAt = stand.clone()
+    if (!isMelee(event.move)) return
+    const { both, first } = show.score
+    const second = both && side !== first
+    const foe = second ? rival.contactAt : rival.stand
+    const away = stand.clone().sub(foe).setY(0)
+    if (away.lengthSq() < 0.01) away.set(-fighter.face, 0, 0)
+    away.normalize()
+    const landing = fighter.blows.find(blow => blow.kind !== 'miss')
+    if (!landing) {
+      fighter.contactAt.addScaledVector(away, event.result === 'stuffed' ? -SHORT_WHEN_STUFFED : -SHORT)
+      return
     }
-    // Every striker stands exactly where the limb of the first contact reaches: both poses are known, so the distance follows from them.
-    for (const s of show.score.first === 'b' ? ['b', 'a'] : SIDES) {
-      const fighter = fighters[s]
-      const rival = fighters[otherSide(s)]
-      const c = fighter.blows.find(q => q.kind !== 'miss')
-      fighter.contactAt = fighter.stand.clone()
-      if (!isMelee(fighter.event)) continue
-      const second = show.score.both && s !== show.score.first
-      const foe = second ? rival.contactAt : rival.stand
-      const d = fighter.stand.clone().sub(foe).setY(0)
-      if (d.lengthSq() < 0.01) d.set(-fighter.face, 0, 0)
-      d.normalize()
-      if (!c) {
-        fighter.contactAt.addScaledVector(d, fighter.event.result === 'stuffed' ? -0.3 : -0.9)
-        continue
-      }
-      const waits2 = isMelee(rival.event) && rival.event.result === 'hit' && show.score.both && !second // the rival is still coiled for its own blow
-      const gapOf = q => {
-        const [n, tw] = blowPose(q)
-        const J = skeleton(poseAngles(n, tw))
-        const mine = J[q.limb]
-        const [m, tw2, mod] =
-          q.kind === 'block'
-            ? ['brace', 6 + q.side * 14]
-            : q.kind === 'caught'
-              ? ['parry1', -30]
-              : waits2
-                ? [rival.event.move + '0', 0]
-                : q.move === 'sweep'
-                  ? ['idle', 0]
-                  : painPose(q)
-        const his = skeleton(poseAngles(m, tw2).map((v, i) => v + (mod?.[i] || 0)))
-        const at = q.part === 'chest' ? his.neck.clone().lerp(his.hip, 0.35) : his[q.part]
-        // An arm that reaches up or down covers less ground: the distance follows from its length and the height difference.
-        const leg = q.limb[0] === 'f'
-        const root = J[leg ? 'hp1' : 'sh' + q.limb[1]]
-        const len = (leg ? 81 : 64) * UNIT * 0.97
-        const dy = at.y - root.y
-        const far = q.move === 'grab' ? mine.x : root.x + Math.sqrt(Math.max(0.12, len * len - dy * dy))
-        // Whatever the arm could reach, two heads and chests need their own room.
-        const X1 = trunkBeads(J)
-        const X2 = trunkBeads(his)
-        let room = 0
-        for (const p of X1)
-          for (const w of X2) {
-            const R = p.r + w.r + 0.05
-            const h = R * R - (p.y - w.y) ** 2 - (p.z + w.z) ** 2
-            if (h > 0) room = Math.max(room, p.x + w.x + Math.sqrt(h))
-          }
-        return {
-          gap: Math.max(
-            room,
-            { uppercut: 0.8, grab: 1.1, scrap: 1.15, jump_kick: 1 }[q.move] || (q.part === 'head' ? 1.22 : 1.35),
-            (q.move === 'jump_kick' ? mine.x : far) + at.x + THICK[q.part] + 0.06,
-          ),
-          y: at.y - mine.y,
-        }
-      }
-      for (const q of fighter.blows) q.gap = gapOf(q).gap
-      const g = gapOf(c)
-      fighter.contactAt.copy(foe).addScaledVector(d, c.gap)
-      fighter.contactAt.y =
-        Math.max(fighter.stand.y, foe.y) -
-        (foe.y > fighter.stand.y ? 0.35 : 0) +
-        (fighter.event.move === 'jump_kick' ? clamp(g.y, 0.1, 1.2) : 0)
-    }
+    const trades = both && !second && isMelee(rival.event.move) && rival.event.result === 'hit'
+    const coiled = trades && rival.event.move
+    for (const blow of fighter.blows) blow.gap = contactGap(blow, coiled).gap
+    const { gap, height } = contactGap(landing, coiled)
+    fighter.contactAt.copy(foe).addScaledVector(away, gap)
+    fighter.contactAt.y = Math.max(stand.y, foe.y)
+    if (foe.y > stand.y) fighter.contactAt.y -= 0.35
+    if (event.move === 'jump_kick') fighter.contactAt.y += clamp(height, 0.1, 1.2)
   }
 
   return { planPaths }

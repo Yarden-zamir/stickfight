@@ -1,8 +1,10 @@
 // A match as one seat sees it, short enough to read every round.
-import { EACH, FIRST, KO_BONUS, WEDGES } from '../engine/index.js'
-import { report } from '../game/report.js'
+import { EACH, FIRST, otherSeat, withCells } from '../engine/index.js'
+import { isPractice } from '../game/practice.js'
+import { knockedOut, report } from '../game/report.js'
+import { beatLine } from './beats.js'
+import { stakes } from './stakes.js'
 
-const other = seat => (seat === 'a' ? 'b' : 'a')
 const PRIZES = { won: 'THE BIG CHEESE', lost: 'a crumb', shared: 'half a cheese each' }
 
 /** True when this seat has to lay cards now. */
@@ -11,31 +13,39 @@ export const isYourTurn = (match, seat) => match.status === 'live' && match.phas
 /** The cards that count: a new card on a cell covers the older one. */
 export const onTop = cards => [...new Map(cards.map(card => [card.at, card])).values()]
 
-export function view(match, seat, { site, now }) {
-  const local = match.match.startsWith('local-')
+/** With `beats`, the last round comes with everything about every beat, otherwise with a line for each. */
+export function view(match, seat, { site, now, beats = false }) {
   const top = {
     match: match.match,
-    ...(!local && { watch: `${site}/m/${match.match}` }),
+    ...(!isPractice(match.match) && { watch: `${site}/m/${match.match}` }),
     status: match.status,
     round: match.round,
   }
   if (!match.b) return { ...top, your_turn: false, ...(match.status === 'done' && { reason: match.reason }) }
 
   const me = match[seat]
-  const rival = match[other(seat)]
-  const last = match.rounds.at(-1)
+  const rival = match[otherSeat(seat)]
+  const yourTurn = isYourTurn(match, seat)
   return {
     ...top,
-    your_turn: isYourTurn(match, seat),
-    ...(match.status === 'done' ? outcome(match, seat) : stakes(match, now)),
+    your_turn: yourTurn,
+    ...(match.status === 'done' ? outcome(match, seat) : open(match, seat, now)),
     you: { name: me.name, cheese: me.cheese, damage: me.dealt },
     opponent: { name: rival.name, cheese: rival.cheese, damage: rival.dealt, ready: rival.ready },
     your_board: onTop(match.boards[seat]),
-    opponent_board: onTop(match.boards[other(seat)]),
+    opponent_board: onTop(match.boards[otherSeat(seat)]),
     history: match.rounds.map(round => line(round, seat)),
-    round_result: last ? report(match, seat) : null,
-    opponent_taunt: last?.taunts[other(seat)] || null,
-    last_round: last ? beats(last, seat) : [],
+    // While the cards of a round are locked, the round before is old news, and easily taken for the new one.
+    ...(match.rounds.length && (yourTurn || match.status === 'done') && lastRound(match, seat, beats)),
+  }
+}
+
+function lastRound(match, seat, beats) {
+  const last = match.rounds.at(-1)
+  return {
+    round_result: report(match, seat),
+    opponent_taunt: last.taunts[otherSeat(seat)] || '(said nothing)',
+    last_round: beatsOf(last, seat).map(beat => (beats ? beat : beatLine(beat))),
   }
 }
 
@@ -44,12 +54,13 @@ function outcome(match, seat) {
   return { result, reason: match.reason, prize: PRIZES[result] }
 }
 
-function stakes(match, now) {
+/** The time is named after the player it runs out for. */
+function open(match, seat, now) {
+  const seconds = match.deadline && Math.max(0, Math.round((match.deadline - now) / 1000))
   return {
-    prize: WEDGES[match.round - 1] + match.pot,
-    ko_bonus: KO_BONUS,
+    stakes: stakes(match, seat),
     cards_allowed: match.round === 1 ? FIRST : EACH,
-    seconds_left: match.deadline ? Math.max(0, Math.round((match.deadline - now) / 1000)) : null,
+    ...(match.deadline && { [match[seat].ready ? 'opponent_seconds_left' : 'your_seconds_left']: seconds }),
   }
 }
 
@@ -58,26 +69,16 @@ function line(round, seat) {
   return {
     round: round.round,
     result: round.winner ? (round.winner === seat ? 'won' : 'lost') : 'draw',
-    ko: round.ko,
+    knocked_out: knockedOut(round.hp[mine], round.hp[1 - mine]),
     your_hp: round.hp[mine],
     opponent_hp: round.hp[1 - mine],
   }
 }
 
-/** The beats of a round with cells instead of card numbers, in the words of `simulate`. */
-function beats(round, seat) {
-  return round.beats.map(({ a, b, ...beat }) => {
-    const events = { a, b }
-    return {
-      ...beat,
-      you: byCell(round.decks[seat], events[seat]),
-      opponent: byCell(round.decks[other(seat)], events[other(seat)]),
-    }
+/** The beats of a round as this seat sees them, in the words of `simulate`. */
+function beatsOf({ beats, decks }, seat) {
+  return beats.map(beat => {
+    const { a, b, ...when } = withCells(beat, decks.a, decks.b)
+    return seat === 'a' ? { ...when, you: a, opponent: b } : { ...when, you: b, opponent: a }
   })
-}
-
-function byCell(deck, { card, path = [], skipped, could, ...event }) {
-  const stop = ({ card, exit, ...seen }) =>
-    card === null ? { at: 'START' } : { at: deck[card].at, ...(exit !== null && { exit }), ...seen }
-  return { ...event, at_cell: card === null ? null : deck[card].at, path: path.map(stop) }
 }

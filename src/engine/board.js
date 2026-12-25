@@ -1,12 +1,11 @@
 // A deck is a board: cards on a grid, joined by pipes. A new card may cover an old one: the top card of a cell counts,
 // and nothing ever leaves.
-import { CARDS, COLS, EACH, FIRST, GATES, MAX_BRANCHES, ROUNDS, ROWS, SIDES } from './constants.js'
+import { CARDS, COLS, EACH, FIRST, GATES, MAX_BRANCHES, MAX_NAME_LENGTH, ROUNDS, ROWS, SIDES } from './constants.js'
 import { parseCondition } from './conditions.js'
 import { BadCard, asText, cut, quote } from './errors.js'
 
 const GATE_KEYS = ['at', 'name', 'if', 'else']
 const MOVE_KEYS = ['at', 'name', 'move', 'out', 'miss']
-const NAME_LENGTH = 24
 
 const column = x => String.fromCharCode(65 + x)
 
@@ -18,15 +17,26 @@ const NEIGHBOURS = Object.fromEntries(
     const x = Math.floor(i / ROWS)
     const y = i % ROWS
     const inside = ([dx, dy]) => x + dx >= 0 && x + dx < COLS && y + dy >= 0 && y + dy < ROWS
-    const ways = Object.entries(SIDES).filter(([, step]) => inside(step))
-    return [cell, Object.fromEntries(ways.map(([side, [dx, dy]]) => [side, column(x + dx) + (y + dy + 1)]))]
+    const beside = ([dx, dy]) => (inside([dx, dy]) ? column(x + dx) + (y + dy + 1) : null)
+    return [cell, Object.fromEntries(Object.entries(SIDES).map(([side, step]) => [side, beside(step)]))]
   }),
 )
 
-/** The cells next to a cell, by side. Sides that lead off the board are missing. */
+/** The cells next to a cell: `{ up, down, left, right }`, null off the board. */
 export const neighbours = cell => NEIGHBOURS[cell]
 
 export const isGate = card => Object.hasOwn(card, 'if')
+
+/** The pipes of a card as `[way, side]`. The ways are 0, 1, 2 and 'else' for a gate, 'out' and maybe 'miss' for a move. */
+export function exits(card) {
+  if (isGate(card)) return [...card.if.map((branch, i) => [i, branch.go]), ['else', card.else]]
+  return card.miss
+    ? [
+        ['out', card.out],
+        ['miss', card.miss],
+      ]
+    : [['out', card.out]]
+}
 
 /** How many cards a player may lay in a round. */
 export const budget = round => (round === 1 ? FIRST : EACH)
@@ -76,7 +86,7 @@ function cleanMove(card) {
   return clean
 }
 
-const cleanName = name => cut(asText(name || '').replace(/[^\p{L}\p{N}_ '!?.-]/gu, ''), NAME_LENGTH).trim()
+const cleanName = name => cut(asText(name || '').replace(/[^\p{L}\p{N}_ '!?.-]/gu, ''), MAX_NAME_LENGTH).trim()
 
 function cleanCard(card, round, taken = []) {
   if (!isObject(card)) throw new BadCard('must be an object')

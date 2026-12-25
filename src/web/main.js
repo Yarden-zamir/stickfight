@@ -1,18 +1,17 @@
-import { dress } from './rules.js'
+import { dress } from './rulebook/index.js'
 
 const $ = id => document.getElementById(id)
+// An address that leads nowhere shows the lobby, and says so in the address bar.
 const id = /^\/m\/([\w-]+)/.exec(location.pathname)?.[1]
 
+if (!id && location.pathname !== '/') history.replaceState(null, '', `/${location.search}`)
+
 dress(document)
-if (id) {
-  $('arena').hidden = false
-  import('./match.js')
-    .then(({ openMatch }) => openMatch(id))
-    .catch(error => {
-      console.error(error)
-      $('msg').innerHTML = '<b>The arena did not load</b><span>Reload the page to try again.</span>'
-    })
-} else {
-  $('lobby').hidden = false
-  import('./lobby.js').then(({ openLobby }) => openLobby())
-}
+$(id ? 'arena' : 'lobby').hidden = false
+const opened = id
+  ? import('./match.js').then(({ openMatch }) => openMatch(id))
+  : import('./lobby.js').then(({ openLobby }) => openLobby())
+opened.catch(error => {
+  console.error(error)
+  $('broken').hidden = false
+})

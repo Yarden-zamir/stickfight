@@ -1,6 +1,10 @@
-import { icon } from '../../rules.js'
+import { BEATS, isMeltdown, isOvertime } from '../../../engine/index.js'
+import { icon } from '../../rulebook/index.js'
 import { $, keep, message, phone } from '../lib/dom.js'
 import { SPEEDS } from '../lib/ring.js'
+
+/** For the music: 1 to 4 for the beats of the meltdown, 5 for overtime. */
+const heatLevel = beat => (isOvertime(beat) ? 5 : isMeltdown(beat) ? beat - BEATS + 4 : 0)
 
 export function createControls({ stageEl, sound, show, rounds, seeking }) {
   const { goTo } = seeking
@@ -41,7 +45,7 @@ export function createControls({ stageEl, sound, show, rounds, seeking }) {
 
   const countHeat = () => {
     const h = show.heat()
-    if (h > 1) sound.heat(show.beatIndex > 15 ? 5 : show.beatIndex - 11)
+    if (h > 1) sound.heat(heatLevel(show.beatIndex + 1))
   }
 
   const setSpeed = v => {
@@ -160,20 +164,31 @@ export function createControls({ stageEl, sound, show, rounds, seeking }) {
     else if (e.target.closest('#logb')) unfoldLog(!$('log').classList.contains('open'))
   }
 
+  /** To the last round that was fought. Who has seen it waits for the next one. */
+  function goLive() {
+    const last = show.match.rounds.length - 1
+    if (last < 0 || show.finished[last]) seeking.standBy(last + 1)
+    else beginRound(last)
+  }
+
   $('jump').onclick = e => {
     const b = e.target.closest('button')
     if (!b || show.preview) return
     message('')
-    b.dataset.i === 'end' ? beginFinale() : beginRound(+b.dataset.i)
+    if (b.dataset.i === 'end') beginFinale()
+    else if (b.dataset.i === 'live') goLive()
+    else beginRound(+b.dataset.i)
     pause(false)
   }
 
   const showSound = () => {
     const live = sound.on && sound.running
-    $('snd').innerHTML = icon(live ? 'sound' : 'mute')
+    // Browsers only allow sound after a tap, and any tap will do.
+    const asks = sound.on && !live
+    $('snd').innerHTML = icon(live ? 'sound' : 'mute') + (asks ? '<span>Tap for sound</span>' : '')
+    $('snd').classList.toggle('asks', asks)
     $('snd').setAttribute('aria-label', live ? 'Mute' : 'Turn sound on')
     $('snd').classList.toggle('on', live)
-    $('tap').hidden = !sound.on || live
     $('mus').classList.toggle('on', sound.songs)
     $('mus').setAttribute('aria-pressed', sound.songs)
     $('vol').value = sound.volume

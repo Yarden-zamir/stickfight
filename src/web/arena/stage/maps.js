@@ -1,6 +1,6 @@
 import { canvas, createKit } from './maps/kit.js'
 import { SCENES } from './scenes.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 export function createMaps({ scene, groundMat }) {
   const made = []

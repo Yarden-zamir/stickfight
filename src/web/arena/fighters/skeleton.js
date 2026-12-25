@@ -1,11 +1,11 @@
-import { DEG, V3, clamp } from '../lib/math.js'
+import { UNIT, jointsOf } from '../../figure/joints.js'
+import { V3, clamp } from '../lib/math.js'
+
+export { UNIT }
 
 // Scratch values, so that a frame allocates little
 const v1 = V3()
 const v2 = V3()
-
-/** Metres in one unit of a pose. */
-export const UNIT = 0.0188
 
 export const UP = V3(0, 1, 0)
 
@@ -87,87 +87,11 @@ export function evenCurve(list) {
   return curve
 }
 
-/** Forward kinematics: a pose becomes joint positions. The fighter looks along +x. */
+/** The joints of a pose as vectors. */
 export function skeleton(angles) {
-  const v = (o, a, l) => [o[0] + Math.sin(a * DEG) * l, o[1] + Math.cos(a * DEG) * l]
-  const d = (o, a, l) => v(o, 180 - a, l)
-  const solve = lift => {
-    const c = (angles[11] || 0) / 2
-    const up = angles[0] + c
-    const hip = [0, 78 + lift]
-    const mid = v(hip, angles[0] - c, 31)
-    const neck = v(mid, up, 31)
-    const sh = v(neck, 180 + up, 9)
-    const e1 = d(sh, angles[2], 33)
-    const h1 = d(e1, angles[2] + angles[3], 31)
-    const e2 = d(sh, angles[4], 33)
-    const h2 = d(e2, angles[4] + angles[5], 31)
-    const k1 = d(hip, angles[6], 41)
-    const f1 = d(k1, angles[6] + angles[7], 40)
-    const k2 = d(hip, angles[8], 41)
-    const f2 = d(k2, angles[8] + angles[9], 40)
-    return {
-      hip,
-      mid,
-      neck,
-      head: v(neck, up * 0.75, 24),
-      sh1: sh,
-      sh2: sh,
-      e1,
-      h1,
-      e2,
-      h2,
-      hp1: hip,
-      hp2: hip,
-      k1,
-      f1,
-      k2,
-      f2,
-    }
-  }
-  let j = solve(angles[1])
-  const low = Math.min(...Object.values(j).map(q => q[1])) - 8
-  const open = (angles[12] || 0) * DEG
-  if (low < 0) j = solve(angles[1] - low)
-  const tw = (angles[10] || 0) * DEG
-  const ht = -tw * 0.4
-  const off = {
-    sh1: [tw, 0.28, 0],
-    e1: [tw, 0.28, 0.07],
-    h1: [tw, 0.28, 0.02],
-    sh2: [tw, -0.28, 0],
-    e2: [tw, -0.28, -0.07],
-    h2: [tw, -0.28, -0.02],
-    hp1: [ht, 0.13, 0],
-    k1: [ht, 0.13, 0.07],
-    f1: [ht, 0.13, 0.08],
-    hp2: [ht, -0.13, 0],
-    k2: [ht, -0.13, -0.07],
-    f2: [ht, -0.13, -0.08],
-  }
-  const o = {}
-  for (const k in j) {
-    const [a, r, z] = off[k] || [0, 0, 0]
-    o[k] = V3(j[k][0] * UNIT + Math.sin(a) * r, j[k][1] * UNIT, Math.cos(a) * r + z)
-  }
-  if (open) {
-    // swing every limb outward around the vertical, joint by joint, and rest the head on the floor instead of in it
-    for (const [a, b, c, side] of [
-      ['sh1', 'e1', 'h1', 1],
-      ['sh2', 'e2', 'h2', -1],
-      ['hp1', 'k1', 'f1', 0.55],
-      ['hp2', 'k2', 'f2', -0.55],
-    ]) {
-      const w = open * side
-      const u = o[b].clone().sub(o[a])
-      const v = o[c].clone().sub(o[b])
-      const out = q => V3(q.x * Math.cos(w), q.y, Math.abs(q.x) * Math.sin(w))
-      o[b].copy(o[a]).add(out(u))
-      o[c].copy(o[b]).add(out(v))
-    }
-    o.head.y = Math.max(o.head.y, 0.4)
-  }
-  return o
+  const joints = jointsOf(angles)
+  for (const name in joints) joints[name] = V3(joints[name].x, joints[name].y, joints[name].z)
+  return joints
 }
 
 /** Two-bone IK: puts the end of a limb on a target and bends the middle joint toward the pole. w blends with the pose. */

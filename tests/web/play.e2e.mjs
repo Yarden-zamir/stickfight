@@ -1,30 +1,87 @@
 // Plays the game through the real page in a hidden Chrome: a whole match against the bot with taps on a phone, one
 // with the keyboard alone, a match between two browsers, and a check that everything can be read and pressed.
 //
-//   node tests/web/play.e2e.mjs                      serves src/ by itself
-//   BASE=http://127.0.0.1:8787 node tests/web/play.e2e.mjs   a built site. The match of two then uses its real collection
+//   npm run test:browser                                   builds the site and serves it by itself
+//   npm run test:browser -- keyboard                       only the stories with this word in the name
+//   BASE=http://127.0.0.1:8787 npm run test:browser        a running site. The match of two then uses its real collection
 //
-// Needs puppeteer-core, which is not a dependency: PUPPETEER names a folder that has it in node_modules.
-// SHOTS=/some/folder keeps pictures.
+// Needs Chrome or Chromium in one of the usual places, or CHROME_PATH. SHOTS=/some/folder keeps pictures.
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import puppeteer from 'puppeteer-core'
+import { improvise } from '../../src/engine/index.js'
+import { createPractice } from '../../src/game/practice.js'
 import { serve } from './serve.mjs'
 
-const require = createRequire(join(process.env.PUPPETEER ?? '/tmp/three-build', 'x.js'))
-const puppeteer = (await import(pathToFileURL(require.resolve('puppeteer-core')))).default
-const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const CHROMES = [
+  process.env.CHROME_PATH,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+]
+/**
+ * A machine without a graphics card, like the one that runs CI, draws the arena in software, which takes seconds for one
+ * picture. The stories are about the page, so there the arena runs without drawing. Elsewhere it is the real thing.
+ */
+const BLIND = process.platform !== 'darwin' || !!process.env.CI
+const patience = seconds => seconds * (BLIND ? 3000 : 1000)
+
+/** Runs in the page before its own scripts: a WebGL that accepts everything and does nothing. */
+function drawNothing() {
+  const real = HTMLCanvasElement.prototype.getContext
+  const constants = WebGL2RenderingContext
+  const values = {
+    [constants.VERSION]: 'WebGL 2.0',
+    [constants.SHADING_LANGUAGE_VERSION]: 'WebGL GLSL ES 3.00',
+    [constants.SCISSOR_BOX]: [0, 0, 1, 1],
+    [constants.VIEWPORT]: [0, 0, 1, 1],
+  }
+  const none = [constants.ACTIVE_UNIFORMS, constants.ACTIVE_ATTRIBUTES, constants.ACTIVE_UNIFORM_BLOCKS]
+  const answers = {
+    getParameter: name => values[name] ?? 4096,
+    getProgramParameter: (_, name) => (none.includes(name) ? 0 : true),
+    getShaderParameter: () => true,
+    getShaderPrecisionFormat: () => ({ precision: 23, rangeMin: 127, rangeMax: 127 }),
+    getContextAttributes: () => ({}),
+    getSupportedExtensions: () => [],
+    getExtension: () => null,
+    getProgramInfoLog: () => '',
+    getShaderInfoLog: () => '',
+    getError: () => 0,
+    checkFramebufferStatus: () => constants.FRAMEBUFFER_COMPLETE,
+    isContextLost: () => false,
+  }
+  const blind = canvas =>
+    new Proxy(
+      { canvas, drawingBufferWidth: 1, drawingBufferHeight: 1, drawingBufferColorSpace: 'srgb' },
+      { get: (own, name) => own[name] ?? answers[name] ?? constants[name] ?? (() => ({})) },
+    )
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+    if (!kind.startsWith('webgl')) return real.call(this, kind, ...rest)
+    return (this.blind ??= blind(this))
+  }
+}
 const PHONE = { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }
 const DESK = { width: 1280, height: 900 }
 
-const site = process.env.BASE ? null : await serve({ overlay: JSON.parse(process.env.OVERLAY ?? '{}') })
+const site = process.env.BASE ? null : await serve()
 const base = process.env.BASE ?? site.origin
 const browser = await puppeteer.launch({
-  executablePath: CHROME,
+  executablePath: findChrome(),
   headless: 'new',
-  args: ['--use-angle=metal', '--enable-gpu', '--mute-audio'],
+  args: ['--mute-audio', ...(BLIND ? [] : ['--use-angle=metal', '--enable-gpu'])],
 })
+function findChrome() {
+  const found = CHROMES.find(path => path && existsSync(path))
+  if (!found) throw Error('no Chrome found: name it with CHROME_PATH')
+  return found
+}
+
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 /** A page of its own person: nothing is shared with the other pages. */
@@ -32,6 +89,8 @@ const visitors = []
 async function visitor(name, view) {
   const context = await browser.createBrowserContext()
   const page = await context.newPage()
+  page.setDefaultTimeout(patience(30))
+  if (BLIND) await page.evaluateOnNewDocument(drawNothing)
   await page.setViewport(view)
   const errors = []
   // An error on the page ends its story at once instead of after a timeout.
@@ -58,7 +117,7 @@ async function visitor(name, view) {
   // A hidden tab gets no frames, and pages of one browser take turns being hidden.
   await (await page.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true })
   const press = async selector => {
-    const element = await page.waitForSelector(selector, { visible: true, timeout: 8_000 })
+    const element = await page.waitForSelector(selector, { visible: true, timeout: patience(8) })
     await element.scrollIntoView()
     await (view.hasTouch ? element.tap() : element.click())
   }
@@ -75,7 +134,7 @@ async function visitor(name, view) {
       )
     },
     /** A button that leads to another page. */
-    go: selector => Promise.all([page.waitForNavigation({ timeout: 8_000 }), press(selector)]),
+    go: selector => Promise.all([page.waitForNavigation({ timeout: patience(8) }), press(selector)]),
     round: round =>
       Promise.race([
         broken,
@@ -84,7 +143,7 @@ async function visitor(name, view) {
             document.querySelector('.b-top h2')?.textContent.startsWith(`Round ${n} `) &&
             document.querySelector('#play')?.dataset.phase === 'choose' &&
             !document.querySelector('#play').hidden,
-          { timeout: 12_000 },
+          { timeout: patience(12) },
           round,
         ),
       ]),
@@ -92,7 +151,7 @@ async function visitor(name, view) {
     alone: () =>
       Promise.race([
         broken,
-        page.waitForSelector('#play[data-phase="waiting"] .b-head', { visible: true, timeout: 12_000 }),
+        page.waitForSelector('#play[data-phase="waiting"] .b-head', { visible: true, timeout: patience(12) }),
       ]),
     async skip() {
       await press('[data-skip]')
@@ -116,8 +175,32 @@ const HANDS = [
 async function layByTap(who, kind) {
   const cell = (await who.page.$('.host .cell.hint')) ? '.host .cell.hint' : '.host .cell:not(.mine):not(.pick)'
   await who.press(cell)
+  // On a phone the hand shows one kind of card at a time.
+  const group = await who.page.$eval(`.tile[data-take="${kind}"]`, tile => tile.closest('.fan').dataset.fan)
+  if (await who.page.$eval('.kinds', kinds => kinds.offsetParent !== null)) await who.press(`[data-group="${group}"]`)
   await who.press(`.tile[data-take="${kind}"]`)
   await who.page.waitForSelector('.b-panel [data-act="back"]')
+}
+
+/** Plays bot matches with random cards until one ends with level wedges. The page then opens that very match. */
+async function levelMatch() {
+  for (let seed = 1; ; seed++) {
+    let state = seed * 7919
+    const random = () => (state = (state * 16807) % 2147483647) / 2147483647
+    const store = new Map()
+    const practice = createPractice({
+      random,
+      store: {
+        get: async key => structuredClone(store.get(key)),
+        set: async (key, value) => store.set(key, structuredClone(value)),
+        delete: async key => store.delete(key),
+      },
+    })
+    const id = await practice.start({ name: 'Level Lee', color: '#ff4d6d' })
+    let match = await practice.sync(id)
+    while (match.status === 'live') match = await practice.lock(id, improvise(match.boards.a, match.round, random))
+    if (match.winner && match.a.cheese === match.b.cheese) return { id, game: store.get(id) }
+  }
 }
 
 /** Everything visible that is too small to read or to press, cut off sideways, or has no name. */
@@ -231,7 +314,7 @@ const stories = {
       await keyboard.press('Enter') // lays the card and goes back to the board
       await who.page.waitForFunction(
         n => document.querySelectorAll('.host .cell.mine').length === n,
-        { timeout: 3000 },
+        { timeout: patience(3) },
         i + 1,
       )
       await keyboard.press('Escape')
@@ -297,6 +380,22 @@ const stories = {
     return desk
   },
 
+  async 'a page that does not load says so'() {
+    for (const [path, script] of [
+      ['/', 'lobby'],
+      ['/m/local-0', 'match'],
+    ]) {
+      const who = await visitor(`broken-${script}`, PHONE)
+      await who.page.setRequestInterception(true)
+      who.page.on('request', request =>
+        new RegExp(`/${script}[\\w-]*\\.js`).test(request.url()) ? request.abort() : request.continue(),
+      )
+      await who.page.goto(base + path)
+      await who.page.waitForSelector('#broken', { visible: true, timeout: patience(8) })
+    }
+    return { errors: [] }
+  },
+
   async 'asking a gate everything'() {
     const who = await visitor('gate', PHONE)
     await who.lobby()
@@ -347,7 +446,7 @@ const stories = {
       const id = first.split('/m/')[1]
       for (const row of site.rows) if (row.data.match === id) row.createdAt -= 6 * 60_000
       await who.page.reload() // an open page reads only new rows, so it would not notice
-      await who.page.waitForFunction(url => location.href !== url, { timeout: 15_000 }, first)
+      await who.page.waitForFunction(url => location.href !== url, { timeout: patience(15) }, first)
       await who.alone()
       assert.equal(await who.text('.strip output'), link, 'the link that was sent still works')
       assert.equal((await who.page.$$('.host .cell.mine')).length, 1, 'the cards come along')
@@ -360,10 +459,118 @@ const stories = {
     await who.go('#resume')
     assert.equal(who.page.url(), address)
     await who.alone()
-    await who.press('[data-act="quit"]')
-    await who.press('dialog [value="quit"]')
+    await who.press('[data-act="leave"]')
+    await who.press('dialog [value="yes"]')
     await who.page.waitForSelector('#play[data-phase="done"]')
     return who
+  },
+
+  async 'a double click on the lock is not an answer'() {
+    const who = await visitor('double', DESK)
+    await who.lobby()
+    await who.go('#bot')
+    await who.round(1)
+    await who.press('.tile[data-take="jab"]')
+    const lock = await who.page.waitForSelector('[data-act="lock"]')
+    await lock.click({ count: 2 })
+    await pause(1000)
+    assert.equal(await who.page.$eval('#play', play => play.dataset.phase), 'choose')
+    assert.match(await who.text('.status'), /still lay 3 cards/)
+    await who.press('[data-act="lock"]')
+    await who.page.waitForSelector('[data-skip]', { visible: true })
+    return who
+  },
+
+  async 'a phone held sideways shows board, cards and buttons at once'() {
+    const who = await visitor('sideways', { ...PHONE, width: 844, height: 390 })
+    await who.lobby()
+    await who.go('#bot')
+    await who.round(1)
+    const inside = selector =>
+      who.page.$$eval(selector, all =>
+        all.every(each => {
+          const box = each.getBoundingClientRect()
+          return box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth
+        }),
+      )
+    assert.ok(await inside('.host .cell'))
+    for (const kind of HANDS[0]) await layByTap(who, kind)
+    for (const what of ['.host .cell', '.acts button', '.flag']) assert.ok(await inside(what), what)
+    await check(who, 'sideways', true)
+    await who.press('[data-act="try"]')
+    await who.press('.shut')
+    assert.ok(await inside('.acts button'))
+    await who.press('[data-act="lock"]')
+    await who.page.waitForSelector('[data-skip]', { visible: true })
+    assert.equal(await who.page.evaluate(() => scrollY), 0)
+    for (const what of ['#hud', '[data-skip]']) assert.ok(await inside(what), what)
+    return who
+  },
+
+  async 'a tie says who wins and why, before and after the last round'() {
+    const { id, game } = await levelMatch()
+    const who = await visitor('tie', PHONE)
+    const open = async rows => {
+      await who.lobby()
+      await who.page.evaluate(
+        (key, value) => localStorage.setItem(key, value),
+        `cheese:practice:${id}`,
+        JSON.stringify({ ...game, rows }),
+      )
+      await who.page.goto(`${base}/m/${id}`)
+    }
+    await open(game.rows.filter(row => row.data.round !== 6))
+    await who.round(6)
+    assert.match(await who.text('.status'), /^Last round, \d+ to \d+ wedges\./)
+    await who.shot('before')
+    await open(game.rows)
+    await who.page.waitForSelector('#play[data-phase="done"]')
+    assert.match(
+      await who.text('.b-big'),
+      /When the wedges are level, more damage in the whole fight wins\. You dealt \d+, House Rat dealt \d+\./,
+    )
+    await who.shot('after')
+    await check(who, 'a tie', true)
+    return who
+  },
+
+  async 'no connection: the lock waits and then goes through'() {
+    const [anna, ben] = await Promise.all([visitor('offline', PHONE), visitor('online', DESK)])
+    await anna.lobby()
+    await anna.go('#friend')
+    const link = await (await anna.page.waitForSelector('.strip output')).evaluate(element => element.textContent)
+    await ben.lobby(new URL(link).search)
+    await ben.go('#friend')
+    await anna.round(1)
+    for (const kind of ['kick', 'sweep', 'grab', 'jab']) await layByTap(anna, kind)
+    await anna.page.setOfflineMode(true)
+    await anna.press('[data-act="lock"]')
+    await anna.page.waitForFunction(() => /No connection/.test(document.querySelector('.status').textContent), {
+      timeout: 6000,
+    })
+    await anna.shot('waits')
+    await anna.page.setOfflineMode(false)
+    await anna.page.waitForSelector('#play[data-phase="locked"]', { timeout: 15_000 })
+    return ben
+  },
+
+  async 'an address without a fight says so'() {
+    const who = await visitor('nowhere', PHONE)
+    await who.page.goto(`${base}/m/0123456789abcdef`)
+    await who.page.waitForSelector('#nofight', { visible: true, timeout: 15_000 })
+    assert.equal(await who.page.$eval('#arena', arena => arena.offsetParent), null)
+    // The real site answers every address without a file with the page. The one for tests does not.
+    const html = await (await fetch(base)).text()
+    await who.page.setRequestInterception(true)
+    who.page.on('request', request =>
+      request.url().endsWith('/nothing/here')
+        ? request.respond({ contentType: 'text/html', body: html })
+        : request.continue(),
+    )
+    await who.page.goto(`${base}/nothing/here`)
+    await who.page.waitForSelector('#lobby', { visible: true })
+    assert.equal(await who.page.evaluate(() => location.pathname), '/')
+    return { errors: [] }
   },
 
   async 'two people meet through a link'() {
@@ -382,7 +589,10 @@ const stories = {
     assert.equal((await anna.page.$$('.host .cell.mine')).length, 1, 'cards laid while waiting stay')
     for (const kind of ['kick', 'sweep', 'grab']) await layByTap(anna, kind)
     await anna.press('[data-act="done"]')
-    await anna.page.type('[data-taunt]', 'Hi <img src=x onerror=alert(1)>')
+    await anna.press('[data-act="say"]')
+    await anna.page.type('dialog input', 'Hi <img src=x onerror=alert(1)>')
+    await anna.press('dialog [value="yes"]')
+    await anna.page.waitForSelector('[data-act="say"].set')
     await anna.press('[data-act="lock"]')
     await anna.page.waitForSelector('#play[data-phase="locked"]')
     assert.match(await anna.text('.b-panel'), /still choosing/)
@@ -391,6 +601,7 @@ const stories = {
     await ben.press('.tile[data-take="uppercut"]')
     await ben.press('[data-act="lock"]')
     assert.equal(await ben.text('[data-act="lock"]'), 'Lock anyway')
+    await pause(800) // a double click is not an answer
     await ben.press('[data-act="lock"]')
     await Promise.all([anna.skip(), ben.skip()])
     await Promise.all([anna.round(2), ben.round(2)])
@@ -398,9 +609,9 @@ const stories = {
     assert.match(await ben.text('.says'), /Hi img srcx/)
     assert.equal(await ben.page.$('.says img'), null)
     await ben.shot('round-2')
-    await anna.press('[data-act="quit"]')
-    await anna.press('dialog [value="quit"]')
-    await ben.page.waitForSelector('#play[data-phase="done"]', { timeout: 15_000 })
+    await anna.press('[data-act="leave"]')
+    await anna.press('dialog [value="yes"]')
+    await ben.page.waitForSelector('#play[data-phase="done"]', { timeout: patience(15) })
     assert.match(await ben.text('.b-big h3'), /is yours/)
     assert.deepEqual(anna.errors, [])
     return ben
@@ -414,7 +625,7 @@ async function preflight() {
   await who.go('#bot')
   await who.page.waitForFunction(
     () => document.body.dataset.mode || /did not load/.test(document.querySelector('#msg').textContent),
-    { timeout: 10_000 },
+    { timeout: patience(10) },
   )
   assert.equal(await who.page.evaluate(() => document.body.dataset.mode), 'build', who.errors.join('\n'))
 }
@@ -423,25 +634,37 @@ const only = process.argv[2]
 await preflight().catch(async error => {
   console.log(`FAIL the page does not open\n${error.message}`)
   await browser.close()
+  await site?.close()
   process.exit(1)
 })
-const results = await Promise.allSettled(
-  Object.entries(stories)
-    .filter(([name]) => !only || name.includes(only))
-    .map(async ([name, story]) => {
-      const start = Date.now()
-      try {
-        const { errors } = await story()
-        assert.deepEqual(errors, [], 'errors on the page')
-        console.log(`ok   ${name} (${((Date.now() - start) / 1000).toFixed(1)} s)`)
-      } catch (error) {
-        console.log(`FAIL ${name}\n${String(error.stack).split('\n').slice(0, 24).join('\n')}`)
-        throw error
-      }
-    }),
-)
-if (results.some(result => result.status === 'rejected'))
-  await Promise.all(visitors.map(who => who.shot('last')?.catch?.(() => {})))
+const chosen = Object.entries(stories).filter(([name]) => !only || name.includes(only))
+let failed = false
+
+async function play([name, story]) {
+  const start = Date.now()
+  try {
+    const { errors } = await story()
+    assert.deepEqual(errors, [], 'errors on the page')
+    console.log(`ok   ${name} (${((Date.now() - start) / 1000).toFixed(1)} s)`)
+  } catch (error) {
+    failed = true
+    console.log(`FAIL ${name}\n${String(error.stack).split('\n').slice(0, 24).join('\n')}`)
+  }
+}
+
+/** Closes the pages of the stories so far, because every open arena costs time. */
+async function leave() {
+  const gone = visitors.splice(0)
+  if (failed) await Promise.all(gone.map(who => who.shot('last')?.catch?.(() => {})))
+  await Promise.all(gone.map(who => who.page.browserContext().close()))
+}
+
+await leave()
+const together = 4
+while (chosen.length) {
+  await Promise.all(chosen.splice(0, together).map(play))
+  await leave()
+}
 await browser.close()
-site?.close()
-process.exit(results.some(result => result.status === 'rejected') ? 1 : 0)
+await site?.close()
+process.exit(failed ? 1 : 0)

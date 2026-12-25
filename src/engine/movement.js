@@ -1,8 +1,5 @@
 import { DIVE } from './constants.js'
-import { isAttack } from './fighter.js'
-
-const MELEE = ['scrap', 'jab', 'sweep', 'kick', 'jump_kick', 'uppercut', 'grab']
-const isMelee = move => MELEE.includes(move)
+import { isAttack, isMelee } from './fighter.js'
 
 const distance = ([a, b]) => Math.abs(a.me.x - b.me.x)
 

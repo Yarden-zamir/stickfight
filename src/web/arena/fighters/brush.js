@@ -1,7 +1,7 @@
 import { SEGMENTS, girth } from './skeleton.js'
 import { INK } from '../lib/materials.js'
 import { TAU, V3, clamp } from '../lib/math.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 /** Sides of the tube. */
 const FACETS = 10

@@ -1,5 +1,5 @@
 import { TAU, clamp, random, seeded } from '../lib/math.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 export function groundTexture(s, emissive) {
   const c = document.createElement('canvas')

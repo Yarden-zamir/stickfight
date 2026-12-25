@@ -1,15 +1,9 @@
 import { dice } from '../fight/score.js'
+import { drawWeighted } from '../lib/math.js'
 import { SIDES, THROW_TIME, calm, otherSide } from '../lib/ring.js'
 
 const CLOSE_MOVES = ['uppercut', 'kick', 'grab', 'jump_kick', 'scrap']
 const CLOSE_SHOTS = ['shoulder', 'face']
-
-/** Draws from [name, weight] pairs. */
-function draw(pool, roll) {
-  let x = roll() * pool.reduce((sum, [, weight]) => sum + weight, 0)
-  for (const [name, weight] of pool) if ((x -= weight) <= 0) return name
-  return 'wide'
-}
 
 /**
  * Plans the shots of one beat from its score, as a list of { t, name, hero, cut, side, r }.
@@ -38,7 +32,7 @@ export function planBeat({ show, fighters, drama, last }) {
     ['above', changesLane || apart ? 1.6 : 0.1],
     ['face', CLOSE_MOVES.includes(blow?.move) ? drama * 2 : 0],
   ].map(([name, weight]) => [name, name === last.name ? weight * 0.15 : Math.max(0, weight)])
-  let first = draw(pool, roll)
+  let first = drawWeighted(pool, roll()) ?? 'wide'
   if (!blow) first = ['wide', 'track', 'above', 'low'][Math.floor(roll() * (drama > 0.4 ? 4 : 3))]
   if (beam) first = 'face'
   const side = roll() < 0.7 ? -last.side : last.side

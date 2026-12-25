@@ -1,12 +1,12 @@
-// The language of conditions: how a test is read, whether it held, and how a sentence says it.
-import { title } from './names.js'
+// Conditions for people: with icons, and as a sentence. What they mean is the engine's business.
+import { holds, parseCondition } from '../../engine/index.js'
+import { icon } from './icons.js'
+import { esc, title } from './names.js'
 
-// field: icon, whose it is, and how a sentence calls it
+/** Every field: its icon, whose it is, and how a sentence calls it. */
 export const FIELD = {
   my_hp: ['hp', 'me', 'health'],
   opp_hp: ['hp', 'foe', 'health'],
-  my_stamina: ['stamina', 'me', 'stamina'],
-  opp_stamina: ['stamina', 'foe', 'stamina'],
   my_power: ['power', 'me', 'power'],
   opp_power: ['power', 'foe', 'power'],
   my_wall: ['wall', 'me', 'room behind'],
@@ -26,48 +26,7 @@ export const FIELD = {
   hp_lead: ['hp', 'me', 'health lead'],
   visits: ['visits', '', 'visits'],
 }
-export const FLAG = f => f === 'my_air' || f === 'opp_air' || f === 'opp_stunned'
-export const SIGN = { '==': '=', '!=': '≠', '<=': '≤', '>=': '≥', '<': '<', '>': '>', in: '=' }
-const TEST = /^\s*(\w+)\s*(==|!=|<=|>=|<|>|\bin\b)\s*(.+?)\s*$/
-export const parse = s =>
-  String(s)
-    .split(/\s+or\s+/)
-    .map(p =>
-      p.split(/\s+and\s+/).map(t => {
-        const m = TEST.exec(t)
-        return m && FIELD[m[1]]
-          ? {
-              f: m[1],
-              op: m[2],
-              v: m[3]
-                .replace(/^[[(]+|[\])]+$/g, '')
-                .split(',')
-                .map(x => x.trim().replace(/['"]/g, '')),
-            }
-          : { raw: t }
-      }),
-    )
-const cast = v => (v === 'true' ? true : v === 'false' ? false : /^-?\d+$/.test(v) ? +v : v)
-/** true, false, or undefined when the gate did not look at it. */
-export function holds(t, saw) {
-  if (!saw || t.raw || saw[t.f] === undefined) return
-  const a = saw[t.f]
-  const b = t.v.map(v => (FIELD[v] ? saw[v] : cast(v.toLowerCase())))
-  if (b[0] === undefined) return
-  return {
-    '==': () => a === b[0],
-    '!=': () => a !== b[0],
-    '<': () => a < b[0],
-    '>': () => a > b[0],
-    '<=': () => a <= b[0],
-    '>=': () => a >= b[0],
-    in: () => b.includes(a),
-  }[t.op]()
-}
-/** A value as the screen shows it. */
-export const num = (f, v) =>
-  /power$/.test(f) && Number.isFinite(+v) ? `${+v + 1}k` : f === 'opp_repeats' ? v + '×' : v
-
+const SIGN = { '==': '=', '!=': '≠', '<=': '≤', '>=': '≥', '<': '<', '>': '>', in: '=' }
 const WORDS = {
   '==': 'is',
   '!=': 'is not',
@@ -77,31 +36,89 @@ const WORDS = {
   '>=': 'is at least',
   in: 'is',
 }
-const call = (f, [me, foe]) => {
-  const [, who, w] = FIELD[f]
-  const own = n => (n === 'me' ? 'my' : n + "'s")
-  return who ? `${own(who === 'me' ? me : foe)} ${w}` : w
+const FLAGS = ['my_air', 'opp_air', 'opp_stunned']
+const isMoveField = field => field.endsWith('_last')
+
+/** A value as the screen shows it. */
+const shown = (field, value) =>
+  field.endsWith('_power') ? `${value + 1}k` : field === 'opp_repeats' ? value + '×' : value
+
+/** Whether a flag has to be set for the test to hold. */
+const wantsFlag = ({ op, values }) => (op === '!=') !== values[0]
+
+/**
+ * chip(move) draws a move. parse and fields are for matches whose conditions the engine no longer reads.
+ */
+export function createConditions({ chip, parse = parseCondition, fields = FIELD }) {
+  /** true, false, or undefined when the gate did not look at it. */
+  function held(test, saw) {
+    const looked = [test.field, test.other].every(field => !field || saw?.[field] !== undefined)
+    return looked ? holds({ either: [[test]] }, saw) : undefined
+  }
+
+  function operand(field, now) {
+    const [symbol, who] = fields[field]
+    const drawn =
+      field === 'hp_lead' ? `${icon('hp')}<em>−</em><span class="opd foe">${icon('hp')}</span>` : icon(symbol)
+    let value = ''
+    if (now !== undefined && !FLAGS.includes(field))
+      value = `<small>${esc(isMoveField(field) ? title(String(now)) : shown(field, now))}</small>`
+    return `<span class="opd ${who}" data-t="f:${field}">${drawn}${value}</span>`
+  }
+
+  function drawTest(test, saw) {
+    const { field, op, values, other } = test
+    const ok = held(test, saw)
+    const html = body => `<span class="ts ${ok === undefined ? '' : ok ? 'ok' : 'no'}">${body}</span>`
+    if (FLAGS.includes(field)) return html((wantsFlag(test) ? '' : '<b class="not">not</b>') + operand(field))
+    const value = v => (isMoveField(field) ? chip(v) : `<b>${esc(shown(field, v))}</b>`)
+    const right = other ? operand(other, saw?.[other]) : values.map(value).join('<em>/</em>')
+    return html(`${operand(field, saw?.[field])}<b class="sg">${SIGN[op]}</b>${right}`)
+  }
+
+  /** A condition as icons. With saw, the values the gate saw stand next to their icons, and every test says whether it held. */
+  function draw(text, saw) {
+    const all = tests =>
+      tests.map((test, i) =>
+        i ? `<span class="with"><b class="and">+</b>${drawTest(test, saw)}</span>` : drawTest(test, saw),
+      )
+    const either = parse(text).either.map(tests => `<span class="all">${all(tests).join('')}</span>`)
+    const label = esc(sentence(text, ['me', 'the rival']))
+    return `<span class="cond" data-t="test" data-x="${esc(text)}" aria-label="${label}">${either.join('<b class="or">or</b>')}</span>`
+  }
+
+  function call(field, [me, foe]) {
+    const [, who, name] = fields[field]
+    if (!who) return name
+    const owner = who === 'me' ? me : foe
+    return `${owner === 'me' ? 'my' : owner + "'s"} ${name}`
+  }
+
+  function say(test, names) {
+    const { field, op, values, other } = test
+    const [me, foe] = names
+    if (FLAGS.includes(field)) {
+      const mine = field === 'my_air'
+      const who = !mine ? `${foe} is` : me === 'me' ? 'I am' : `${me} is`
+      return `${who} ${wantsFlag(test) ? '' : 'not '}${fields[field][2]}`
+    }
+    const zero = op === '==' && values?.[0] === 0
+    if (field === 'visits')
+      return zero
+        ? 'the spark has not used this gate yet this round'
+        : `earlier visits to this gate: ${SIGN[op]} ${other ?? values}`
+    if (field === 'opp_repeats') return `beats in a row that ${foe} used the same move: ${SIGN[op]} ${other ?? values}`
+    if (field === 'lane_gap' && zero) return 'both stand in the same lane'
+    const word = v => (isMoveField(field) ? (v === 'none' ? 'nothing yet' : title(v)) : shown(field, v))
+    const list = other ? [call(other, names)] : values.map(word)
+    return `${call(field, names)} ${WORDS[op]} ${list.join(' or ')}`
+  }
+
+  /** A condition as a sentence. names: how to call this fighter and the rival. */
+  const sentence = (text, names) =>
+    parse(text)
+      .either.map(tests => tests.map(test => say(test, names)).join(' and '))
+      .join(', or ')
+
+  return { draw, sentence }
 }
-const saying = (t, n) => {
-  if (t.raw) return t.raw
-  const { f, op, v } = t
-  const yes = (op === '!=') !== (v[0].toLowerCase() === 'true')
-  const [me, foe] = n
-  if (FLAG(f))
-    return `${f === 'my_air' ? me : foe} ${f === 'my_air' && me === 'me' ? 'am' : 'is'} ${yes ? '' : 'not '}${FIELD[f][2]}`
-  if (f === 'visits')
-    return op === '==' && v[0] === '0'
-      ? 'the spark has not used this gate yet this round'
-      : `earlier visits to this gate: ${SIGN[op]} ${v}`
-  if (f === 'opp_repeats') return `beats in a row that ${foe} used the same move: ${SIGN[op]} ${v}`
-  if (f === 'lane_gap' && op === '==' && v[0] === '0') return 'both stand in the same lane'
-  const list = v.map(x =>
-    FIELD[x] ? call(x, n) : /_last$/.test(f) ? (x === 'none' ? 'nothing yet' : title(x)) : num(f, x),
-  )
-  return `${call(f, n)} ${WORDS[op]} ${list.join(' or ')}`
-}
-/** A condition as a sentence. names: how to call this fighter and the rival. */
-export const sentence = (s, n) =>
-  parse(s)
-    .map(p => p.map(t => saying(t, n)).join(' and '))
-    .join(', or ')

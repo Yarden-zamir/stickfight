@@ -1,8 +1,8 @@
 // Plain words for moves, cells and directions. Everything a player reads in the deck builder comes from here or from
 // the rules, never from the names in the JSON.
-import { MOVES, SIDES, rules } from '../../engine/index.js'
+import { MOVES, NIBBLE, neighbours, rules } from '../../engine/index.js'
 import { ARROW } from '../board.js'
-import { KIND, title } from '../rules.js'
+import { KIND, title } from '../rulebook/index.js'
 
 export const RULES = rules()
 export const DIRECTIONS = ['left', 'up', 'down', 'right']
@@ -37,15 +37,14 @@ export const HAND = [
   { id: 'power', name: 'Boost', kinds: ['power'] },
 ].map(group => ({ ...group, moves: RULES.cards.filter(move => group.kinds.includes(KIND[move])) }))
 
-const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
-export { count }
+export const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 /** What a card is worth, in two or three words. */
 export function worth(move) {
   const { dmg, uses } = MOVES[move]
   if (dmg) return `${dmg} damage`
   if (move === 'charge') return `+${RULES.power.charge} power`
-  if (move === 'nibble') return `+${/heal (\d+)/.exec(MOVES.nibble.text)?.[1]} health`
+  if (move === 'nibble') return `+${NIBBLE} health`
   return (
     {
       block: 'stops hits',
@@ -79,13 +78,7 @@ export function about(move) {
 }
 
 /** The cell that a direction leads to, or null when it leaves the board. */
-export function beside(cell, side) {
-  const [dx, dy] = SIDES[side]
-  const x = cell.charCodeAt(0) - 65 + dx
-  const y = Number(cell[1]) - 1 + dy
-  const { columns, rows } = RULES.board
-  return x < 0 || x >= columns || y < 0 || y >= rows ? null : String.fromCharCode(65 + x) + (y + 1)
-}
+export const beside = (cell, side) => neighbours(cell)[side]
 
 /** "A, B and C" */
 export const listing = words =>

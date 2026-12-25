@@ -17,13 +17,17 @@ archive      finished matches, frozen with their beats. They outlive changes of 
 
 Data keeps the names it always had in JSON (`jump_kick`, `opponent_hp`); functions are camelCase.
 
-- Constants: `VERSION, ROUNDS, BEATS, OVERTIME, HP, WEDGES, KO_BONUS, MOVES, CARDS, FIELDS, COLS, ROWS, START, FIRST, EACH, GATES, SIDES`
+- Constants: `VERSION, ROUNDS, BEATS, OVERTIME, HP, WEDGES, KO_BONUS, MOVES, CARDS, FIELDS, COLS, ROWS, START, FIRST, EACH, GATES, SIDES, START_TILES, NIBBLE, MAX_TEST_LENGTH, MAX_NAME_LENGTH`
 - `rules()`: everything above as one JSON object, equal to `tests/golden/rules.json`
 - `cleanCards(cards, round)`: checked, normalised cards of one round, or throws `BadCard` with the message for the player
 - `cleanBoard(cards)`: the same for a whole board whose cards carry `round`
 - `runRound(cardsA, cardsB, round, { explain = false } = {})`: `{ round, beats, winner: 'a' | 'b' | null, ko, hp: [a, b], dealt: [a, b], beyond? }`
 - `simulate(mine, theirs, round)`: `{ result: 'won' | 'lost' | 'draw', ko, your_hp, opponent_hp, beats }`
 - `improvise(cards, round, random)`: random legal cards for that round; `random` is a function like `Math.random`
+- `parseCondition(text)`, `holds(condition, view)`: the only parser and evaluator of gate conditions. A condition is `{ either, fields }`, and holds if all tests of one part of `either` hold
+- `isGate(card)`, `exits(card)`: its pipes as `[way, side]`, with the ways 0, 1, 2 and `'else'`, or `'out'` and `'miss'`. `neighbours(cell)`: `{ up, down, left, right }`, each a cell or null
+- `withCells(beat, boardA, boardB)`: a beat that names cells instead of card numbers
+- `otherSeat(seat)`, `isMelee(move)`, `isMeltdown(beat)` and `isOvertime(beat)`, which exclude each other. Beats count from 1
 
 ## The ledger (`src/game/ledger.js`)
 
@@ -42,15 +46,15 @@ A row is `{ id, createdAt, data }`. The recipe needs the indexes `match` and `ro
 
 Every move is `{ match, kind, ..., sig }`. `sig` is an ECDSA P-256 signature (SHA-256, base64url) over `canon(data without sig)`: JSON with sorted keys and no spaces. `open` and `join` carry the public key of the seat (raw, base64url). Later moves carry `seat: 'a' | 'b'` and are checked against the key of that seat.
 
-| kind | fields | meaning |
-| --- | --- | --- |
-| `open` | `name, color, key, rules, room, door` | seat a waits for a rival. `match` is a new random id of 16 hex digits. `room` is `''` for the public queue, otherwise the first 16 hex digits of SHA-256 of the trimmed, lower-case room name. `door` belongs to a room only: `roomDoor(match, name)`, see below |
-| `join` | `name, color, key, pass` | seat b. The first valid one counts. In a room it needs `pass`, which opens the `door` |
-| `seal` | `seat, round, hash` | the cards are chosen. `hash` is the SHA-256 (hex) of `canon({ match, seat, round, cards, taunt, salt })` |
-| `show` | `seat, round, cards, taunt, salt` | the cards. Opens the own seal, or needs none when the rival has already sealed this round |
-| `late` | `seat, round` | the other seat did not do its part in time |
-| `quit` | `seat` | gives up |
-| `close` | `seat` | seat a takes its `open` back. Ignored as soon as somebody has joined, so it can never lose a match |
+| kind    | fields                                | meaning                                                                                                                                                                                                                                                          |
+| ------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open`  | `name, color, key, rules, room, door` | seat a waits for a rival. `match` is a new random id of 16 hex digits. `room` is `''` for the public queue, otherwise the first 16 hex digits of SHA-256 of the trimmed, lower-case room name. `door` belongs to a room only: `roomDoor(match, name)`, see below |
+| `join`  | `name, color, key, pass`              | seat b. The first valid one counts. In a room it needs `pass`, which opens the `door`                                                                                                                                                                            |
+| `seal`  | `seat, round, hash`                   | the cards are chosen. `hash` is the SHA-256 (hex) of `canon({ match, seat, round, cards, taunt, salt })`                                                                                                                                                         |
+| `show`  | `seat, round, cards, taunt, salt`     | the cards. Opens the own seal, or needs none when the rival has already sealed this round                                                                                                                                                                        |
+| `late`  | `seat, round`                         | the other seat did not do its part in time                                                                                                                                                                                                                       |
+| `quit`  | `seat`                                | gives up                                                                                                                                                                                                                                                         |
+| `close` | `seat`                                | seat a takes its `open` back. Ignored as soon as somebody has joined, so it can never lose a match                                                                                                                                                               |
 
 **Rooms.** The id of a match is public, so a room needs more than that. `pass` is the SHA-256 of the match id and the room name, and `door` is the SHA-256 of `pass`. Everybody can check a `join` against the `door`, only who knows the name can make the `pass`, and a `pass` is worthless for any other match. This is as strong as the name: `room` and `door` are public hashes, so somebody can try names on their own computer, as fast as it goes, and a short or common name falls within seconds. Random codes of 12 or more letters and digits hold. The matches of a room are as public as all others, for everybody who has the id.
 
@@ -112,6 +116,8 @@ A store belongs to one fighter. It keeps one key for all matches, so two tabs of
 
 ## The web side
 
+`src/web/arena` is the 3D fight, `play` the deck builder, `rulebook` the names, icons, drawings and rule cards that both use, and `figure` the stickman. Archived matches from older rules keep their numbers in `old-rules`; `arena/old` is the only code that knows about them, and `adapt(match)` its one door. `node tests/web/arena/compare.mjs` plays two versions of the arena side by side and reports every difference in the picture, the page and the sound: use it before a cleanup.
+
 `src/web/main.js` starts the lobby or a match. The two halves meet here:
 
 - `arena(id, { source, me })` (`src/web/arena/index.js`) draws a match and follows it by itself. `me` is the seat of this visitor or null. A player who comes back to a live match has seen its rounds, so the arena stands by for the next one. It returns `{ preview(round), stopPreview(), skip(), onPhase(callback), state() }`.
@@ -119,23 +125,27 @@ A store belongs to one fighter. It keeps one key for all matches, so two tabs of
   - `skip` ends the round that is playing, picture and sound, and stands by for the next one. For a match that is done it goes to the finale. During a preview it does nothing.
   - `onPhase` calls back with every new phase of the match, never of a preview: `missing`, `wait` (every round so far was shown), `intro`, `route` (the sparks run), `beat` (the blow), `outro` (the result), `end` (the finale).
   - `state()` is `{ phase, round, beat, preview, paused }`, with `round` and `beat` counted from 1.
-- `createBuilder({ el, me, player, onPreview })` (`src/web/play/builder.js`) shows the boards and the hand of the visitor when `update(match)` says that they owe cards.
+- `createBuilder({ el, me, player, onPreview, memory, now, onAgain })` (`src/web/play/builder.js`) shows the boards and the hand of the visitor when `update(match)` says that they owe cards. `me` is their seat.
+  - `player` needs `lock`, `quit` and `cancel`.
+  - `memory` keeps drafts for a closed tab: `read(key)`, `write(key, value)` and `drop(key)`, none of them async.
+  - `now()` is the clock of the match: `ledger.now`, or `Date.now` in practice.
+  - `onPreview(round)` asks the arena to show a simulated round, or null when it is out of date. `onAgain()` starts the next fight.
 
 ## Addresses
 
-| | |
-| --- | --- |
-| `/`, `/m/<id>` | the page (`spa`) |
-| `/llms.txt`, `/prompt.txt` | for agents |
-| `/cheese.mjs` | the player for agents: one file, no dependencies, a module and a command |
-| `/rules/<version>.json` | rules, also of older versions, to explain old matches |
-| `/matches/index.json`, `/matches/<id>.json` | the archive |
+|                                             |                                                                          |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| `/`, `/m/<id>`                              | the page (`spa`)                                                         |
+| `/llms.txt`, `/prompt.txt`                  | for agents                                                               |
+| `/cheese.mjs`                               | the player for agents: one file, no dependencies, a module and a command |
+| `/rules/<version>.json`                     | rules, also of older versions, to explain old matches                    |
+| `/matches/index.json`, `/matches/<id>.json` | the archive                                                              |
 
 ## Champions and names
 
 The champions are a friendly table and never proof of anything. Keys are free, so one person can hold two and win against themselves. `tools/archive.mjs` counts only matches with at least three fought rounds, which makes that slower, not impossible. It tells fighters apart by key, and by name only in matches from before the keys. Two people may use the same name.
 
-`isName` and `cleanName` allow letters of every script, but no invisible characters, no double spaces and nothing that looks like House Rat. Names that imitate other players are possible.
+`isName` and `cleanName` allow letters of every script, but no invisible characters, no double spaces and nothing that looks like House Rat. If both fighters of a match have the same name, or names that look the same, `replay` shows the second one with ` II`. Names that imitate players of other matches are possible.
 
 ## The archive
 

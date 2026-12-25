@@ -1,16 +1,9 @@
 /* Phones: the stage fills the screen, the boards slide in over it from their fighter's side, rule cards come up from the bottom */
-.phone:has(#arena:not([hidden])) .wrap > header {
-  margin-bottom: 8px;
-}
 .phone:has(#arena:not([hidden])) .wrap > header nav {
   display: none;
 }
-.phone:has(#arena:not([hidden])) .wrap {
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
-}
 .phone #stage {
   aspect-ratio: auto;
-  height: max(340px, calc(100dvh - 262px));
   max-height: none;
   touch-action: pan-y;
   user-select: none;
@@ -48,7 +41,6 @@
 .phone #stage.wing #cap,
 .phone #stage.wing #deal,
 .phone #stage.wing #pops,
-.phone #stage.wing #tap,
 .phone #stage.wing .say,
 .phone #stage.wing .wd {
   visibility: hidden;
@@ -97,9 +89,14 @@
   bottom: 10px;
 }
 .phone #deal .cd {
-  width: calc(25% - 5px);
+  flex: 1 1 0;
   min-width: 0;
   max-width: 130px;
+}
+/* The new gate speaks in words, so it takes the room of the moves beside it. */
+.phone #deal .gate {
+  flex: 1.9 1 0;
+  max-width: 270px;
 }
 .phone #deal .cd > svg {
   height: 56px;
@@ -108,6 +105,7 @@
   padding: 2px 4px;
   font-size: 10.5px;
 }
+.phone #deal .if,
 .phone #deal .gn,
 .phone #deal footer u {
   display: none;
@@ -256,18 +254,13 @@
   color: #cfc6e6;
   border: 0;
   box-shadow: none;
-  height: 38px;
   padding: 0 10px;
-  font-size: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
   min-width: 0;
   border-bottom: 3px solid #0000;
-}
-.phone #views button:active {
-  transform: none;
 }
 .phone #views span {
   overflow: hidden;
@@ -300,19 +293,7 @@
   display: none;
 }
 .phone #ctl .row {
-  flex-wrap: wrap;
   justify-content: space-between;
-}
-.phone #ctl .grp:has(#jump) {
-  order: 9;
-  flex-basis: 100%;
-}
-.phone #jump {
-  display: flex;
-  width: 100%;
-}
-.phone #jump button {
-  flex: 1;
 }
 .phone #spd button:not(.on) {
   display: none;
@@ -357,10 +338,7 @@
   display: grid;
   place-items: center;
   margin-left: auto;
-  width: 42px;
-  height: 38px;
   padding: 0;
-  font-size: 24px;
   line-height: 1;
   box-shadow: none;
   flex: none;
@@ -387,12 +365,25 @@
     display: none;
   }
   .phone .cs .next,
+  .phone #stage:not(.result) .cs .combo,
   .phone .cs .stats,
   .phone .cs .if {
     display: none;
   }
   .phone .cs .play {
     width: 92px;
+  }
+  .phone #stage:not(.result) .cs .play {
+    display: none;
+  }
+  .phone #deal .gate {
+    max-width: 400px;
+  }
+  .phone #deal .cd > svg {
+    height: 36px;
+  }
+  .phone #deal footer {
+    display: none;
   }
   .phone .cs .cd.show > svg {
     height: 44px;
@@ -428,9 +419,6 @@
   }
 }
 @media (max-width: 800px) {
-  nav .btn .ic {
-    display: none;
-  }
   .lg {
     grid-template-columns: 34px minmax(0, 1fr);
     gap: 4px 8px;
@@ -450,24 +438,11 @@
   #log {
     padding: 10px;
   }
-  .send,
-  .cols,
   .decks {
     grid-template-columns: 1fr;
   }
-  .wrap {
-    padding: 12px;
-  }
-  .bar,
   #jump {
     gap: 5px;
-  }
-  .bar button {
-    padding: 5px 8px;
-    font-size: 14px;
-  }
-  .bar .sp {
-    display: none;
   }
   #ctl .sp,
   .keys,
@@ -539,7 +514,7 @@
     display: none;
   }
   .cs {
-    width: 49% !important;
+    width: calc(50% - 9px) !important;
   }
   .cs .next {
     font-size: 10px;
@@ -547,7 +522,7 @@
     line-height: 1.25;
   }
   .cs .play:has(.gate) {
-    width: min(100%, 150px) !important;
+    width: min(100%, 176px) !important;
   }
   .cs .cd.gate header i {
     display: block !important;
@@ -592,20 +567,8 @@
     grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
     max-height: 360px;
   }
-  #tap {
-    bottom: auto;
-    top: 40%;
-  }
   .decks > * {
     min-width: 0;
-  }
-  header .btn {
-    font-size: 13px;
-    padding: 5px 9px;
-    white-space: nowrap;
-  }
-  .logo {
-    font-size: 19px;
   }
   #hud .mid {
     grid-column: 1/3;
@@ -616,6 +579,31 @@
     gap: 9px;
   }
 }
+
+/* Low screens: a gate needs the height, and what comes next is on the boards as well */
+@media (max-height: 800px) {
+  .cs:has(.gate) .next {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  #deal .if,
+  .phone .cs .next,
+  .phone #msg.top,
+  .phone #stage:not(.result) .cs .combo {
+    display: none;
+  }
+}
+@media (max-height: 700px) {
+  .cs .gate .br:not(.take) {
+    display: none;
+  }
+}
+.cs .gate .ts {
+  flex-wrap: wrap;
+  white-space: normal;
+}
+
 /* Touch: nothing you press is smaller than a fingertip, everything answers at once, and all of it fits on the screen */
 .phone:has(#arena:not([hidden])) .wrap {
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));

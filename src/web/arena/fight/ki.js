@@ -4,7 +4,7 @@ import { additive } from '../lib/materials.js'
 import { TAU, V3, clamp, easeOut, hot, lerp, random } from '../lib/math.js'
 import { GOLD, SIDES, TILE, TOUCH, calm, otherSide } from '../lib/ring.js'
 import { NOISE, clockU } from '../lib/shaders.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 const FLIGHT_TIME = sec(0.26) // of a thrown wedge
 

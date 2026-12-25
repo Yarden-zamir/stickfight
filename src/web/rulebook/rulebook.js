@@ -1,156 +1,147 @@
-import { FIELD, FLAG, SIGN, holds, num, parse, sentence } from './conditions.js'
-import { GLOSSARY, NONE, cardOf, link } from './glossary.js'
+import { rules as rulesOfToday } from '../../engine/index.js'
+import { art } from './art.js'
+import { FIELD, createConditions } from './conditions.js'
+import { GLOSSARY, cardOf, createLinker } from './glossary.js'
 import { icon } from './icons.js'
 import { KIND, esc, title } from './names.js'
 
+/** What a rulebook can say differently, for matches with older rules. See arena/old/rules.js. */
+const TODAY = {
+  glossary: {}, // cards instead of those of today
+  terms: [], // more words that have a card
+  names: {}, // what the damage calculation calls things
+  playedLike: {}, // moves without a card of their own
+  badge: () => '', // on the header of a move card
+  statsBefore: () => '',
+  statsAfter: () => '',
+  startNote: () => '',
+}
+
+const stat = (key, value, label) =>
+  `<span class="st" data-t="${key}" aria-label="${label}">${icon(key)}<b>${value}</b></span>`
+
+/** Three bars, one per height: lit where an attack hits, blue where a guard holds. */
+function heights({ hits, guards }) {
+  const at = hits || guards
+  const bar = (height, i) =>
+    `<rect x="1" y="${1 + i * 8}" width="18" height="6" rx="1" ${at.includes(height) ? `class="${hits ? 'on' : 'on gd'}"` : ''}/>`
+  return `<span class="st" data-t="height" aria-label="${hits ? 'hits' : 'guards'} ${at.join(', ')}"><svg class="ic hts" viewBox="0 0 20 24">${['high', 'mid', 'low'].map(bar).join('')}</svg></span>`
+}
+
+/** A move as a small picture. */
+function chip(move) {
+  if (move === 'stunned') return `<span class="mvi" data-t="stunned">${icon('stunned')}</span>`
+  if (move === 'none') return '<span class="lit">nothing</span>'
+  return `<span class="mvi k-${KIND[move] || 'move'}" data-t="move:${move}" aria-label="${title(move)}">${art(move)}</span>`
+}
+
 /**
  * Explains the game on screen with the numbers of the engine, so a rule card can never disagree with a fight.
- * rules: today's rules. before(version): the rules of older matches. art(move): its picture. names(side): both fighters.
+ * names(side): how to call the fighter of that side and the rival.
  */
-export function makeRules({ rules, before, art = () => '', names = () => ['this fighter', 'the rival'] }) {
-  let R = null
-  let base = null
-  const newest = Promise.resolve(rules).then(r => (R = base = r))
+export function createRulebook({ names }) {
+  let rules, dialect, conditions, link
 
-  /** An older match is explained with the rules it was fought with: 1 is from before the three heights, 2 still had stamina. */
-  const use = async (start, old, version = 1) => {
-    base = await (version < 3 && before ? before(version) : newest)
-    const all = old ? { ...base, patience: 2, meltdown: { ...base.meltdown, patience: 0 } } : base
-    R = start
-      ? {
-          ...all,
-          scrap_stamina: start.stamina,
-          moves: {
-            ...base.moves,
-            scrap: {
-              ...base.moves.scrap,
-              dmg: start.dmg,
-              text: base.moves.scrap.text.replace(
-                / If it lands:.*/,
-                start.stamina ? ` If it lands: +${start.stamina} stamina.` : '',
-              ),
-            },
-          },
-        }
-      : all
+  /** The rules to explain a match with. */
+  function use(theRules = rulesOfToday(), theDialect = {}) {
+    rules = theRules
+    dialect = { ...TODAY, ...theDialect, fields: { ...FIELD, ...theDialect.fields } }
+    conditions = createConditions({ chip, parse: dialect.parse, fields: dialect.fields })
+    link = createLinker(dialect.terms)
   }
-  /** A move as a small picture. */
-  const chip = m =>
-    m === 'stunned'
-      ? `<span class="mvi" data-t="stunned">${icon('stunned')}</span>`
-      : m === 'none'
-        ? '<span class="lit">nothing</span>'
-        : `<span class="mvi k-${KIND[m] || 'move'}" data-t="move:${m}" aria-label="${title(m)}">${art(m) || esc(title(m))}</span>`
-  const value = (f, v) => (/_last$/.test(f) ? chip(v) : `<b>${esc(num(f, v))}</b>`)
-  const operand = (f, now) => {
-    const [ic, who] = FIELD[f]
-    return `<span class="opd ${who}" data-t="f:${f}">${f === 'hp_lead' ? `${icon('hp')}<em>−</em><span class="opd foe">${icon('hp')}</span>` : icon(ic)}${now === undefined || FLAG(f) ? '' : `<small>${/_last$/.test(f) ? esc(title(String(now))) : esc(num(f, now))}</small>`}</span>`
-  }
-  function test(t, saw) {
-    if (t.raw) return `<span class="ts"><b>${esc(t.raw)}</b></span>`
-    const ok = holds(t, saw)
-    const cls = ok === undefined ? '' : ok ? 'ok' : 'no'
-    if (FLAG(t.f))
-      return `<span class="ts ${cls}">${(t.op === '!=') === (t.v[0].toLowerCase() === 'true') ? '<b class="not">not</b>' : ''}${operand(t.f)}</span>`
-    return `<span class="ts ${cls}">${operand(t.f, saw?.[t.f])}<b class="sg">${SIGN[t.op]}</b>${t.v.map(v => (FIELD[v] ? operand(v, saw?.[v]) : value(t.f, v))).join('<em>/</em>')}</span>`
-  }
-  /** A condition as icons. With saw, the values the gate saw stand next to their icons, and every test says whether it held. */
-  const cond = (s, saw) =>
-    `<span class="cond" data-t="test" data-x="${esc(s)}" aria-label="${esc(sentence(s, ['me', 'the rival']))}">${parse(
-      s,
-    )
-      .map(
-        p =>
-          `<span class="all">${p.map((t, i) => (i ? `<span class="with"><b class="and">+</b>${test(t, saw)}</span>` : test(t, saw))).join('')}</span>`,
-      )
-      .join('<b class="or">or</b>')}</span>`
+  use()
 
-  const stat = (k, v, label) => `<span class="st" data-t="${k}" aria-label="${label}">${icon(k)}<b>${v}</b></span>`
-  /** Three bars, one per height: lit where an attack hits, blue where a guard holds. */
-  const heights = x => {
-    const at = x.hits || x.guards
-    return `<span class="st" data-t="height" aria-label="${x.hits ? 'hits' : 'guards'} ${at.join(', ')}"><svg class="ic hts" viewBox="0 0 20 24">${['high', 'mid', 'low'].map((h, i) => `<rect x="1" y="${1 + i * 8}" width="18" height="6" rx="1" ${at.includes(h) ? `class="${x.hits ? 'on' : 'on gd'}"` : ''}/>`).join('')}</svg></span>`
+  /** Numbers of a move as icons: damage, range, speed and so on. all: also those that need no place on a small card. */
+  function stats(move, all) {
+    const rule = rules.moves[move]
+    if (!rule) return ''
+    const { dmg, range, speed, hits, guards, push, stun, kind, step, uses, text } = rule
+    const list = [dialect.statsBefore(move, rules, all)]
+    const add = (...what) => list.push(stat(...what))
+    if (dmg) add('damage', dmg, 'damage')
+    if (move !== 'scrap' || all) {
+      if (range) add('range', range > 11 ? '∞' : range, 'range')
+      if (speed !== undefined) add('speed', speed, 'speed')
+      if (hits || guards) list.push(heights(rule))
+      if (all && push) add('push', push, 'push')
+      if (stun) add('stunned', '', 'knocks down')
+      if (!dmg && kind === 'guard') list.push(stat('shield', '', 'guard').replace('data-t="shield"', 'data-t="guard"'))
+      if (move === 'charge') add('power', '+' + rules.power.charge, 'power')
+      if (move === 'nibble') add('hp', '+' + (/heal (\d+)/.exec(text)?.[1] || ''), 'health') // the rules say it in words only
+      if (move === 'fly') add('air', '', 'flying')
+      if (move === 'dash') add('distance', '−' + step, 'distance')
+      if (move === 'sidestep') add('lane', '±1', 'lane')
+      if (uses && all) add('uses', uses + '×', 'uses')
+    }
+    list.push(dialect.statsAfter(move, rules))
+    return `<span class="stats">${list.join('')}</span>`
   }
-  /** Numbers of a move as icons: damage, range, speed and so on. */
-  function stats(m, all) {
-    const x = R?.moves[m]
-    if (!x) return ''
-    if (m === 'scrap' && !all)
-      return `<span class="stats">${stat('damage', x.dmg, 'damage')}${R.scrap_stamina ? stat('stamina', '+' + R.scrap_stamina, 'stamina when it lands') : ''}</span>`
-    const s = []
-    if (all && x.cost != null && m !== 'scrap') s.push(stat('stamina', x.cost, 'cost'))
-    if (x.dmg) s.push(stat('damage', x.dmg, 'damage'))
-    if (x.range) s.push(stat('range', x.range > 11 ? '∞' : x.range, 'range'))
-    if (x.speed !== undefined) s.push(stat('speed', x.speed, 'speed'))
-    if (x.hits || x.guards) s.push(heights(x))
-    if (all && x.push) s.push(stat('push', x.push, 'push'))
-    if (x.stun) s.push(stat('stunned', '', 'knocks down'))
-    if (!x.dmg && x.kind === 'guard') s.push(stat('shield', '', 'guard').replace('data-t="shield"', 'data-t="guard"'))
-    if (m === 'scrap' && R.scrap_stamina) s.push(stat('stamina', '+' + R.scrap_stamina, 'stamina when it lands'))
-    if (m === 'charge')
-      s.push(
-        stat('power', '+' + (R.power.charge || 1), 'power'),
-        ...(R.version ? [] : [stat('stamina', '+3', 'stamina')]),
-      )
-    if (m === 'nibble') s.push(stat('hp', '+' + (/heal (\d+)/.exec(x.text)?.[1] || ''), 'health'))
-    if (m === 'fly') s.push(stat('air', '', 'flying'))
-    if (m === 'dash') s.push(stat('distance', '−' + x.step, 'distance'))
-    if (m === 'sidestep') s.push(stat('lane', '±1', 'lane'))
-    if (x.uses && all) s.push(stat('uses', x.uses + '×', 'uses'))
-    return `<span class="stats">${s.join('')}</span>`
-  }
-  const moveCard = m => ({
-    art: art(m === 'stunned' ? 'kneel' : m),
-    kind: KIND[m],
-    title: title(m),
-    html: `${stats(m, true)}<p>${link(R?.moves[m]?.text || '', 'move:' + m)}</p>`,
+
+  const moveCard = move => ({
+    art: art(move === 'stunned' ? 'kneel' : move),
+    kind: KIND[move],
+    title: title(move),
+    html: `${stats(move, true)}<p>${link(rules.moves[move]?.text || '', 'move:' + move)}</p>`,
   })
-  /** The card behind a data-t key. d is the dataset of the element that asked. */
-  function explain(key, d, side) {
-    if (key.startsWith('move:')) {
-      const m = key.slice(5)
-      return m === 'stunned' ? explain('stunned', d, side) : moveCard(m === 'rest' || m === 'retreat' ? 'charge' : m)
-    }
-    if (key === 'start') {
-      const c = moveCard('scrap')
-      const [, , text] = GLOSSARY.start(R || NONE)
-      return {
-        ...c,
-        title: 'START',
-        html: `<p>${link(text, 'start')}</p><p class="two">${icon('damage')} <b>${R?.moves.scrap.dmg}</b> damage${R?.scrap_stamina ? `${icon('stamina')} <b>+${R.scrap_stamina}</b> if it lands` : ''}</p>`,
-      }
-    }
-    if (key === 'test') {
-      const s = sentence(d.x, names(side))
-      return {
-        icon: 'gate',
-        title: 'Condition',
-        html: `<div class="big">${cond(d.x)}</div><p>True when ${link(s, '')}.</p><p class="why">Filled icons are ${esc(names(side)[0])}, outlined icons are ${esc(names(side)[1])}. A plus means both must be true.</p>`,
-      }
-    }
-    const f = key.startsWith('f:') ? key.slice(2) : null
-    const k = f ? cardOf(f) : key
-    const g = GLOSSARY[k]
-    if (!g) return null
-    const [ic, name, text] = g(R || NONE)
-    const who = f && FIELD[f][1]
+
+  const lookUp = key => (dialect.glossary[key] ?? GLOSSARY[key])?.(rules)
+
+  function startCard() {
+    const [, , text] = lookUp('start')
+    const damage = `${icon('damage')} <b>${rules.moves.scrap.dmg}</b> damage`
+    const html = `<p>${link(text, 'start')}</p><p class="two">${damage}${dialect.startNote(rules)}</p>`
+    return { ...moveCard('scrap'), title: 'START', html }
+  }
+
+  function testCard(text, side) {
+    const [me, rival] = names(side)
     return {
-      icon: ic,
-      who,
-      title: who && k !== 'lead' ? `${names(side)[who === 'me' ? 0 : 1]}: ${name.toLowerCase()}` : name,
-      html: `<p>${link(text, k)}</p>`,
+      icon: 'gate',
+      title: 'Condition',
+      html: `<div class="big">${conditions.draw(text)}</div><p>True when ${link(conditions.sentence(text, [me, rival]), '')}.</p><p class="why">Filled icons are ${esc(me)}, outlined icons are ${esc(rival)}. A plus means both must be true.</p>`,
     }
   }
+
+  /** A field of a condition, or one of the values around a fighter: the card of its rule, with the name of its owner. */
+  function fieldCard(field, side) {
+    if (!dialect.fields[field]) return null
+    const [symbol, who] = dialect.fields[field]
+    const key = cardOf(field, symbol)
+    const [, name] = lookUp(key)
+    const card = { ...wordCard(key), who }
+    if (who && key !== 'lead') card.title = `${names(side)[who === 'me' ? 0 : 1]}: ${name.toLowerCase()}`
+    return card
+  }
+
+  function wordCard(key) {
+    const entry = lookUp(key)
+    if (!entry) return null
+    const [symbol, name, text] = entry
+    return { icon: symbol, title: name, html: `<p>${link(text, key)}</p>` }
+  }
+
+  /** The card behind a data-t key. data is the dataset of the element that asked. */
+  function explain(key, data, side) {
+    const [kind, name] = key.split(':')
+    if (kind === 'move') return name === 'stunned' ? wordCard('stunned') : moveCard(dialect.playedLike[name] ?? name)
+    if (kind === 'f') return fieldCard(name, side)
+    if (key === 'start') return startCard()
+    return key === 'test' ? testCard(data.x, side) : wordCard(key)
+  }
+
   return {
     use,
-    cond,
     stats,
-    link,
     explain,
     moveCard,
-    sentence,
-    get data() {
-      return R
+    link: (...args) => link(...args),
+    drawCondition: (...args) => conditions.draw(...args),
+    sayCondition: (...args) => conditions.sentence(...args),
+    badge: move => dialect.badge(move, rules),
+    /** What the damage calculation calls something. */
+    nameOf: key => dialect.names[key] ?? lookUp(key)[1],
+    get rules() {
+      return rules
     },
   }
 }

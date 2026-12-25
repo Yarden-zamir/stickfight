@@ -1,8 +1,9 @@
+import { BEATS, isMeltdown, isOvertime } from '../../engine/index.js'
 import { SPAN, compose, dice } from './fight/score.js'
-import { poseAngles } from './fighters/poses.js'
+import { poseAngles } from '../figure/poses.js'
 import { $ } from './lib/dom.js'
 import { V3 } from './lib/math.js'
-import { GOLD, PACE, SIDES, calm, tileX } from './lib/ring.js'
+import { GOLD, PACE, SIDES, calm, startOf, tileX } from './lib/ring.js'
 
 /** The order of a fight: a round begins, beat follows beat, a result, the finale. */
 export function createRounds({
@@ -14,7 +15,7 @@ export function createRounds({
   effects,
   sparkles,
   finale,
-  cards,
+  old,
   boards,
   sparkRun,
   moods,
@@ -24,10 +25,10 @@ export function createRounds({
   director,
   paths,
   surroundings,
+  signs,
 }) {
   const { setScene, setFinaleScene } = stage
-  const { rulebook } = cards
-  const { dealBoards, markCard, showBestCards } = boards
+  const { dealBoards, clearCard, showBestCards } = boards
   const { sendSparks, holdSparks, showPlayed } = sparkRun
   const { markTabs } = track
 
@@ -40,7 +41,7 @@ export function createRounds({
     $('count').className = ''
     surroundings.drainFlood()
     show.timers = []
-    show.caption = []
+    show.tell([])
     effects.clearEffects()
     feel.shake = feel.flash = feel.negative = feel.punch = feel.speedLines = feel.freeze = 0
     feel.kick.set(0, 0, 0)
@@ -105,12 +106,11 @@ export function createRounds({
     finale.showFinale(false)
     const round = show.match.rounds[roundIndex]
     for (const side of SIDES) {
-      resetFighter(side, side === 'a' ? 4 : 8)
+      resetFighter(side, startOf(side))
       Object.assign(fighters[side], {
         hp: 100,
-        stamina: rulebook.data?.version ? null : 4,
-        power: round.beats[0]?.[side].power == null ? 0 : roundIndex,
-        hasPower: round.beats[0]?.[side].power != null,
+        last: null, // the last beat that is over, as it was for this fighter
+        power: show.hasPower ? roundIndex : 0,
       })
       if (round.taunts[side]) show.taunts.push({ s: side, text: round.taunts[side] })
     }
@@ -145,8 +145,8 @@ export function createRounds({
     const round = show.round
     show.phase = 'outro'
     show.beatSeconds = 1
-    markCard('a')
-    markCard('b')
+    clearCard('a')
+    clearCard('b')
     showBestCards(round)
     show.finished[show.roundIndex] = 1
     markTabs()
@@ -179,12 +179,13 @@ export function createRounds({
       sound.heat(0)
       return 0
     }
-    const over = n > 16
-    const left = 17 - n
-    const first = n === 13 || n === 17
+    const over = isOvertime(n)
+    const left = BEATS + 1 - n
+    const first = !(over ? isOvertime(n - 1) : isMeltdown(n - 1))
+    const about = banner => (first && signs.word(banner) ? `<i>${signs.word(banner)}</i>` : '')
     $('count').innerHTML = over
-      ? `<small>${first ? 'Nobody fell' : 'Still standing'}</small><b class="ot">OVERTIME</b>`
-      : `<small>${first ? 'MELTDOWN' : left === 1 ? 'Last beat' : 'Finish it'}</small><b>${left}</b>`
+      ? `<small>${first ? 'Nobody fell' : 'Still standing'}</small><b class="ot">OVERTIME</b>${about('overtime')}`
+      : `<small>${first ? 'MELTDOWN' : left === 1 ? 'Last beat' : 'Finish it'}</small><b>${left}</b>${about('meltdown')}`
     const wait = show.paused ? 0 : sound.strike(over ? 5 : 5 - left, first)
     const later = wait * show.speed * PACE // the number appears on the strike
     $('count').className = ''
@@ -213,6 +214,7 @@ export function createRounds({
     show.beatSeconds = SPAN
     show.watched[show.roundIndex] = Math.max(show.watched[show.roundIndex] ?? -1, show.beatIndex - 1)
     if (show.boards) showPlayed()
+    else for (const side of SIDES) old.playCard(side, beat[side])
     show.score = compose(beat, [show.match.match, show.roundIndex, show.beatIndex].join())
     for (const side of SIDES) {
       Object.assign(fighters[side], {
@@ -231,12 +233,10 @@ export function createRounds({
         pains: show.score.list.filter(c => c.to === side),
         hitTime: show.score.at[side] ?? 0.3,
       })
-      markCard(side, beat[side])
     }
     paths.planPaths()
     show.lastBlow = round.ko && show.beatIndex === round.beats.length - 1
     director.planShots()
-    if (SIDES.some(side => beat[side].via === 'then')) sound.play('chain')
   }
 
   function beginFinale() {
@@ -246,8 +246,8 @@ export function createRounds({
     clearScene()
     setFinaleScene()
     finale.showFinale(true)
-    markCard('a')
-    markCard('b')
+    clearCard('a')
+    clearCard('b')
     markTabs()
     sound.music(0)
     sound.play('dragon')

@@ -2,7 +2,7 @@ import { toon, glow } from '../../lib/materials.js'
 import { hot, seeded } from '../../lib/math.js'
 import { NOISE, VUV, clockU } from '../../lib/shaders.js'
 import { SIDES3, ridge } from './kit.js'
-import * as THREE from '../../vendor/three.js'
+import * as THREE from 'three'
 
 /** Dojo: covered galleries with cushions, a red sun and a waterfall at dawn. */
 export const dojo = {

@@ -6,18 +6,14 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { ARCHIVE, freeze, indexOf, readArchive } from '../../tools/archive.mjs'
+import { freeze, indexOf, readArchive } from '../../tools/archive.mjs'
 import { createLedger } from '../../src/game/ledger.js'
 import { createPlayer } from '../../src/game/player.js'
 import { createIdentity, sign } from '../../src/game/protocol.js'
 import { VERSION } from '../../src/engine/index.js'
-import { startSite } from './site.js'
+import { startSite } from '../site.js'
 
 const matches = await readArchive()
-
-test('the index belongs to the files', async () => {
-  assert.deepEqual(JSON.parse(await readFile(`${ARCHIVE}index.json`, 'utf8')), indexOf(matches))
-})
 
 test('the archive holds the old matches and the demos, and nothing private', () => {
   const index = indexOf(matches)

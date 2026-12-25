@@ -89,7 +89,7 @@ test('names, colors, rooms', () => {
   for (const name of ['Mouse Rat', 'House Cat', 'Ратмир', 'Ann Lee']) assert.ok(protocol.isName(name), name)
   assert.equal(protocol.cleanName('  Ann\u200b \u3164  Lee '), 'Ann Lee')
   assert.equal(protocol.cleanTaunt('ㅤ<img src=x>\n\u202e  hey\u2066 '), 'img srcx hey')
-  assert.equal(protocol.cleanColor('#123456'), '#418cd7') // as the Python server did
+  assert.equal(protocol.cleanColor('#123456'), '#418cd7')
   assert.equal(protocol.cleanColor('#000000'), '#cb4d4d')
   for (const color of [null, 'red', '#12345', {}, 'x'.repeat(9999)])
     assert.match(protocol.cleanColor(color), /^#[0-9a-f]{6}$/)
@@ -362,6 +362,21 @@ test('seats: a second join, the same key twice and a forged open change nothing'
   )
   const m = replay(kept, { now: g.time })
   assert.deepEqual([m.a.name, m.b.key, m.status], ['Ann', bob.key, 'live'])
+})
+
+test('two fighters with the same name can be told apart', () => {
+  const names = (a, b) => {
+    const m = game().open({ name: a }).join({ name: b }).state()
+    return [m.a.name, m.b.name]
+  }
+  assert.deepEqual(names('Brie', 'Brie'), ['Brie', 'Brie II'])
+  assert.deepEqual(names('Brie Larceny', 'bRİe_Larceny'.normalize('NFC')), ['Brie Larceny', 'bRİe_Larceny II'])
+  assert.deepEqual(names('Brie', 'Bri\u0435'), ['Brie', 'Bri\u0435 II'])
+  assert.deepEqual(names('Brie', 'Brie II'), ['Brie', 'Brie II'])
+  assert.deepEqual(names('Brie II', 'Brie II'), ['Brie II', 'Brie II II'])
+  assert.deepEqual(names('', null), ['Nameless', 'Nameless II'])
+  const long = 'A very long name indeed!'.replace('!', 'x')
+  assert.ok(names(long, long)[1].endsWith(' II') && names(long, long)[1].length <= 24)
 })
 
 test('a seat signs only its own moves: nobody seats a rival, and no later row changes the past', async () => {

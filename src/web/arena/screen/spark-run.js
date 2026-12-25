@@ -1,4 +1,4 @@
-import { title } from '../../rules.js'
+import { title } from '../../rulebook/index.js'
 import { esc } from '../lib/dom.js'
 import { clamp } from '../lib/math.js'
 import { SIDES } from '../lib/ring.js'
@@ -102,7 +102,7 @@ export function createSparkRun({ show, fighters, cards, boards, texts, sound }) 
     if (point.start) pipes.add('s')
     if (point.card != null) {
       const c = show.round.decks[side][point.card]
-      const why = point.why ? `<div class="combo n">${esc(point.why.replace(/, had.*/, ''))}</div>` : ''
+      const why = point.why ? `<div class="combo n">${esc(point.why)}</div>` : ''
       lit.set(point.card, point)
       playSlot(side).innerHTML = why + card(c, point.card, 'show', c.if ? point.exit : null, point.saw)
       if (c.if) sound.play('gate', point.exit === 'else' ? 0 : point.exit + 1)

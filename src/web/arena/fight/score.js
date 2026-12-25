@@ -3,6 +3,8 @@
 // Bodies, numbers, health bars, sound and camera all follow the score, so nothing can happen before it is seen.
 // Pure and seeded: the same beat always gives the same score.
 
+import { isMelee, otherSeat as rivalOf } from '../../../engine/index.js'
+
 /** Seconds of the fight's own clock in one unit of beat time. */
 export const SPAN = 1.35
 export const sec = seconds => seconds / SPAN
@@ -10,7 +12,7 @@ export const sec = seconds => seconds / SPAN
 const START = 0.3 // the first contact
 const BIG = 18 // damage that throws people
 const LAND = 0.37 // flight time of a throw
-const SPLAT = 5 // damage of the wall, which the engine counts into the blow
+const SPLAT = 5 // damage of the wall in matches with the first rules, where it is part of the blow
 const SPEED = {
   jab: 5,
   sweep: 4,
@@ -22,10 +24,8 @@ const SPEED = {
   scrap: 1,
   fondue: 0,
 }
-const MELEE = ['scrap', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab']
 const KINDS = { hit: 'hit', blocked: 'block', parried: 'caught' }
 const SEATS = ['a', 'b']
-const rivalOf = seat => (seat === 'a' ? 'b' : 'a')
 
 /** A small random source. The same key always gives the same numbers. */
 export function dice(...key) {
@@ -184,7 +184,7 @@ function addAttack(list, { beat, by, start, soft, roll }) {
   const shares = plan.map(([, , , share]) => share).concat(slam ? [7] : [])
   const parts = total > 0 ? split(total, shares) : []
   let blows = plan
-  if (result === 'parried' && MELEE.includes(move)) blows = plan.slice(0, 1)
+  if (result === 'parried' && isMelee(move)) blows = plan.slice(0, 1)
   else if (parts.length) blows = plan.slice(Math.min(shares.length - parts.length, plan.length - 1))
   const throws = hits && !soft && ((dmg >= BIG && move !== 'fondue') || move === 'grab' || !!beat[to].splat)
   const tempo = 0.92 + roll() * 0.16

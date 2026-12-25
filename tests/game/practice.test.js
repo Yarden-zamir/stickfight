@@ -6,7 +6,7 @@ import { createPlayer } from '../../src/game/player.js'
 import { createPractice } from '../../src/game/practice.js'
 import { report } from '../../src/game/report.js'
 import { openSource } from '../../src/game/source.js'
-import { createSite, memoryStore } from './site.js'
+import { createSite, memoryStore } from '../site.js'
 
 const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
 
@@ -45,8 +45,8 @@ test('practice: refusals, quit, watch, and only the last matches are kept', asyn
   assert.equal(store.entries.size, 11)
 })
 
-test('report: the same words as the Python server', () => {
-  for (const { seat, round, want } of JSON.parse(readFileSync(new URL('reports.json', import.meta.url)))) {
+test('report: the recorded words', () => {
+  for (const { seat, round, want } of JSON.parse(readFileSync(new URL('../golden/reports.json', import.meta.url)))) {
     const { beats } = runRound(round.decks.a, round.decks.b, round.round, { explain: true })
     assert.deepEqual(report({ rounds: [{ ...round, beats }] }, seat), want)
   }

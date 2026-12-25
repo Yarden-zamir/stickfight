@@ -14,11 +14,17 @@ export function simulate(mine, theirs, round = 1) {
     ko,
     your_hp: hp[0],
     opponent_hp: hp[1],
-    beats: beats.map(({ a, b, ...when }) => ({ ...when, you: byCell(you, a), opponent: byCell(opponent, b) })),
+    beats: beats.map(beat => {
+      const { a, b, ...when } = withCells(beat, you, opponent)
+      return { ...when, you: a, opponent: b }
+    }),
   }
 }
 
-function byCell(cards, { card, path, ...event }) {
+/** A beat for people and agents: it names the cells of the cards instead of their numbers on the two boards. */
+export const withCells = (beat, boardA, boardB) => ({ ...beat, a: byCell(boardA, beat.a), b: byCell(boardB, beat.b) })
+
+function byCell(cards, { card, path = [], could, ...event }) {
   return { ...event, at_cell: card === null ? null : cards[card].at, path: path.map(stop => stopByCell(cards, stop)) }
 }
 

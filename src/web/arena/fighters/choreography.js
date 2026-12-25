@@ -32,7 +32,7 @@ export function createChoreography({ show, travels }) {
     if (phase === 'outro') return afterRound(fighter) ?? rest
     if (phase !== 'beat' || !event) return rest
     if (fighter.hit && !stillStriking(fighter)) return takeHit(fighter) ?? rest
-    return (isMelee(event) ? strike(fighter) : MOVES[event.move]?.(fighter)) ?? rest
+    return (isMelee(event.move) ? strike(fighter) : MOVES[event.move]?.(fighter)) ?? rest
   }
 
   /** Knocked down on the beat before: this one goes into getting up. */
@@ -131,9 +131,7 @@ export function createChoreography({ show, travels }) {
     dash: () => inTurn(0.1, ['fly0', 0.08, 'snap', 0], 0.1 + sec(0.2), ['dash', 0.05, 'snap', 0]),
     sidestep: () => inTurn(0.07, ['crouch', 0.06, 'snap', 0], 0.07 + sec(0.2), ['sidestep', 0.07, 'snap', 0]),
     dodge: slip,
-    retreat: slip,
     charge: powerUp,
-    rest: powerUp,
     nibble: () => inTurn(0.08, ['crouch', 0.06, 'snap', 0], show.score.end - 0.04, ['nibble', 0.12, 'snap', 0]),
 
     block({ pains }) {
@@ -166,5 +164,5 @@ export function createChoreography({ show, travels }) {
     },
   }
 
-  return { choosePose }
+  return { choosePose, MOVES }
 }

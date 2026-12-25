@@ -1,7 +1,7 @@
 import { rockGeo, toon } from '../lib/materials.js'
 import { V3, clamp, random } from '../lib/math.js'
 import { calm } from '../lib/ring.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 export function createDebris({ stage, flashes }) {
   const { scene } = stage

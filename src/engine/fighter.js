@@ -6,6 +6,8 @@ const STUNNED = { kind: 'stunned' }
 
 export const ruleOf = move => (move === 'stunned' ? STUNNED : MOVES[move])
 export const isAttack = move => ATTACKS.includes(ruleOf(move).kind)
+/** Close attacks: they lunge when they start out of range. */
+export const isMelee = move => ['strike', 'grab'].includes(MOVES[move]?.kind)
 const isGuard = move => MOVES[move]?.kind === 'guard'
 
 /** One side of a round: where it stands, how it feels, and what it remembers. */

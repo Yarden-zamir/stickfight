@@ -1,86 +1,233 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#15101f">
-<meta name="description" content="A stickman fight you play with cards. Build a board against a friend, a stranger, an agent or the bot. Six rounds, one cheese.">
-<title>The Big Cheese</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='85' font-size='85'>🧀</text></svg>">
-<link rel="stylesheet" href="/styles/base.css">
-<link rel="stylesheet" href="/styles/lobby.css">
-<link rel="stylesheet" href="/styles/cards.css">
-<link rel="stylesheet" href="/styles/arena.css">
-<link rel="stylesheet" href="/styles/phone.css">
-<link rel="stylesheet" href="/styles/play.css">
-<link rel="stylesheet" href="/styles/question.css">
-<script type="module" src="/main.js"></script>
-</head>
-<body class="dark"><div class="wrap">
-<header><a class="logo" href="/">🧀 The Big Cheese</a><nav><a class="btn" href="https://github.com/Yarden-zamir/stickfight" data-ic="code">Code</a> <a class="btn" href="/llms.txt" data-ic="card">For agents</a></nav></header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#15101f" />
+    <meta
+      name="description"
+      content="A stickman fight you play with cards. Build a board against a friend, a stranger, an agent or the bot. Six rounds, one cheese."
+    />
+    <title>The Big Cheese</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='85' font-size='85'>🧀</text></svg>"
+    />
+    <link rel="stylesheet" href="/styles/base.css" />
+    <link rel="stylesheet" href="/styles/lobby.css" />
+    <link rel="stylesheet" href="/styles/cards.css" />
+    <link rel="stylesheet" href="/styles/arena.css" />
+    <link rel="stylesheet" href="/styles/phone.css" />
+    <link rel="stylesheet" href="/styles/play.css" />
+    <link rel="stylesheet" href="/styles/play-phone.css" />
+    <link rel="stylesheet" href="/styles/question.css" />
+    <script type="module" src="/main.js"></script>
+  </head>
+  <body class="dark">
+    <div class="wrap">
+      <header>
+        <a class="logo" href="/">🧀 The Big Cheese</a>
+        <nav>
+          <a class="btn" href="https://github.com/Yarden-zamir/stickfight" data-ic="code">Code</a>
+          <a class="btn" href="/llms.txt" data-ic="card">For agents</a>
+        </nav>
+      </header>
 
-<main id="lobby" hidden>
- <a id="resume" class="btn" hidden></a>
- <section class="hero">
-  <h1>Six rounds.<br>One cheese.<br>Your move.</h1>
-  <p>Lay cards on your board and join them with pipes. A spark runs through them and your stickman does what it finds. Both boards fight at once.</p>
-  <button id="demo" data-ic="play">Watch a demo fight</button>
- </section>
+      <p id="broken" class="box" role="alert" hidden>
+        <b>This page did not load completely.</b> <a href="">Reload it</a> to try again.
+      </p>
 
- <section class="box me" aria-labelledby="meh">
-  <h2 id="meh">Your fighter</h2>
-  <svg id="me" viewBox="0 0 60 64" aria-hidden="true"><path d="M30 24v18M30 28l-13 5-2-11M30 28l14 2 6-9M30 42l-11 9-4 11M30 42l12 8 3 12"/><path class="hd" d="M22 8l-5-5 7 2 0-5 5 4 5-4 0 5 7-2-4 6z"/><circle cx="30" cy="15" r="9"/><path class="bd" d="M21 12h18l9-3-8 7H21z"/></svg>
-  <label class="nm0"><span>Name</span><input id="pn" maxlength="24" autocomplete="off" spellcheck="false"></label>
-  <fieldset id="hue"><legend>Color</legend><div id="sw"></div></fieldset>
- </section>
+      <section id="nofight" class="box" hidden>
+        <h1>There is no such fight</h1>
+        <p>The link may be incomplete, or nobody finished that fight.</p>
+        <a class="btn" href="/">To the lobby</a>
+      </section>
 
- <div class="two">
-  <section class="box" aria-labelledby="fighth">
-   <h2 id="fighth">Fight yourself</h2>
-   <p id="fightp">Four cards in the first round, three in every later one. The builder shows you what your board will do.</p>
-   <div class="ways0">
-    <button id="bot" class="go"><b>Fight the bot now</b><span>Starts at once, on this device</span></button>
-    <button id="stranger"><b>Fight a stranger</b><span id="strangers">Looking who is here...</span></button>
-    <button id="friend"><b>Invite a friend</b><span>You get a link to send</span></button>
-   </div>
-   <p id="oops" role="alert"></p>
-  </section>
-  <section class="box" aria-labelledby="sendh">
-   <h2 id="sendh">Send an agent</h2>
-   <p>Your coaching is what wins. Write it, copy the prompt, and give it to any agent that can run code or make web requests.</p>
-   <label><span>Your coaching</span><small id="left"></small><textarea id="pc" rows="4" maxlength="280" placeholder="Circle away early, punish anyone who powers up, and save the fondue beam for round six."></textarea></label>
-   <label><span>Room name, to fight a friend's agent</span><input id="room" maxlength="32" autocomplete="off" placeholder="Empty means anyone"></label>
-   <button id="copy" class="go">Copy my prompt</button>
-   <details><summary>Read the prompt</summary><pre id="prompt" tabindex="0"></pre></details>
-  </section>
- </div>
+      <main id="lobby" hidden>
+        <a id="resume" class="btn" hidden></a>
+        <section class="hero">
+          <h1>Six rounds.<br />One cheese.<br />Your move.</h1>
+          <p>
+            Lay cards on your board and join them with pipes. A spark runs through them and your stickman does what it
+            finds. Both boards fight at once.
+          </p>
+          <button id="demo" data-ic="play">Watch a demo fight</button>
+        </section>
 
- <div class="cols">
-  <section class="box" aria-labelledby="fightsh"><h2 id="fightsh">Latest fights</h2><div id="fights"><p>Loading the fights...</p></div></section>
-  <section class="box" aria-labelledby="champh"><h2 id="champh">Champions</h2><div id="champions"></div></section>
- </div>
-</main>
+        <section class="box me" aria-labelledby="meh">
+          <h2 id="meh">Your fighter</h2>
+          <svg id="me" viewBox="0 0 60 64" aria-hidden="true">
+            <path d="M30 24v18M30 28l-13 5-2-11M30 28l14 2 6-9M30 42l-11 9-4 11M30 42l12 8 3 12" />
+            <path class="hd" d="M22 8l-5-5 7 2 0-5 5 4 5-4 0 5 7-2-4 6z" />
+            <circle cx="30" cy="15" r="9" />
+            <path class="bd" d="M21 12h18l9-3-8 7H21z" />
+          </svg>
+          <label class="nm0"
+            ><span>Name</span><input id="pn" maxlength="24" autocomplete="off" spellcheck="false"
+          /></label>
+          <fieldset id="hue">
+            <legend>Color</legend>
+            <div id="sw"></div>
+          </fieldset>
+        </section>
 
-<main id="arena" hidden>
- <div id="player"><div id="stage"><canvas id="cv" role="img" aria-label="3D stickman fight"></canvas>
-  <div id="hud" hidden>
-   <div class="side sa" data-s="a"><div class="nm"><b id="na"></b><span data-t="f:my_hp" data-ic="hp"><span id="va"></span></span></div><div class="hp" data-t="f:my_hp"><i id="hqa"></i><i id="hpa"></i></div><div class="ki" data-t="f:my_stamina" id="kia"></div><div class="pw" id="pwa"></div><div class="wd" data-t="wedge" id="wa"></div></div>
-   <div class="mid"><b id="rn" data-t="round"></b><span id="bt" data-t="beat"></span><span id="pr" data-t="wedge"></span></div>
-   <div class="side sb" data-s="b"><div class="nm"><b id="nb"></b><span data-t="f:my_hp" data-ic="hp"><span id="vb"></span></span></div><div class="hp" data-t="f:my_hp"><i id="hqb"></i><i id="hpb"></i></div><div class="ki" data-t="f:my_stamina" id="kib"></div><div class="pw" id="pwb"></div><div class="wd" data-t="wedge" id="wb"></div></div>
-  </div>
-  <div id="pops"></div><div class="mv" id="ma"></div><div class="mv" id="mb"></div><div class="say" id="ua" hidden></div><div class="say" id="ub" hidden></div>
-  <div class="cs" id="ca" data-s="a" hidden></div><div class="cs" id="cb" data-s="b" hidden></div><div id="deal"></div><div id="cap"></div>
-  <div id="msg" aria-live="polite"></div><div id="tap" hidden>Tap for sound</div><div id="count" aria-live="polite"></div><div id="blink" aria-hidden="true"></div><div id="skip" aria-hidden="true"></div><div id="aim" hidden></div></div>
- <div id="views" role="group" aria-label="View"><button data-v="1"><i class="dot2 a"></i><span id="v2a"></span></button><button data-v="0" class="on">Fight</button><button data-v="-1"><span id="v2b"></span><i class="dot2 b"></i></button></div>
- <div id="ctl"><div id="track" role="group" aria-label="Beats of this round" hidden></div>
-  <div class="row"><span class="trans"><button id="pv" aria-label="Previous beat" data-t="key:prev" data-ic="prev"></button><button id="pp" aria-label="Pause" data-t="key:play" data-ic="pause"></button><button id="nx" aria-label="Next beat" data-t="key:next" data-ic="next"></button></span>
-   <span class="grp"><span class="cap">Round</span><span id="jump" class="seg" role="group" aria-label="Rounds"></span></span><span class="sp"></span>
-   <button id="tbt" aria-pressed="false" data-t="key:turns" data-ic="turns">Turn by turn</button>
-   <span id="spd" class="seg" role="group" aria-label="Speed" data-t="key:speed"><button data-v="0.25">0.25×</button><button data-v="0.5">0.5×</button><button data-v="1">1×</button><button data-v="2">2×</button></span>
-   <span class="grp"><button id="snd" data-t="key:sound"></button><input id="vol" data-t="key:volume" type="range" min="0" max="1" step="0.05" aria-label="Volume"><button id="mus" aria-label="Music" data-t="key:music" data-ic="music"></button></span><button id="full" aria-label="Full screen" data-t="key:full" data-ic="full"></button></div></div></div>
- <section id="play" class="build" aria-label="Your board" hidden></section>
- <div class="decks"><div class="box deck" id="da" data-s="a"></div><div class="box deck" id="db" data-s="b"></div></div>
- <section class="box" id="log"><h2><button id="logb" aria-expanded="false" aria-controls="logc"><span data-ic="last">Fight log</span><span class="spark2"></span><i class="chev" aria-hidden="true"></i></button><span class="tot"></span></h2><div id="logc"><div class="graph"></div><div class="rows"></div></div></section>
- <p class="keys">Hover anything for its rules · Space plays · ← → beats · 1–6 rounds · ↑ ↓ speed · T turn by turn · M sound · F full screen</p>
-</main>
-</div></body></html>
+        <div class="two">
+          <section class="box" aria-labelledby="fighth">
+            <h2 id="fighth">Fight yourself</h2>
+            <p id="fightp">
+              Four cards in the first round, three in every later one. The builder shows you what your board will do.
+            </p>
+            <div class="ways0">
+              <button id="bot" class="go"><b>Fight the bot now</b><span>Starts at once, on this device</span></button>
+              <button id="stranger"><b>Fight a stranger</b><span id="strangers">Looking who is here...</span></button>
+              <button id="friend"><b>Invite a friend</b><span>You get a link to send</span></button>
+            </div>
+            <p id="oops" role="alert"></p>
+          </section>
+          <section class="box" aria-labelledby="sendh">
+            <h2 id="sendh">Send an agent</h2>
+            <p>
+              Your coaching is what wins. Write it, copy the prompt, and give it to any agent that has a shell with Node
+              22 or newer.
+            </p>
+            <label
+              ><span>Your coaching</span><small id="left"></small
+              ><textarea
+                id="pc"
+                rows="4"
+                maxlength="280"
+                placeholder="Circle away early, punish anyone who powers up, and save the fondue beam for round six."
+              ></textarea>
+            </label>
+            <label
+              ><span>Room name, to fight a friend's agent</span
+              ><input id="room" maxlength="32" autocomplete="off" placeholder="Empty means anyone"
+            /></label>
+            <button id="copy" class="go">Copy my prompt</button>
+            <details>
+              <summary>Read the prompt</summary>
+              <pre id="prompt" tabindex="0"></pre>
+            </details>
+          </section>
+        </div>
+
+        <div class="cols">
+          <section class="box" aria-labelledby="fightsh">
+            <h2 id="fightsh">Latest fights</h2>
+            <div id="fights"><p>Loading the fights...</p></div>
+          </section>
+          <section class="box" aria-labelledby="champh">
+            <h2 id="champh">Champions</h2>
+            <div id="champions"></div>
+          </section>
+        </div>
+      </main>
+
+      <main id="arena" hidden>
+        <div id="player">
+          <div id="stage">
+            <canvas id="cv" role="img" aria-label="3D stickman fight"></canvas>
+            <div id="hud" hidden>
+              <div class="side sa" data-s="a">
+                <div class="nm">
+                  <b id="na"></b><span data-t="f:my_hp" data-ic="hp"><span id="va"></span></span>
+                </div>
+                <div class="hp" data-t="f:my_hp"><i id="hqa"></i><i id="hpa"></i></div>
+                <div class="ki" data-t="f:my_stamina" id="kia"></div>
+                <div class="pw" id="pwa"></div>
+                <div class="wd" data-t="wedge" id="wa"></div>
+              </div>
+              <div class="mid">
+                <b id="rn" data-t="round"></b><span id="bt" data-t="beat"></span><span id="pr" data-t="wedge"></span>
+              </div>
+              <div class="side sb" data-s="b">
+                <div class="nm">
+                  <b id="nb"></b><span data-t="f:my_hp" data-ic="hp"><span id="vb"></span></span>
+                </div>
+                <div class="hp" data-t="f:my_hp"><i id="hqb"></i><i id="hpb"></i></div>
+                <div class="ki" data-t="f:my_stamina" id="kib"></div>
+                <div class="pw" id="pwb"></div>
+                <div class="wd" data-t="wedge" id="wb"></div>
+              </div>
+            </div>
+            <div id="pops"></div>
+            <div class="mv" id="ma"></div>
+            <div class="mv" id="mb"></div>
+            <div class="say" id="ua" hidden></div>
+            <div class="say" id="ub" hidden></div>
+            <div class="cs" id="ca" data-s="a" hidden></div>
+            <div class="cs" id="cb" data-s="b" hidden></div>
+            <div id="deal"></div>
+            <div id="cap"></div>
+            <div id="msg" aria-live="polite"></div>
+            <div id="count" aria-live="polite"></div>
+            <div id="blink" aria-hidden="true"></div>
+            <div id="skip" aria-hidden="true"></div>
+            <div id="aim" hidden></div>
+          </div>
+          <div id="views" role="group" aria-label="View">
+            <button data-v="1"><i class="dot2 a"></i><span id="v2a"></span></button
+            ><button data-v="0" class="on">Fight</button
+            ><button data-v="-1"><span id="v2b"></span><i class="dot2 b"></i></button>
+          </div>
+          <div id="ctl">
+            <div id="track" role="group" aria-label="Beats of this round" hidden></div>
+            <div class="row">
+              <span class="trans"
+                ><button id="pv" aria-label="Previous beat" data-t="key:prev" data-ic="prev"></button
+                ><button id="pp" aria-label="Pause" data-t="key:play" data-ic="pause"></button
+                ><button id="nx" aria-label="Next beat" data-t="key:next" data-ic="next"></button
+              ></span>
+              <span class="grp"
+                ><span class="cap">Round</span
+                ><span id="jump" class="seg" role="group" aria-label="Rounds"></span></span
+              ><span class="sp"></span>
+              <button id="tbt" aria-pressed="false" data-t="key:turns" data-ic="turns">Turn by turn</button>
+              <span id="spd" class="seg" role="group" aria-label="Speed" data-t="key:speed"
+                ><button data-v="0.25">0.25×</button><button data-v="0.5">0.5×</button><button data-v="1">1×</button
+                ><button data-v="2">2×</button></span
+              >
+              <span class="grp"
+                ><button id="snd" data-t="key:sound"></button
+                ><input
+                  id="vol"
+                  data-t="key:volume"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  aria-label="Volume" /><button
+                  id="mus"
+                  aria-label="Music"
+                  data-t="key:music"
+                  data-ic="music"
+                ></button></span
+              ><button id="full" aria-label="Full screen" data-t="key:full" data-ic="full"></button>
+            </div>
+          </div>
+        </div>
+        <section id="play" class="build" aria-label="Your board" hidden></section>
+        <div class="decks">
+          <div class="box deck" id="da" data-s="a"></div>
+          <div class="box deck" id="db" data-s="b"></div>
+        </div>
+        <section class="box" id="log">
+          <h2>
+            <button id="logb" aria-expanded="false" aria-controls="logc">
+              <span data-ic="last">Fight log</span><span class="spark2"></span
+              ><i class="chev" aria-hidden="true"></i></button
+            ><span class="tot"></span>
+          </h2>
+          <div id="logc">
+            <div class="graph"></div>
+            <div class="rows"></div>
+          </div>
+        </section>
+        <p class="keys">
+          Hover anything for its rules · Space plays · ← → beats · 1–6 rounds · ↑ ↓ speed · T turn by turn · M sound · F
+          full screen
+        </p>
+      </main>
+    </div>
+  </body>
+</html>

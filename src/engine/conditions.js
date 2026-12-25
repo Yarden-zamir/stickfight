@@ -1,4 +1,4 @@
-import { MAX_TESTS, MOVES } from './constants.js'
+import { MAX_TESTS, MAX_TEST_LENGTH, MOVES } from './constants.js'
 import { BadCard, quote } from './errors.js'
 
 const RESULTS = [
@@ -59,7 +59,6 @@ const COMPARE = {
 export const OPERATORS = [...Object.keys(COMPARE), 'in']
 
 const TEST = /^\s*([\p{L}\p{N}_]+)\s*(==|!=|<=|>=|<|>|\bin(?![\p{L}\p{N}_]))\s*(.+?)\s*$/u
-const MAX_LENGTH = 160
 
 const isNumberField = name => Object.hasOwn(FIELD, name) && FIELD[name].type === 'number'
 const unquote = text => text.replace(/^['"]+|['"]+$/g, '')
@@ -131,7 +130,7 @@ const REMEMBER = 4096
  * Returns `{ either, fields }`: it holds if all tests of one part of `either` hold. `fields` are all it looks at.
  */
 export function parseCondition(text) {
-  if (typeof text !== 'string' || text.length > MAX_LENGTH) throw badCondition(text)
+  if (typeof text !== 'string' || text.length > MAX_TEST_LENGTH) throw badCondition(text)
   let condition = parsed.get(text)
   if (!condition) {
     condition = parse(text)
@@ -146,4 +145,5 @@ function passes({ field, op, values, other }, view) {
   return COMPARE[op](view[field], other ? view[other] : values[0])
 }
 
+/** Whether a condition from `parseCondition` is true for these values of the fields. */
 export const holds = (condition, view) => condition.either.some(tests => tests.every(test => passes(test, view)))

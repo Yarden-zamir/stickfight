@@ -1,6 +1,6 @@
 import { $, message } from '../lib/dom.js'
 import { V3 } from '../lib/math.js'
-import { GOLD, SIDES, calm, otherSide } from '../lib/ring.js'
+import { GOLD, POWER_UPS, SIDES, calm, otherSide } from '../lib/ring.js'
 
 /** After the last contact: what the beat leaves behind. From here on the beat may be told. */
 export function createAftermath({
@@ -29,51 +29,51 @@ export function createAftermath({
     show.told = true
     show.watched[show.roundIndex] = Math.max(show.watched[show.roundIndex] ?? -1, show.beatIndex)
     $('count').className = ''
-    show.caption = texts.tellBeat(beat)
+    show.tell(texts.tellBeat(beat))
     moods.updateMoods(show.beatIndex)
     const anger = Math.max(fighters.a.mood.level, fighters.b.mood.level)
     if (anger > 1 && !SIDES.some(side => beat[side].boo)) sound.play('grumble', { h: anger / 3 })
     talk.commentOn(show.beatIndex)
-    for (const side of SIDES) settle(fighters[side], beat[side], beat[otherSide(side)])
+    for (const side of SIDES) settle(side, beat[side], beat[otherSide(side)])
     if (show.lastBlow) knockout(fighters[otherSide(show.round.winner)])
     if (calm) feel.shake = feel.flash = feel.negative = feel.punch = feel.speedLines = 0
   }
 
   /** What a fighter has after this beat, with a word for everything that is new. */
-  function settle(fighter, event, reply) {
+  function settle(side, event, reply) {
+    const fighter = fighters[side]
     const { move, result } = event
     const { pos, color } = fighter
     const above = height => V3(pos.x, pos.y + height, pos.z)
     const powerBefore = fighter.power
-    if (result === 'stuffed') pop('STUFFED', above(4.2), '', '#ff9f1c', 30)
-    if (result === 'interrupted') pop('SNACK RUINED', above(4.6), '', '#ff4d6d', 28)
-    if (move === 'scrap' && result === 'hit' && rulebook.data?.scrap_stamina)
-      pop('SECOND WIND', above(4.4), 'word', '#3fd0ff', 30)
+    if (result === 'stuffed') pop(side, 'STUFFED', above(4.2), '', '#ff9f1c', 30)
+    if (result === 'interrupted') pop(side, 'SNACK RUINED', above(4.6), '', '#ff4d6d', 28)
+    if (event.bonus) pop(side, event.bonus.word, above(4.4), 'word', '#3fd0ff', 30)
     if (result === 'healed') {
-      pop('+' + (event.hp - fighter.hp), above(4), 'dmg', '#7cf25a', 46)
+      pop(side, '+' + (event.hp - fighter.hp), above(4), 'dmg', '#7cf25a', 46)
       burst(above(1.6), 50, ['#7cf25a', GOLD], 4, { grav: 5, life: 1.2 })
       ring(above(0), '#7cf25a', 3, { flat: true })
       sound.play('eat')
     }
-    if ((move === 'charge' || move === 'rest') && !reply.dmg) {
-      pop('POWER +' + (rulebook.data?.power.charge || 1), above(4.6), 'word', color, 36)
+    if (POWER_UPS.has(move) && !reply.dmg) {
+      pop(side, 'POWER +' + rulebook.rules.power.charge, above(4.6), 'word', color, 36)
       ring(above(0), color, 4.5, { flat: true, life: 0.7 })
       orb(above(1.6), color, 2.4, 0.35)
       burst(above(0.3), 40, [color, '#fff'], 7, { grav: 6, life: 1 })
       feel.shakeBy(0.2)
     }
-    if (event.limit) show.after(0.3, () => breakLimit(above))
-    Object.assign(fighter, { hp: event.hp, stamina: event.st, stunned: event.stunned, power: event.power ?? 0 })
+    if (event.limit) show.after(0.3, () => breakLimit(side, above))
+    Object.assign(fighter, { last: event, hp: event.hp, stunned: event.stunned, power: event.power })
     if (event.limit) fighter.brokeLimit = true
     if (powerBefore < 9 && fighter.power >= 9)
       show.after(0.6, () => {
-        pop("IT'S OVER 9000!", above(6), 'word', GOLD, 48, 1.6)
+        pop(side, "IT'S OVER 9000!", above(6), 'word', GOLD, 48, 1.6)
         sound.play('power')
       })
   }
 
-  function breakLimit(above) {
-    pop('LIMIT BREAK', above(5.4), 'word', '#fff2a0', 54, 1.5)
+  function breakLimit(side, above) {
+    pop(side, 'LIMIT BREAK', above(5.4), 'word', '#fff2a0', 54, 1.5)
     ring(above(0), GOLD, 8, { flat: true, life: 0.9 })
     orb(above(1.8), GOLD, 5, 0.7)
     burst(above(1), 90, [GOLD, '#fff'], 12, { grav: 4, life: 1.2 })

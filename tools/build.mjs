@@ -76,16 +76,18 @@ async function texts(site, put) {
   await put('prompt.txt', promptText(await read('prompt.txt'), site))
 }
 
+const OLD_RULES = 'src/web/old-rules'
+
 /** /rules/<version>.json: the rules of today and every older version that the archive needs. */
 async function oldRules(out, put) {
-  await cp(from('src/web/rules'), join(out, 'rules'), { recursive: true })
+  await cp(from(OLD_RULES), join(out, 'rules'), { recursive: true })
   await put(`rules/${VERSION}.json`, JSON.stringify(rules()))
 }
 
 async function archive(out, put) {
   const matches = await readArchive()
   for (const version of new Set(matches.map(m => m.rules))) {
-    if (version !== VERSION) await readFile(from('src/web/rules', `${version}.json`)) // fails the build when it is missing
+    if (version !== VERSION) await readFile(from(OLD_RULES, `${version}.json`)) // fails the build when it is missing
   }
   await cp(from('archive'), join(out, 'matches'), { recursive: true })
   await put('matches/index.json', JSON.stringify(indexOf(matches)))

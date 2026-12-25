@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test'
 import { VERSION } from '../../src/engine/index.js'
 import { player } from '../../tools/build.mjs'
 import { check, duel, run } from './duel.js'
-import { startSite } from './site.js'
+import { startSite } from '../site.js'
 
 const HAND = [
   { at: 'A2', move: 'jump_kick', out: 'right' },
@@ -100,16 +100,31 @@ test('an old copy asks for the new rules', async () => {
   site.files.clear()
 })
 
+test('cards says what it had to change', async () => {
+  const env = { CHEESE_DIR: join(dir, 'wordy') }
+  await run(dir, ['fight', '--house', '--name', 'Wordy Wensleydale'], { env })
+  const named = HAND.map((card, i) => ({ ...card, name: i ? 'Bang' : 'Up, up and away' }))
+  const args = ['cards', '1', JSON.stringify(named), '--taunt', 'So much to say. '.repeat(8)]
+  const { note, last_round } = await run(dir, args, { env })
+  assert.match(note, /the name of A2 became "Up up and away", your taunt became "So much/)
+  assert.doesNotMatch(note, /B2/)
+  assert.match(last_round[0], /^1 \| you/)
+  const second = await run(dir, ['cards', '2', '[]', '--taunt', 'Fine', '--beats'], { env })
+  assert.equal(second.note, undefined)
+  assert.ok(second.last_round[0].you.path)
+})
+
 test('simulate uses the boards of the match', async () => {
   const env = { CHEESE_DIR: join(dir, 'lab') }
   await run(dir, ['fight', '--house', '--name', 'Lab Rat'], { env })
   const one = await run(dir, ['simulate', JSON.stringify({ cards: HAND })], { env })
   assert.equal(one.result, 'won')
-  assert.ok(one.beats[0].you.move)
-  const many = await run(dir, ['simulate'], {
-    env,
-    input: JSON.stringify({ cards: [HAND, []], opponent_cards: [[], HAND] }),
-  })
-  assert.equal(many.fights.length, 2)
-  assert.equal(many.fights[0][0].result, 'won')
+  assert.match(one.beats[0], /^1 \| you jump_kick A2/)
+  assert.ok(
+    (await run(dir, ['simulate', '--beats'], { env, input: JSON.stringify({ cards: HAND }) })).beats[0].you.path,
+  )
+  const input = JSON.stringify({ cards: { leap: HAND, wait: [] }, opponent_cards: [[], HAND] })
+  const many = await run(dir, ['simulate'], { env, input })
+  assert.equal(many.best, 'leap')
+  assert.match(many.ideas.leap['vs reply 1'], /^won \+\d+/)
 })

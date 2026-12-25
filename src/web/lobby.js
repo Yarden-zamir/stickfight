@@ -1,12 +1,12 @@
 // The front door: who you are, whom you fight, and what others are fighting.
+import { HOUSE, isPractice } from '../game/practice.js'
 import { cleanColor, isName } from '../game/protocol.js'
 import { copyText, promptFor } from './prompt.js'
-import { esc, icon } from './rules.js'
-import { COLORS, begin, fighter, fights, isLocal, mine, newRoom, practice, saveFighter, source } from './session.js'
+import { esc, icon } from './rulebook/index.js'
+import { COLORS, begin, fighter, fights, mine, newRoom, practice, saveFighter, source } from './session.js'
 
 const $ = id => document.getElementById(id)
 const SHOWN = 12
-const HOUSE = 'House Rat'
 
 export function openLobby() {
   const invited = new URLSearchParams(location.search).get('room')?.trim().slice(0, 32) || null
@@ -217,7 +217,7 @@ function strangers(recent) {
 /** A closed tab is no reason to lose a fight. */
 async function resume(recent) {
   for (const { id } of fights.list()) {
-    const match = isLocal(id) ? await practice.sync(id).catch(() => null) : recent.find(each => each.match === id)
+    const match = isPractice(id) ? await practice.sync(id).catch(() => null) : recent.find(each => each.match === id)
     if (!match || match.status === 'done') continue
     const link = $('resume')
     link.href = `/m/${encodeURIComponent(id)}`

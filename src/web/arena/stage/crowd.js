@@ -2,7 +2,7 @@
 // They only watch. Everything they do follows from what the engine decided, and the same match always gets the same comments.
 import { toon } from '../lib/materials.js'
 import { clamp, seeded } from '../lib/math.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 const COUNT = 56
 

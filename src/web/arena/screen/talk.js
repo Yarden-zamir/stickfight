@@ -1,7 +1,7 @@
-import { title } from '../../rules.js'
+import { title } from '../../rulebook/index.js'
 import { dice } from '../fight/score.js'
 import { jointAt } from '../fighters/skeleton.js'
-import { $, keep } from '../lib/dom.js'
+import { $, boxesIn, keep } from '../lib/dom.js'
 import { V3, clamp } from '../lib/math.js'
 import { SIDES } from '../lib/ring.js'
 import { choose, remarks } from './remarks.js'
@@ -41,12 +41,30 @@ export function createTalk({ stage, stageEl, fighters, show, texts, sound, moods
       : { l: 9, r: 9, t: 9 }
   }
 
+  /** What a bubble may not cover, in the same measure as a fighter: from -1 to 1. t and b are their top and bottom edge. */
+  function signsInWay() {
+    const W = stageEl.clientWidth
+    const H = stageEl.clientHeight
+    return boxesIn(stageEl, '.cs .next, .cs .play > *, .cs .hand, .say, #msg > *, #deal > *, .mv').map(
+      ({ x, y, w, h }) => ({
+        l: ((x - w / 2) / W) * 2 - 1,
+        r: ((x + w / 2) / W) * 2 - 1,
+        t: 1 - ((y - h / 2) / H) * 2,
+        b: 1 - ((y + h / 2) / H) * 2,
+      }),
+    )
+  }
+  /** A bubble stands on the point x, y and is wide by two times half. */
+  const covers = (sign, x, y, half, height) =>
+    x + half > sign.l && x - half < sign.r && y < sign.t && y + height > sign.b
+
   /** A mouse whose bubble covers nobody: inside the picture, away from both fighters, the bars and the cards. */
   function freeSeat(side, u) {
     const W = stageEl.clientWidth
     const H = stageEl.clientHeight
     const bodies = SIDES.map(s => fighterOutline(fighters[s]))
     const near = [Math.min(210, W * 0.4) / W, (60 / H) * 2]
+    const solid = signsInWay()
     const used = squeaks.map(q => {
       const p = seatOnScreen(q.seat)
       return [p.x, p.y]
@@ -63,6 +81,7 @@ export function createTalk({ stage, stageEl, fighters, show, texts, sound, moods
         y < roof &&
         y > -0.35 &&
         bodies.every(h => x + near[0] < h.l || x - near[0] > h.r || y - 0.02 > h.t) &&
+        !solid.some(sign => covers(sign, x, y, near[0], near[1])) &&
         used.every(h => Math.abs(h[0] - x) > near[0] * 2.1 || Math.abs(h[1] - y) > near[1] * 1.7)
       )
     })
@@ -73,7 +92,7 @@ export function createTalk({ stage, stageEl, fighters, show, texts, sound, moods
     let seat = freeSeat(side, u)
     let top = false
     if (!seat) {
-      if (stageEl.clientWidth > 700) return false
+      if (stageEl.clientWidth > 700 || show.phase === 'intro') return false // the fighters speak there before a round
       // A phone has no free spot beside the fighters: then it comes from above their heads.
       seat = crowd.seats.filter(q => q.on).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[Math.floor(u * 4)]
       top = true
@@ -155,6 +174,7 @@ export function createTalk({ stage, stageEl, fighters, show, texts, sound, moods
     const H = stageEl.clientHeight
     const film = stageEl.classList.contains('film')
     const bar = $('hud').offsetHeight || 0
+    const solid = squeaks.length ? signsInWay() : []
     for (const q of squeaks) {
       const age = q.life - q.l
       const shown = film ? 0 : clamp(Math.min(age / 0.05, q.l / 0.12))
@@ -174,7 +194,16 @@ export function createTalk({ stage, stageEl, fighters, show, texts, sound, moods
         const e = (w / W) * 2
         return nx + e > o.l && nx - e < o.r && ny < o.t && ny + 0.3 > -0.9
       })
-      const off = p.z > 1 || x < -20 || x > W + 20 || p.y > 0.8 || p.y < -0.6 || hides
+      const covered = solid.some(sign =>
+        covers(
+          sign,
+          nx,
+          Math.min(ny, 1 - ((q.el.offsetHeight + bar + 6) / H) * 2),
+          (w / W) * 2,
+          ((q.el.offsetHeight + 6) / H) * 2,
+        ),
+      )
+      const off = p.z > 1 || x < -20 || x > W + 20 || p.y > 0.8 || p.y < -0.6 || hides || covered
       if (off) {
         const free = age < 0.12 && !q.moved ? otherSeat(q) : null
         if (free) q.seat = free

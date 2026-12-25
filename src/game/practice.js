@@ -6,6 +6,8 @@ import { cardsToSeal, checkFighter } from './player.js'
 import { replay, sealHash } from './protocol.js'
 import { createBell, follow, missing } from './watch.js'
 
+export { HOUSE }
+
 const PREFIX = 'local-'
 const GAMES = 'practice' // the ids of the kept matches, newest first
 const KEPT = 10

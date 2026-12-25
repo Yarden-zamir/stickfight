@@ -1,10 +1,10 @@
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 import { INK, additive, toon } from '../lib/materials.js'
 import { TAU, V3, hot } from '../lib/math.js'
-import { PIVOT, tileX } from '../lib/ring.js'
+import { PIVOT, startOf, tileX } from '../lib/ring.js'
 import { NOISE, VUV, clockU } from '../lib/shaders.js'
 import { stroke } from './brush.js'
-import { poseAngles } from './poses.js'
+import { poseAngles } from '../../figure/poses.js'
 import { FIST, FOOT, SKULL, WIDE } from './skeleton.js'
 
 // Fighter a has a wild mane, fighter b a tall flame. Both shoot up in the golden form. [lean, length, sideways]
@@ -47,13 +47,12 @@ const EYE = '#0c0714'
 
 /** Builds the drawn body of one fighter, and everything that belongs to it: aura, shield, attack zone. */
 export function buildFighter(fighter, side, scene) {
-  const start = side === 'a' ? 4 : 8
   Object.assign(fighter, {
     side,
     face: side === 'a' ? 1 : -1,
     angles: poseAngles('idle'),
     keyframe: null,
-    pos: V3(tileX(start), 0, 0),
+    pos: V3(tileX(startOf(side)), 0, 0),
     yaw: side === 'a' ? 0 : Math.PI,
     spin: 0,
     flip: 0,
@@ -65,7 +64,6 @@ export function buildFighter(fighter, side, scene) {
     feet: [1, 2].map(() => ({ p: V3(), from: V3(), to: V3(), k: 1, w: 0 })),
     reach: 0,
     hp: 100,
-    stamina: 4,
     power: 0,
     golden: 0,
     glow: 0,

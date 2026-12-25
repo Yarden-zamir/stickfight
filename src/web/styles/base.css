@@ -144,12 +144,14 @@ button,
   }
   .logo {
     font-size: 19px;
+    white-space: nowrap;
   }
   nav .btn .ic {
     display: none;
   }
   header .btn {
-    padding: 0 12px;
+    font-size: 14px;
+    padding: 0 9px;
     line-height: 38px;
     white-space: nowrap;
   }

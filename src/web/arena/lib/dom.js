@@ -1,4 +1,4 @@
-import { esc } from '../../rules.js'
+import { esc } from '../../rulebook/index.js'
 
 /** The elements of the page are found by id. index.html has them all. */
 export const $ = s => document.getElementById(s)
@@ -20,6 +20,15 @@ export const put = (id, h) => {
     el.dataset.h = h
     el.innerHTML = h
   }
+}
+
+/** Where parts of the picture are, as { x, y, w, h } around their middle. */
+export function boxesIn(frame, selector) {
+  const { left, top } = frame.getBoundingClientRect()
+  return [...frame.querySelectorAll(selector)]
+    .map(el => el.getBoundingClientRect())
+    .filter(({ width }) => width)
+    .map(({ x, y, width: w, height: h }) => ({ x: x - left + w / 2, y: y - top + h / 2, w, h }))
 }
 
 /** The big line in the middle of the picture. Without a text it goes away. */

@@ -1,7 +1,7 @@
 import { toon, glow } from '../../lib/materials.js'
 import { seeded, V3 } from '../../lib/math.js'
 import { SIDES3, canvas, sign } from './kit.js'
-import * as THREE from '../../vendor/three.js'
+import * as THREE from 'three'
 
 /** Mouse Hole: inside the wall of a house. The mice sit on books, and the cat has found the way in. */
 export const mouseHole = {

@@ -34,12 +34,6 @@ body.dark #stage {
   border-color: var(--cheese);
   box-shadow: none;
 }
-body.dark .bar button {
-  box-shadow: none;
-}
-body.dark .bar button.on {
-  border-color: var(--cheese);
-}
 #hud {
   position: absolute;
   inset: 0 0 auto;
@@ -72,6 +66,11 @@ body.dark .bar button.on {
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 0.12em;
+}
+.nm b.two {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1;
 }
 .nm span {
   font-weight: 900;
@@ -221,6 +220,15 @@ body.dark .bar button.on {
 #msg.low b {
   font-size: clamp(24px, 4.6vw, 58px);
 }
+/* The result of a round stands between the best cards. The small boards have nothing more to tell. */
+.result .cs :is(.hand, .next) {
+  display: none;
+}
+@media (min-width: 801px) {
+  #stage.result #msg {
+    inset-inline: calc(clamp(96px, 11vw, 136px) + 44px);
+  }
+}
 #msg.top {
   inset: 34% 62% auto 3%;
   justify-items: start;
@@ -269,6 +277,11 @@ body.dark .bar button.on {
   background: #15101fd9;
   padding: 2px 10px;
 }
+#cap u {
+  text-decoration: none;
+  opacity: 0.75;
+  margin-right: 0.3em;
+}
 #cap .a {
   color: var(--a);
 }
@@ -289,9 +302,7 @@ body.dark .bar button.on {
   z-index: 3;
   pointer-events: none;
 }
-#cap {
-  z-index: 2;
-}
+
 /* Player */
 #ctl {
   background: #1d1530;
@@ -364,6 +375,74 @@ body.dark .bar button.on {
 }
 #jump button.wb {
   box-shadow: inset 0 -5px 0 var(--b) !important;
+}
+/* Spectators of a running match */
+#ctl #jump .live {
+  color: #ff8d7d;
+  border-color: #ff4d3a;
+  white-space: nowrap;
+}
+#jump .live i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #ff4d3a;
+}
+#ctl #jump .live.on {
+  background: #d92d0c;
+  border-color: #d92d0c;
+  color: #fff;
+}
+#jump .live.on i {
+  background: #fff;
+}
+#ctl #jump button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+#ctl #snd.asks span {
+  margin-left: 8px;
+  font-size: 13px;
+}
+.phone #jump .live {
+  flex-grow: 1.5;
+  font-size: 14px;
+}
+.phone #jump .live i {
+  display: none;
+}
+.phone #ctl #snd.asks {
+  border-color: var(--cheese);
+}
+.phone #ctl #snd.asks span {
+  display: none;
+}
+/* The small arena beside the board. Its corners belong to the label and, on a phone, to the button that closes it. */
+body #stage.preview #msg {
+  inset: auto 3% 28px;
+}
+body.phone #stage.preview #msg {
+  inset: auto 84px 8px;
+}
+body.phone #stage.preview #msg b {
+  font-size: 17px !important;
+}
+body.phone #stage.preview #msg span {
+  font-size: 13px !important;
+}
+#preview {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  z-index: 6;
+  padding: 1px 8px;
+  background: var(--cheese);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 20px;
+  pointer-events: none;
 }
 #vol {
   width: 78px;
@@ -516,6 +595,7 @@ body.dark #stage {
 #msg {
   z-index: 1;
 }
+
 /* The crowd: speech bubbles from the stands, and its mood under a fighter's bar */
 .squeak {
   position: absolute;
@@ -614,6 +694,7 @@ body.dark #stage {
 .phone #stage.wing .squeak {
   visibility: hidden;
 }
+
 /* The last blow of a round is a film: bars in, everything else out */
 #stage::before {
   content: '';
@@ -644,6 +725,7 @@ body.dark #stage {
 #stage.film .mv {
   opacity: 0;
 }
+
 /* Meltdown */
 #stage::after {
   content: '';
@@ -708,6 +790,8 @@ body.dark #stage {
 }
 #count i {
   font-size: clamp(17px, 2.6vw, 36px);
+  line-height: 1.2;
+  margin-top: 0.2em;
 }
 @keyframes count {
   0% {
@@ -735,6 +819,7 @@ body.dark #stage {
     animation: none;
   }
 }
+
 /* Icons, conditions and rule cards */
 #arena [data-s='a'] {
   --me: var(--a);
@@ -746,11 +831,9 @@ body.dark #stage {
 }
 #arena [data-t],
 .tip [data-t],
-.lb[data-t],
 th[data-t] {
   cursor: help;
 }
-#arena .bar button,
 #ctl button[data-t] {
   cursor: pointer;
 }
@@ -795,8 +878,15 @@ th[data-t] {
 .pw .mt .ic {
   color: #ffd23f !important;
 }
+/* Words for newcomers beside a sign */
+.pw small {
+  font-size: 0.86em;
+  font-style: normal;
+  font-weight: 700;
+}
 .phone .pw {
-  gap: 7px;
+  gap: 3px 7px;
+  flex-wrap: wrap;
 }
 .phone .pw .mt {
   font-size: 11.5px;
@@ -813,6 +903,7 @@ th[data-t] {
     animation: none;
   }
 }
+
 /* Fight log */
 #log:not(.open) #logc {
   display: none;
@@ -941,6 +1032,7 @@ th[data-t] {
   margin-top: 8px;
 }
 @media (max-width: 1250px) {
+  #ctl #snd.asks span,
   #ctl .cap {
     display: none;
   }
@@ -1290,33 +1382,6 @@ th[data-t] {
 }
 .dot2.b {
   background: var(--b);
-}
-#tap {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  background: var(--cheese);
-  color: var(--ink);
-  font-weight: 800;
-  font-size: 14px;
-  padding: 4px 12px;
-  border: var(--line);
-  line-height: 1.4;
-  pointer-events: none;
-}
-.bar {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 16px 0;
-}
-.bar .sp {
-  flex: 1;
-}
-.bar button.on {
-  background: var(--ink);
-  color: var(--cheese);
 }
 .decks {
   display: grid;

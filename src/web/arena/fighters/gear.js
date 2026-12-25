@@ -1,9 +1,11 @@
+import { MOVES } from '../../../engine/index.js'
 import { V3, bell, clamp, easeInOut, hot, lerp, random } from '../lib/math.js'
-import { GOLD, LANE, TILE, calm, reaches } from '../lib/ring.js'
-import * as THREE from '../vendor/three.js'
+import { GOLD, LANE, POWER_UPS, TILE, calm, reaches } from '../lib/ring.js'
+import * as THREE from 'three'
 import { jointAt } from './skeleton.js'
 
-const REACH = { jab: 2, scrap: 2, sweep: 2, kick: 3, uppercut: 2, grab: 2, jump_kick: 5, cheese_throw: 9 }
+/** How far the lit ground of an attack goes, in tiles: its leap and its range, but not across the whole ring. */
+const reachOf = ({ range, leap = 0 }) => Math.min(9, leap + range)
 
 /** What surrounds a body: aura, shield, the zone of an attack, the mark below a flier, and cheese in all its forms. */
 export function createGear({ show, stage, sparkles, props, cards }) {
@@ -29,7 +31,7 @@ export function createGear({ show, stage, sparkles, props, cards }) {
   function drawAura(fighter, dt) {
     const { event, golden, power } = fighter
     const loads = show.phase === 'beat' && event && show.t < show.score.end - 0.05
-    const charging = loads && ['charge', 'rest', 'fondue'].includes(event.move) ? 1 : 0
+    const charging = loads && (POWER_UPS.has(event.move) || event.move === 'fondue') ? 1 : 0
     let glow = 0.2 + power * 0.06 + golden * 0.4 + charging * 0.4
     if (show.phase === 'intro') glow = 0.4
     if (fighter.hp <= 0) glow = 0
@@ -86,7 +88,8 @@ export function createGear({ show, stage, sparkles, props, cards }) {
   function drawZone(fighter) {
     const { event, zone, zoneUniforms, hitTime, pos, stand, contactAt, face } = fighter
     const move = event?.move
-    const reach = move === 'fondue' ? (rulebook.data?.moves.fondue.range ?? 5) : REACH[move]
+    const rule = move === 'fondue' ? rulebook.rules.moves.fondue : MOVES[move]
+    const reach = rule?.range && reachOf(rule)
     const { t } = show
     zone.visible = show.phase === 'beat' && !!reach && t < hitTime + 0.04 && event.result !== 'stuffed'
     if (!zone.visible) return

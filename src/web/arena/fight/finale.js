@@ -4,7 +4,7 @@ import { glow, toon, wheel } from '../lib/materials.js'
 import { V3, clamp, easeOut, lerp, random } from '../lib/math.js'
 import { GOLD, SIDES, calm, tileX } from '../lib/ring.js'
 import { VUV, clockU } from '../lib/shaders.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 const LANDS = 1.5 // seconds until the Big Cheese is down
 const PARTS = 64 // of the dragon

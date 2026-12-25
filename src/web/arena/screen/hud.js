@@ -1,20 +1,19 @@
-import { NAMES, icon } from '../../rules.js'
+import { BEATS, OVERTIME, ROUNDS, isOvertime } from '../../../engine/index.js'
+import { icon } from '../../rulebook/index.js'
 import { $, message, put } from '../lib/dom.js'
-import { V3, clamp } from '../lib/math.js'
 import { SIDES } from '../lib/ring.js'
 import { SCENES } from '../stage/scenes.js'
 
-export function createHud({ show, stageEl, track, log, talk, pops, fighters, cards, picture, stage }) {
+/** How long a caption can be read at least, in seconds of the fight's clock. */
+const READING = 0.9
+
+export function createHud({ show, stageEl, track, log, talk, pops, fighters, cards, picture, signs, labels, old }) {
   const { drawTrack } = track
   const { drawLog } = log
   const { placeSqueaks, topSqueak } = talk
   const { placePops } = pops
   const { card } = cards
   const { renderer } = picture
-  const { camera } = stage
-
-  // Scratch values, so that a frame allocates little
-  const screenPoint = V3()
 
   /** Everything that lies over the picture, once per frame. */
   function drawHud() {
@@ -25,16 +24,17 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
     $('msg').classList.toggle('low', show.phase === 'end' || show.phase === 'outro')
     $('msg').classList.toggle('top', show.phase === 'intro' && show.t < 2.7)
     $('ca').hidden = $('cb').hidden = !fighting && !(show.phase === 'outro' && stageEl.clientWidth > 700)
-    put('cap', fighting ? show.caption.map(x => `<p>${x}</p>`).join('') : '')
+    stageEl.classList.toggle('result', show.phase === 'outro')
+    put('cap', fighting ? caption() : '')
     $('track').hidden = !inRound
     if (inRound) {
       drawTrack()
       drawLog()
-      for (const side of SIDES) sideHud(side, fighting)
-      partNames()
-      roundHud(fighting)
       if (show.phase === 'intro') introHud()
-      else if (show.phase === 'outro') outroHud()
+      for (const side of SIDES) sideHud(side, fighting)
+      labels.nameMoves()
+      roundHud(fighting)
+      if (show.phase === 'outro') outroHud()
     } else waitingHud()
     placeSqueaks()
     if (show.phase !== 'intro') put('deal', '')
@@ -43,19 +43,25 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
         $('u' + side).hidden = true
         $('m' + side).textContent = ''
       }
-    placePops(($('hud').hidden ? 10 : $('hud').offsetHeight + 4) + topSqueak())
+    placePops(($('hud').hidden ? 10 : $('hud').offsetHeight + 4) + topSqueak(), labels.obstacles)
   }
 
-  /** Health, power, crowd and wedges of one fighter, and the two labels that follow the body. */
+  /** What the last beat brought. While the next one is on its way it says which beat it tells about, and then it goes. */
+  function caption() {
+    const { lines, beat, at } = show.caption
+    const past = beat !== show.beatIndex
+    if (past && show.phase === 'beat' && show.clock - at > READING) return ''
+    return lines.map((line, i) => `<p>${past && !i ? `<u>Beat ${beat + 1}</u> ` : ''}${line}</p>`).join('')
+  }
+
+  /** Health, power, crowd and wedges of one fighter, and what they say. */
   function sideHud(side, fighting) {
     const fighter = fighters[side]
     const w = $('w' + side)
-    const l = $('m' + side)
-    const u = $('u' + side)
     $('hp' + side).style.width = fighter.hp + '%'
     $('hq' + side).style.width = fighter.hp + '%'
     $('v' + side).textContent = fighter.hp
-    $('ki' + side).style.setProperty('--n', fighter.stamina * 10 + '%')
+    if (show.match.old) old.drawStamina(side)
     put('pw' + side, chips(side, fighting))
     $('pw' + side).classList.toggle('max', fighter.brokeLimit || fighter.power >= 7)
     const won =
@@ -70,62 +76,43 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
       w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`
       w.setAttribute('aria-label', `${n} wedges`)
     }
-    const name = show.phase === 'beat' && fighter.event ? (NAMES[fighter.event.move] ?? '') : ''
-    if (l.textContent !== name) l.textContent = name
-    if (name) placeLabel(l, V3(fighter.pos.x, fighter.pos.y - 0.35, fighter.pos.z + 0.5), -50)
-    const b = show.taunts.find(q => q.s === side)
-    const on = show.phase === 'intro' && b && (side === 'a' ? show.t < 1.35 : show.t >= 1.35 && show.t < 2.7)
-    u.hidden = !on
-    if (!on) return
-    if (u.textContent !== b.text) u.textContent = b.text
-    placeLabel(u, V3(fighter.pos.x + fighter.face * 1.6, 3.5, 0), -50)
+    labels.fitName(side)
+    labels.sayTaunt(side)
   }
 
-  /** The small signs under a health bar: stamina, power, meltdown and the mood of the crowd. */
+  /** The small signs under a health bar: power, meltdown and the mood of the crowd. */
   function chips(side, fighting) {
     const fighter = fighters[side]
     const mood = fighting && fighter.mood
-    let h = ''
-    if (fighter.hasPower && fighter.stamina != null)
-      h += `<span data-t="f:my_stamina">${icon('stamina')}${fighter.stamina}</span>`
-    if (fighter.hasPower) h += `<span data-t="f:my_power">${icon('power')}${fighter.power + 1}k</span>`
+    const word = sign => {
+      const text = signs.word(sign)
+      return text && ` <small>${text}</small>`
+    }
+    let h = show.match.old ? old.staminaChip(side) : ''
+    if (show.hasPower) h += `<span data-t="f:my_power">${icon('power')}${fighter.power + 1}k${word('power')}</span>`
     if (fighting && show.heat() > 1)
-      h += `<span class="mt" data-t="${show.beatIndex > 15 ? 'overtime' : 'meltdown'}">${icon('meltdown')}×${show.heat()}</span>`
+      h += `<span class="mt" data-t="${isOvertime(show.beatIndex + 1) ? 'overtime' : 'meltdown'}">${icon('meltdown')}×${show.heat()}${word('heat')}</span>`
     if (mood?.level) {
       const dots = Array.from({ length: mood.limit || 0 }, (_, i) => `<i class="${i < mood.n ? 'on' : ''}"></i>`).join(
         '',
       )
-      h += `<span class="md l${mood.level}" data-t="crowd" data-x="${side}" aria-label="crowd: ${mood.n} passive beats">${icon(['', 'bored', 'cross', 'mad'][mood.level])}${dots}</span>`
+      h += `<span class="md l${mood.level}" data-t="crowd" data-x="${side}" aria-label="crowd: ${mood.n} passive beats">${icon(['', 'bored', 'cross', 'mad'][mood.level])}${dots}${word('crowd')}</span>`
     }
     return h
   }
 
-  /** Keeps the two move names apart when the fighters stand close. */
-  function partNames() {
-    const la = $('ma')
-    const lb = $('mb')
-    if (!la.textContent || !lb.textContent) return
-    const p = la.getBoundingClientRect()
-    const q = lb.getBoundingClientRect()
-    const left = p.left <= q.left
-    const over = (left ? p.right - q.left : q.right - p.left) + 10
-    if (over <= 0 || Math.abs(p.top - q.top) >= p.height) return
-    la.style.transform = `translateX(${(left ? -over : over) / 2}px) ` + la.style.transform
-    lb.style.transform = `translateX(${(left ? over : -over) / 2}px) ` + lb.style.transform
-  }
-
   function roundHud(fighting) {
     const round = show.round
-    const over = show.beatIndex > 15
+    const beat = show.beatIndex + 1
     $('rn').textContent = 'ROUND ' + round.round
     stageEl.classList.toggle('hot', show.heat() > 1)
     stageEl.classList.toggle('film', show.lastBlow && show.phase === 'beat' && show.t > show.score.last - 0.01)
     $('bt').textContent = !fighting
       ? SCENES[show.roundIndex % 6].name
-      : over
-        ? `overtime ${show.beatIndex - 15} / 4`
-        : `beat ${show.beatIndex + 1} / 16`
-    $('bt').dataset.t = !fighting ? 'round' : over ? 'overtime' : show.heat() > 1 ? 'meltdown' : 'beat'
+      : isOvertime(beat)
+        ? `overtime ${beat - BEATS} / ${OVERTIME}`
+        : `beat ${beat} / ${BEATS}`
+    $('bt').dataset.t = !fighting ? 'round' : isOvertime(beat) ? 'overtime' : show.heat() > 1 ? 'meltdown' : 'beat'
     $('pr').textContent = `${round.prize} wedge${round.prize > 1 ? 's' : ''} at stake`
   }
 
@@ -142,7 +129,8 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
   function outroHud() {
     const round = show.round
     if (!round.ko && show.t < 1.5) return message('TIME!', `${round.hp[0]} HP against ${round.hp[1]} HP`)
-    if (!round.winner) return message('Draw', show.roundIndex === 5 ? 'Nobody gets the wedges' : 'Wedges carry over')
+    if (!round.winner)
+      return message('Draw', show.round.round === ROUNDS ? 'Nobody gets the wedges' : 'Wedges carry over')
     const n = round.prize + round.bonus
     const how = round.beyond
       ? `Double K.O., hit ${Math.min(...round.beyond)} below zero against ${Math.max(...round.beyond)} · `
@@ -170,14 +158,6 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
           ' · ',
         ),
       )
-  }
-
-  function placeLabel(el, point, shift) {
-    screenPoint.copy(point).project(camera)
-    const w = stageEl.clientWidth
-    const h = stageEl.clientHeight
-    const half = el.offsetWidth / 2 + 4
-    el.style.transform = `translate(${clamp((screenPoint.x * 0.5 + 0.5) * w, half, Math.max(half, w - half))}px,${clamp((-screenPoint.y * 0.5 + 0.5) * h, h * 0.2, h - 34 - ($('cap').offsetHeight || 0))}px) translate(${shift}%,-50%)`
   }
 
   return { drawHud }

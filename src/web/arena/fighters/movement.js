@@ -1,6 +1,6 @@
 import { SPAN, sec } from '../fight/score.js'
 import { V3, clamp, lerp, random, shortestTurn } from '../lib/math.js'
-import { PACE, SIDES, calm, isMelee, otherSide } from '../lib/ring.js'
+import { HOPS, PACE, POWER_UPS, SIDES, calm, isMelee, otherSide } from '../lib/ring.js'
 import { holdPose } from './keyframes.js'
 import { STANCES } from './poses.js'
 import { strikeStart } from './travel.js'
@@ -8,7 +8,6 @@ import { strikeStart } from './travel.js'
 /** How heavy a swing sounds, whatever comes of it. */
 const HEFT = { jab: 0.2, scrap: 0.4, sweep: 0.35, kick: 0.55, jump_kick: 0.65, uppercut: 0.9, grab: 0.7 }
 const BIG_SWINGS = ['kick', 'jump_kick', 'uppercut', 'sweep']
-const HOPS = ['dash', 'dodge', 'sidestep', 'fly', 'nibble', 'retreat']
 const DUST = '#cdbfae'
 
 /** Moves both fighters by one step: where they are, which pose they take, what trails behind them. */
@@ -97,7 +96,7 @@ export function createMovement({
         sound.play(move === 'dash' ? 'dash' : 'vanish')
         ring(V3(pos.x, pos.y + 1.7, pos.z), '#fff', 1.7, { life: 0.25 })
       })
-    if (isMelee(event))
+    if (isMelee(event.move))
       for (const { i, t, of, last } of blows) {
         const early = of > 1 ? 0.09 : 0.16
         const h = of > 1 && !last ? 0.12 : HEFT[move] || 0.3
@@ -116,7 +115,7 @@ export function createMovement({
     const { move, result } = event
     const seconds = beats => Math.min(4, (beats * SPAN) / show.speed / PACE) // for the listener
     const pebbles = rate => Math.random() < dt * rate && rubble.levitate(pos.x, pos.z)
-    if (move === 'charge' || move === 'rest') {
+    if (POWER_UPS.has(move)) {
       show.cue('r' + side, 0.03, () => sound.play('power'))
       pebbles(50)
     }
@@ -162,9 +161,9 @@ export function createMovement({
     const { event, hit, blows, hitTime } = fighter
     const { move } = event
     const { t } = show
-    if (fighter.fall || (HOPS.includes(move) && t < 0.3) || (move === 'stunned' && t < 0.2)) return false
+    if (fighter.fall || (HOPS.has(move) && t < 0.3) || (move === 'stunned' && t < 0.2)) return false
     if (hit?.move === 'sweep' && t < hit.t + sec(0.28)) return false
-    if (!isMelee(event) || hit || t <= strikeStart(fighter) - 0.02) return true
+    if (!isMelee(event.move) || hit || t <= strikeStart(fighter) - 0.02) return true
     const last = blows.at(-1)?.t ?? hitTime
     return t >= (BIG_SWINGS.includes(move) ? last + 0.3 : hitTime - 0.01)
   }
@@ -179,7 +178,7 @@ export function createMovement({
         t >= blow.t - sec(0.015) &&
         t < blow.t + sec(blow.last ? 0.06 : 0.04),
     )
-    if (contact && isMelee(fighter.event)) {
+    if (contact && isMelee(fighter.event.move)) {
       fighter.landing = contact
       fighter.reach = 1
       fighter.aim = contactPoint(fighter, rival, contact)

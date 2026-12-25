@@ -77,10 +77,26 @@ export function tips(root, explain) {
     clearTimeout(closer)
     closer = setTimeout(() => cut(n), ms)
   }
+  /** Where the mouse was last. Things that appear under a resting mouse also send pointerover, but nobody pointed at them. */
+  let mouse = ''
+  let appeared = false
+  const place = e => [e.clientX, e.clientY].join()
+  document.addEventListener('pointermove', e => {
+    const moved = mouse && mouse !== place(e)
+    mouse = place(e)
+    if (!moved || !appeared || e.pointerType === 'touch') return
+    appeared = false
+    pointAt(e.target)
+  })
   document.addEventListener('pointerover', e => {
     if (e.pointerType === 'touch') return
-    const el = e.target.closest?.('[data-t]')
-    const tip = e.target.closest?.('.tip')
+    appeared = !mouse || mouse === place(e)
+    pointAt(e.target, appeared)
+  })
+  /** resting: the mouse did not go there itself. Then a card may close, but none opens. */
+  function pointAt(target, resting) {
+    const el = resting ? null : target.closest?.('[data-t]')
+    const tip = target.closest?.('.tip')
     if (el && waiting === sig(el)) return // a label that redraws itself under the pointer fires this again and again
     clearTimeout(opener)
     clearTimeout(closer)
@@ -101,7 +117,7 @@ export function tips(root, explain) {
       )
     } else if (tip) later(+tip.dataset.level + 1, 420)
     else if (!pinned) later(0)
-  })
+  }
   /* Fingers are wide. A tap beside something small counts for the nearest thing within reach, a tap outside an open card only closes it,
      holding a button explains it, and a card can be pulled down like any sheet. */
   const isPhone = () => document.body.classList.contains('phone')

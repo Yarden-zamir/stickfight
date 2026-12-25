@@ -31,6 +31,7 @@
   paint-order: stroke;
   -webkit-text-stroke: 0.16em var(--ink);
 }
+
 /* Who follows an invitation wants to go in, not to read the front page */
 .invited .hero {
   display: none;
@@ -245,6 +246,7 @@ pre {
 .row0 > :nth-child(3) {
   text-align: right;
 }
+
 /* A fight that is still on says so below. */
 .row0 .tag:last-child {
   grid-column: 1 / 4;
@@ -296,7 +298,6 @@ pre {
 #more {
   margin-top: 10px;
 }
-
 @media (max-width: 980px) {
   .me {
     grid-template-columns: auto minmax(0, 1fr);

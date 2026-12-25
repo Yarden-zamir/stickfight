@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cleanCards, runRound } from '../../src/engine/index.js'
-import { createDraft, exits } from '../../src/web/play/draft.js'
+import { cleanCards, exits, runRound } from '../../src/engine/index.js'
+import { createDraft } from '../../src/web/play/draft.js'
 import { analyse, notes } from '../../src/web/play/insight.js'
 import { COMPARE, FIELDS, PRESETS, nameOf, read, say, start, write } from '../../src/web/play/question.js'
-import { verdict } from '../../src/web/play/verdict.js'
+import * as readout from '../../src/web/play/readout.js'
+import { simulated, verdict } from '../../src/web/play/verdict.js'
 import { RULES } from '../../src/web/play/words.js'
 
 const row = (...moves) => moves.map((move, i) => ({ at: 'ABCD'[i] + 2, move, out: 'right' }))
@@ -74,6 +75,81 @@ test('every field and operator that the rules know can be asked, and survives re
   for (const [name, text] of PRESETS) {
     cleanCards(gateWith(text), 1)
     assert.equal(nameOf(text), name)
+  }
+})
+
+test('a question keeps the order of its parts and of the words between them', () => {
+  const text = 'distance <= 2 or beat >= 13 and my_hp < opp_hp or opp_last in block,parry'
+  const { tests, joins } = read(text)
+  assert.deepEqual(joins, ['or', 'and', 'or'])
+  assert.deepEqual(tests[2], { field: 'my_hp', op: '<', values: ['opp_hp'] })
+  assert.equal(write({ tests, joins }), text)
+})
+
+test('the line above the buttons follows the match', () => {
+  const side = change => ({ name: 'Brie', cheese: 0, ready: false, ...change })
+  const match = change => ({
+    status: 'live',
+    phase: 'seal',
+    round: 1,
+    pot: 0,
+    rounds: [],
+    boards: { a: [], b: [] },
+    a: side(),
+    b: side(),
+    ...change,
+  })
+  const draft = createDraft({ round: 1 })
+  const line = (change, state = {}) => readout.status({ match: match(change), me: 'a', draft, state })[1]
+  assert.match(line(), /spark starts on A2/)
+  draft.lay('A2', 'jab')
+  assert.match(line(), /^3 cards left. Tap the cell with the plus/)
+  assert.match(line({ status: 'waiting', b: null }), /when a rival is here/)
+  assert.match(line({ a: side({ ready: true }) }), /Waiting for Brie/)
+  assert.match(line({}, { sure: true }), /still lay 3 cards/)
+  assert.equal(line({}, { flash: 'Oh no' }), 'Oh no')
+})
+
+test('before the last round a player knows what it has to bring', () => {
+  const at = (mine, theirs, pot = 0) => {
+    const fighter = (cheese, dealt) => ({ name: 'Brie', cheese, dealt })
+    return readout.stakes({ status: 'live', round: 6, pot, a: fighter(mine, 400), b: fighter(theirs, 390) }, 'a')
+  }
+  // The round pays 3 wedges, and one more for a knockout.
+  assert.match(at(9, 4), /already yours/)
+  assert.match(at(9, 5), /Only a knockout against you/)
+  assert.match(at(8, 5), /unless you lose it.*You have 400, they have 390/)
+  assert.match(at(7, 6), /Win it or draw it/)
+  assert.match(at(6, 6), /Whoever wins it.*After a draw, more damage/)
+  assert.match(at(6, 7), /Win it, and/)
+  assert.match(at(5, 8), /A knockout wins.*Any other win levels it/)
+  assert.match(at(5, 9), /need a knockout to level it/)
+  assert.match(at(4, 9), /out of reach/)
+  assert.match(at(4, 9, 3), /Win it, and/, 'the wedges of a draw count too')
+})
+
+test('names and taunts of strangers are never markup', () => {
+  const evil = '<img src=x>'
+  const cards = row('jab', 'kick', 'sweep', 'grab').map(card => ({ ...card, round: 1 }))
+  const match = {
+    status: 'live',
+    phase: 'seal',
+    round: 1,
+    pot: 0,
+    rounds: [],
+    boards: { a: cards, b: cards },
+    a: { name: evil, cheese: 0 },
+    b: { name: evil, cheese: 0 },
+  }
+  const last = { ...simulated(match, 'a', cards), taunts: { a: evil, b: evil } }
+  const after = { ...match, round: 2, rounds: [last] }
+  for (const html of [
+    readout.score(after, 'a'),
+    readout.rivalText({ ...match, boards: { a: [], b: [] } }, 'a'),
+    readout.lastRound(after, 'a'),
+  ]) {
+    assert.match(html, /&#60;img/)
+    assert.doesNotMatch(html, /<img/)
   }
 })
 

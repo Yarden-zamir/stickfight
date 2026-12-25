@@ -15,5 +15,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run format:check
       - run: npm test
-      - run: npm run build
+      - run: npm run test:browser # builds the site and plays on it

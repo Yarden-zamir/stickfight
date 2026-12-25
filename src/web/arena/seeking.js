@@ -1,6 +1,8 @@
-import { poseAngles } from './fighters/poses.js'
+import { poseAngles } from '../figure/poses.js'
 import { $, message } from './lib/dom.js'
-import { FLIGHT, LANE, SIDES, tileX } from './lib/ring.js'
+import { FLIGHT, LANE, SIDES, startOf, tileX } from './lib/ring.js'
+
+const STEP = 1 / 60
 
 /** Jumps to any moment of the match. */
 export function createSeeking({
@@ -42,7 +44,7 @@ export function createSeeking({
     seek(roundIndex, beatIndex, 0.01)
     show.beatIndex = beatIndex - 1
     nextBeat()
-    while (show.phase === 'route' && show.t < seconds) step(1 / 60)
+    while (show.phase === 'route' && show.t < seconds) step(STEP)
     draw()
   }
 
@@ -50,7 +52,7 @@ export function createSeeking({
   function seek(roundIndex, beatIndex, until) {
     if (roundIndex === 'end') {
       beginFinale()
-      while (show.t < until) step(1 / 60)
+      while (show.t < until) step(STEP)
       return draw()
     }
     const hushed = sound.hush
@@ -69,7 +71,8 @@ export function createSeeking({
     director.moveCamera(1)
     let n = 0
     if (until < 0) until = show.score.last + 0.02
-    while (show.t < until && show.beatIndex === beatIndex && n++ < 600) step(1 / 60)
+    const endsNext = () => show.t + STEP / show.beatSeconds >= show.score.end // and then the next beat would be on
+    while (show.t < until && show.beatIndex === beatIndex && !endsNext() && n++ < 600) step(STEP)
     sound.hush = hushed
     draw()
   }
@@ -78,15 +81,15 @@ export function createSeeking({
   function pickUp(beats, beatIndex) {
     show.beatIndex = beatIndex - 1
     for (const side of SIDES) fighters[side].hp = beats[beatIndex - 2]?.[side].hp ?? 100
-    show.caption = texts.tellBeat(beats[beatIndex - 1])
+    show.tell(texts.tellBeat(beats[beatIndex - 1]))
     for (const side of SIDES) {
       const fighter = fighters[side]
       const q = beats[beatIndex - 1][side]
       resetFighter(side, q.x)
       Object.assign(fighter, {
         hp: q.hp,
-        stamina: q.st,
-        power: q.power ?? 0,
+        last: q,
+        power: q.power,
         fly: !!q.air,
         stunned: q.stunned,
         brokeLimit: beats.slice(0, beatIndex).some(k => k[side].limit),
@@ -124,8 +127,7 @@ export function createSeeking({
     clearScene()
     stage.setScene(0)
     finale.showFinale(false)
-    resetFighter('a', 4)
-    resetFighter('b', 8)
+    for (const side of SIDES) resetFighter(side, startOf(side))
     show.boards = null
     for (const side of SIDES) $('d' + side).innerHTML = $('c' + side).innerHTML = ''
   }

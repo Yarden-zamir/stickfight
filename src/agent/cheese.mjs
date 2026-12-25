@@ -41,6 +41,7 @@ const USAGE = `node cheese.mjs <command>
 
   --wait SECONDS   longest wait of fight, cards and wait (default 100, 0 answers at once)
   --as FIGHTER     which fighter you are, when several play from this folder
+  --beats          everything about every beat, instead of a line for each
 
 CARDS and INPUT are JSON, a file name, or come from stdin.`
 
@@ -51,6 +52,7 @@ const OPTIONS = {
   house: { type: 'boolean' },
   taunt: { type: 'string' },
   wait: { type: 'string' },
+  beats: { type: 'boolean' },
   as: { type: 'string' },
   site: { type: 'string' },
   dir: { type: 'string' },
@@ -68,7 +70,7 @@ async function main(argv) {
   const site = opt.site ?? DEFAULTS.site
   const wait = seconds(opt.wait)
   if (command !== 'simulate') limit(wait + GRACE)
-  const session = as => createSession({ dir, site, as, command: callMe() })
+  const session = as => createSession({ dir, site, as, command: callMe(), beats: opt.beats })
   const mine = async () => session(await whoIs(dir, opt.as))
 
   switch (command) {
@@ -95,7 +97,7 @@ async function main(argv) {
       return (await mine()).look()
     case 'simulate': {
       const input = await json(rest[0])
-      return trialOf(input, mine)
+      return trialOf(input, mine, opt.beats)
     }
     case 'quit':
       return (await mine()).quit()
@@ -105,10 +107,11 @@ async function main(argv) {
 }
 
 /** Both boards given: no match is needed. */
-async function trialOf(input, mine) {
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+async function trialOf(given, mine, beats) {
+  if (given === null || typeof given !== 'object' || Array.isArray(given)) {
     throw new Advice('simulate takes an object', 'For example: {"cards":[...],"opponent_cards":[...]}')
   }
+  const input = { beats, ...given }
   return input.my_board && input.opponent_board ? trial(input) : (await mine()).simulate(input)
 }
 

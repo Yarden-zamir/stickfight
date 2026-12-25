@@ -1,7 +1,7 @@
 import { toon, glow, wheel } from '../../lib/materials.js'
 import { TAU } from '../../lib/math.js'
 import { SIDES3, planks } from './kit.js'
-import * as THREE from '../../vendor/three.js'
+import * as THREE from 'three'
 
 /** Cheese Cellar: a barrel vault, and the crowd lives in the holes of a giant cheese. */
 export const cellar = {

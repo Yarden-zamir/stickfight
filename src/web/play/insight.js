@@ -1,6 +1,5 @@
 // What a board will do, read from its pipes alone: which cards the spark can reach, which attacks come back too soon.
-import { MOVES, START } from '../../engine/index.js'
-import { exits, isGate } from './draft.js'
+import { MOVES, START, exits, isGate } from '../../engine/index.js'
 import { RULES, beside, count, listing, title } from './words.js'
 
 const isGuard = card => !isGate(card) && MOVES[card.move].kind === 'guard'

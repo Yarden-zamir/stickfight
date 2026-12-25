@@ -48,6 +48,8 @@ export const EACH = 3 // cards in every later round
 export const GATES = 1 // gates among the cards of a round
 export const MAX_BRANCHES = 3
 export const MAX_TESTS = 4 // in one condition
+export const MAX_TEST_LENGTH = 160 // characters of a condition
+export const MAX_NAME_LENGTH = 24 // characters of the name of a card
 export const SIDES = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }
 
 // `kind`: strike, grab, throw and ult are attacks, the others are guard, move, exposed and snack.
@@ -181,16 +183,22 @@ export const MOVES = freeze({
 /** The moves a card can hold: all but the free one on START. */
 export const CARDS = Object.keys(MOVES).filter(move => !MOVES[move].auto)
 
+/** The last regular beats, where every blow counts more. Beats count from 1. */
+export const isMeltdown = beat => beat > BEATS - HEAT.length && beat <= BEATS
+export const isOvertime = beat => beat > BEATS
+
+export const otherSeat = seat => (seat === 'a' ? 'b' : 'a')
+
 /** How much damage is multiplied on this beat. */
 export function heat(beat) {
-  if (beat > BEATS) return OVERHEAT
-  return HEAT[beat - (BEATS - HEAT.length) - 1] ?? 1
+  if (isOvertime(beat)) return OVERHEAT
+  return isMeltdown(beat) ? HEAT[beat - (BEATS - HEAT.length) - 1] : 1
 }
 
 /** How many passive beats in a row the crowd forgives on this beat. */
 export function patience(beat) {
-  if (beat > BEATS) return 0
-  return heat(beat) > 1 ? HOT_PATIENCE : PATIENCE
+  if (isOvertime(beat)) return 0
+  return isMeltdown(beat) ? HOT_PATIENCE : PATIENCE
 }
 
 function freeze(value) {

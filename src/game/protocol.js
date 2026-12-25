@@ -1,8 +1,8 @@
 // A match is a list of signed moves. This file turns the list into the state of the match. docs/protocol.md has the
 // table of every state and move. Everything in a row was written by a stranger.
-import { KO_BONUS, ROUNDS, VERSION, WEDGES, cleanCards, runRound } from '../engine/index.js'
+import { KO_BONUS, ROUNDS, VERSION, WEDGES, cleanCards, otherSeat, runRound } from '../engine/index.js'
 import { canon, isSmall } from './canon.js'
-import { cleanColor, cleanName, cleanTaunt, tidyCard } from './clean.js'
+import { cleanColor, cleanName, cleanTaunt, nameBeside, tidyCard } from './clean.js'
 import { sha256 } from './sha256.js'
 import { isKey, signatureCheck } from './signing.js'
 
@@ -22,7 +22,6 @@ const SEAT_MOVES = ['seal', 'show', 'late', 'quit', 'close'] // all that the key
 export const isMatchId = value => typeof value === 'string' && /^[0-9a-f]{16}$/.test(value)
 const isHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
-const other = seat => (seat === 'a' ? 'b' : 'a')
 
 /** The public id of a room. The name itself never leaves the device. */
 export function roomId(name) {
@@ -179,7 +178,7 @@ function expire(state, time) {
 const MOVES = {
   join(state, row, open) {
     if (state.status !== 'waiting' || !isJoin(row, open)) return
-    state.b = newSeat(row.data)
+    state.b = { ...newSeat(row.data), name: nameBeside(state.a.name, row.data.name) }
     state.status = 'live'
     state.last = row.createdAt
     enter(state, 'seal', row.createdAt)
@@ -190,14 +189,14 @@ const MOVES = {
     if (!player || !isHash(data.hash)) return
     player.seal = data.hash
     state.last = createdAt
-    if (state[other(data.seat)].seal) enter(state, 'show', createdAt)
+    if (state[otherSeat(data.seat)].seal) enter(state, 'show', createdAt)
   },
 
   show(state, { data, createdAt }) {
     const player = turnOf(state, data, state.phase)
     const hash = player && hashOf(data)
     if (!hash) return
-    if (state.phase === 'seal' && state[other(data.seat)].seal) {
+    if (state.phase === 'seal' && state[otherSeat(data.seat)].seal) {
       // The rival can change nothing any more, so this seat needs no seal of its own: it seals and shows in one move.
       player.seal = hash
       enter(state, 'show', createdAt)
@@ -205,12 +204,12 @@ const MOVES = {
     if (state.phase !== 'show' || player.seal !== hash) return
     player.shown = { cards: legalCards(data.cards, state.round), taunt: cleanTaunt(data.taunt) }
     state.last = createdAt
-    if (didPart(state, state[other(data.seat)])) fight(state, createdAt)
+    if (didPart(state, state[otherSeat(data.seat)])) fight(state, createdAt)
   },
 
   late(state, { data, createdAt }) {
     if (state.status !== 'live' || data.round !== state.round || !SEATS.includes(data.seat)) return
-    const rival = state[other(data.seat)]
+    const rival = state[otherSeat(data.seat)]
     if (!didPart(state, state[data.seat]) || didPart(state, rival) || createdAt < deadline(state)) return
     state.last = createdAt
     if (state.phase === 'show') return finish(state, createdAt, data.seat, 'opponent did not show the sealed cards')
@@ -222,7 +221,7 @@ const MOVES = {
 
   quit(state, { data, createdAt }) {
     if (state.status === 'waiting') return MOVES.close(state, { data, createdAt })
-    if (SEATS.includes(data.seat)) finish(state, createdAt, other(data.seat), 'forfeit')
+    if (SEATS.includes(data.seat)) finish(state, createdAt, otherSeat(data.seat), 'forfeit')
   },
 
   close(state, { data, createdAt }) {

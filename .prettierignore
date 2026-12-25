@@ -2,7 +2,6 @@ dist
 node_modules
 tests/golden
 archive
-src/web/rules
-src/web/arena/vendor
+src/web/old-rules
 *.txt
 package-lock.json

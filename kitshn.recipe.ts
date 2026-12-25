@@ -1,5 +1,5 @@
 import { defineApps, site } from 'kitshn'
-import { RECENT_SQL } from './src/game/ledger.js'
+import { STORAGE } from './tools/site.mjs'
 
 export default defineApps({
   stickfight: site({
@@ -7,16 +7,7 @@ export default defineApps({
     output: 'dist',
     hostname: 'stickfight',
     spa: true, // /m/<match> is the page
-    // `everyone` holds view, so anyone may add a move. Nobody but the owner may change or delete one.
     // Without `live`, because its presence would show visitors the names of members who are signed in.
-    collections: {
-      moves: {
-        rules: { create: 'view', read: 'view', update: 'control', delete: 'control' },
-        indexes: ['match', 'room'],
-        createRateLimit: { max: 60, windowSec: 60 },
-        maxCreateBodyBytes: 8192,
-      },
-    },
-    queries: { recent: { sql: RECENT_SQL } },
+    ...STORAGE,
   }),
 })

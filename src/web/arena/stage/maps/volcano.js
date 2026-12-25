@@ -1,7 +1,7 @@
 import { toon, glow } from '../../lib/materials.js'
 import { seeded, TAU } from '../../lib/math.js'
 import { SIDES3, lava, ridge } from './kit.js'
-import * as THREE from '../../vendor/three.js'
+import * as THREE from 'three'
 
 /** Fondue Volcano: a slab of rock in a sea of lava, seats on basalt columns, and two stone mice that never stop pouring. */
 export const volcano = {

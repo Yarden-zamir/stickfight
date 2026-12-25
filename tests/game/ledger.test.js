@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createClock } from '../../src/game/ledger.js'
 import { WAIT, createIdentity, sign } from '../../src/game/protocol.js'
-import { createSite } from './site.js'
+import { createSite } from '../site.js'
 
 const id = n => n.toString(16).padStart(16, '0')
 

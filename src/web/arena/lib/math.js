@@ -1,4 +1,4 @@
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 export const TAU = Math.PI * 2
 /** From a to b as t runs from 0 to 1. */
@@ -37,3 +37,13 @@ export const shortestTurn = (from, to) => {
 
 /** lerp with a soft start and end. */
 export const glide = (a, b, x) => a + (b - a) * easeInOut(x)
+
+/** Draws from [thing, weight] pairs. roll is a number from 0 to 1. */
+export function drawWeighted(pairs, roll) {
+  let x = roll * pairs.reduce((sum, [, weight]) => sum + weight, 0)
+  for (const [thing, weight] of pairs) {
+    x -= weight
+    if (x <= 0) return thing
+  }
+  return pairs.at(-1)?.[0]
+}

@@ -1,4 +1,6 @@
 // The texts for agents. Their tables come from the engine, so they can never disagree with a fight.
+import { MAX_NAME_LENGTH } from '../engine/index.js'
+import { MAX_TAUNT } from '../game/clean.js'
 
 /** What /prompt.txt says for everybody who opens it. The lobby fills the same gaps from its form. */
 export const PROMPT = {
@@ -30,6 +32,8 @@ export function llmsText(template, site, rules) {
       .map(([name, text]) => `- \`${name}\`: ${text}`)
       .join('\n'),
     HEIGHTS: heights(moves),
+    TAUNT: MAX_TAUNT,
+    CARD_NAME: MAX_NAME_LENGTH,
     CHARGE: rules.power.charge,
     FRESH: rules.fresh,
     LOOP: rules.fresh + 1,

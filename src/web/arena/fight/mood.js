@@ -7,17 +7,7 @@ export function createMoods({ show, fighters }) {
   function crowdMood(round, index, side) {
     const event = round.beats[index]?.[side]
     if (!event) return NAMELESS
-    let n = event.stall || 0
-    let limit = event.patience ?? 3
-    if (show.legacy) {
-      limit = index + 1 > 11 ? 0 : 2
-      for (let k = index; k >= 0; k--) {
-        const q = round.beats[k][side]
-        if (q.move === 'stunned') continue
-        if (['hit', 'blocked', 'parried', 'dodged', 'stuffed', 'parry', 'slipped'].includes(q.result)) break
-        n++
-      }
-    } // matches from before the crowd told us
+    const { stall: n = 0, patience: limit = 3 } = event
     return { n, limit, level: !n ? 0 : n >= limit ? 3 : n >= 2 ? 2 : 1 }
   }
 

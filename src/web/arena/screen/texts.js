@@ -1,6 +1,6 @@
-import { title } from '../../rules.js'
+import { title } from '../../rulebook/index.js'
 import { esc } from '../lib/dom.js'
-import { SIDES, otherSide } from '../lib/ring.js'
+import { POWER_UPS, SIDES, otherSide } from '../lib/ring.js'
 
 export function createTexts({ fighters, cards, show, moods }) {
   const { rulebook } = cards
@@ -25,14 +25,13 @@ export function createTexts({ fighters, cards, show, moods }) {
     const foe = otherSide(side)
     const event = beat[side]
     const reply = beat[foe]
-    const rules = rulebook.data?.moves
-    const jumps = reply.move === 'jump_kick' && (rules?.jump_kick.body || show.match.rules !== 3)
+    const { moves } = rulebook.rules
     const staysUp = before?.[foe].air && !reply.dive && reply.move !== 'stunned'
     const apart = (a, b) => Math.abs(a - b)
     if (reply.result === 'slipped') return 'circled away'
     if (apart(event.z || 0, reply.z || 0) > (event.move === 'kick' ? 1 : 0)) return 'wrong lane'
-    if (apart(event.at ?? event.x, reply.at ?? reply.x) > (rules?.[event.move]?.range ?? 2)) return 'too far away'
-    return reply.move === 'fly' || jumps || staysUp ? 'too low, rival in the air' : 'too far away'
+    if (apart(event.at ?? event.x, reply.at ?? reply.x) > (moves[event.move]?.range ?? 2)) return 'too far away'
+    return reply.move === 'fly' || reply.leaps || staysUp ? 'too low, rival in the air' : 'too far away'
   }
 
   /** How a hit came through, seen from the striker. */
@@ -43,7 +42,7 @@ export function createTexts({ fighters, cards, show, moods }) {
     if (event.flank) return ' lands from the side'
     if (event.dive) return ' dives in and lands'
     if (event.move === 'grab' && guards) return ' breaks the guard'
-    if (reply.move === 'charge' || reply.move === 'rest') return ` punishes ${rival}'s power-up`
+    if (POWER_UPS.has(reply.move)) return ` punishes ${rival}'s power-up`
     if (reply.result === 'stuffed') return ` beats ${rival}'s ${title(reply.move)}`
     if (event.calc?.by?.late) return ' lands second'
     if (reply.calc?.by?.late) return ' lands first'
@@ -74,7 +73,7 @@ export function createTexts({ fighters, cards, show, moods }) {
       case 'interrupted':
         return `${me}'s snack is ruined`
     }
-    if ((event.move === 'charge' || event.move === 'rest') && !reply.dmg) return `${me} powers up`
+    if (POWER_UPS.has(event.move) && !reply.dmg) return `${me} powers up`
     return event.move === 'fly' && event.air ? `${me} takes to the sky` : null
   }
 
@@ -87,7 +86,7 @@ export function createTexts({ fighters, cards, show, moods }) {
       return [
         tellMove(beat, side),
         boo && `The crowd pelts ${me} for stalling${booTag(show.beatIndex, side, boo)}`,
-        warned && `Last warning for ${me}: attack!`,
+        warned && `Last warning for ${me}: attack, or the crowd throws cheese`,
         limit && `${me} breaks the limit!`,
       ].filter(Boolean)
     })

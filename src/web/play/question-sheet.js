@@ -1,6 +1,6 @@
 // The sheet where a player chooses what a gate asks: common questions first, every field of the rules below them.
-import { cleanCards } from '../../engine/index.js'
-import { esc } from '../rules.js'
+import { MAX_TEST_LENGTH, cleanCards } from '../../engine/index.js'
+import { esc } from '../rulebook/index.js'
 import {
   COMPARE,
   FIELDS,
@@ -16,7 +16,7 @@ import {
   valueWord,
   write,
 } from './question.js'
-import { RULES, named, title } from './words.js'
+import { RULES, named } from './words.js'
 
 const LAST = [...RULES.cards, 'scrap', 'stunned', 'none']
 const groups = [...new Set(Object.values(FIELDS).map(field => field.group))]
@@ -74,7 +74,7 @@ function choiceControls({ field, op, values }, i) {
 
 function flagControls({ field, op, values }, i) {
   const { yes, no } = FIELDS[field]
-  const now = (op !== '!=') === (values[0].toLowerCase() === 'true')
+  const now = (op !== '!=') === (values[0] === 'true')
   return `<div class="chips" role="group" aria-label="Yes or no">${[
     [true, yes],
     [false, no],
@@ -103,7 +103,8 @@ export function askForQuestion(text, number) {
       cleanCards([{ at: 'A2', if: [{ test: write(now), go: 'up' }], else: 'down' }], 1)
       return ''
     } catch (error) {
-      if (write(now).length > 160) return 'That is too long for one question. Choose fewer moves, or ask it in two.'
+      if (write(now).length > MAX_TEST_LENGTH)
+        return 'That is too long for one question. Choose fewer moves, or ask it in two.'
       return named(error.message.replace(/^card 0: /, '')).replace(/^\w+ compares/, 'This compares')
     }
   }

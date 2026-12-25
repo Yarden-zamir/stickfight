@@ -1,7 +1,7 @@
 import { additive } from '../lib/materials.js'
 import { clamp, easeOut, hot, random } from '../lib/math.js'
 import { VUV } from '../lib/shaders.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 export function createFlashes({ stage }) {
   const { scene, camera } = stage

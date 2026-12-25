@@ -63,7 +63,7 @@ function takeTurns(a, b, beat, round, explain) {
   const choices = [a.choose(b, beat, round, explain), b.choose(a, beat, round, explain)]
   const [first, second] = choices.map(({ move, card, path, could }, i) => {
     const event = { move, card, result: null, dmg: 0, path }
-    if (explain) Object.assign(event, { could, skipped: [] })
+    if (explain) event.could = could
     return {
       me: i ? b : a,
       foe: i ? a : b,

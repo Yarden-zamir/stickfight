@@ -11,11 +11,14 @@
     "dev": "SITE=http://127.0.0.1:8787 KITSHN_TRY_AS=anonymous kitshn try --port 8787",
     "archive": "node tools/archive.mjs",
     "test": "node --test \"tests/**/*.test.js\"",
-    "format": "prettier --write ."
+    "test:browser": "node tests/web/play.e2e.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "prettier": "^3.10.3",
+    "puppeteer-core": "^26.3.0",
     "three": "^0.188.0"
   }
 }

@@ -55,7 +55,7 @@ export function summary({ boards, rounds, phase, since, deadline, start, ...m })
 }
 
 /**
- * The archive at a glance: the list, the champions and the ids for the demo button. The champions are a friendly table
+ * The archive at a glance, which the build writes to /matches/index.json: the list, the champions and the ids for the demo button. The champions are a friendly table
  * and prove nothing: one person can hold two keys and play against themselves. A match counts after three rounds, so
  * that this at least takes some time. Fighters are told apart by key, and by name in matches from before the keys.
  */
@@ -89,19 +89,15 @@ export function indexOf(matches) {
 }
 
 export async function readArchive(dir = ARCHIVE) {
-  const files = (await readdir(dir)).filter(f => f.endsWith('.json') && f !== 'index.json').sort()
+  const files = (await readdir(dir)).filter(f => f.endsWith('.json')).sort()
   return Promise.all(files.map(async f => JSON.parse(await readFile(join(dir, f), 'utf8'))))
-}
-
-export async function writeIndex(dir = ARCHIVE) {
-  const index = indexOf(await readArchive(dir))
-  await writeFile(join(dir, 'index.json'), JSON.stringify(index) + '\n')
-  return index
 }
 
 /** False if this match is already there. It is never written again. */
 export async function writeMatch(match, dir = ARCHIVE) {
-  if (!/^[\w-]{1,40}$/.test(match.match) || match.match === 'index') throw Error(`not a match id: ${match.match}`)
+  if (!/^[\w-]{1,40}$/.test(match.match) || match.match === 'index')
+    // the build puts the index there
+    throw Error(`not a match id: ${match.match}`)
   await mkdir(dir, { recursive: true })
   try {
     await writeFile(join(dir, `${match.match}.json`), JSON.stringify(freeze(match)) + '\n', { flag: 'wx' })
@@ -179,7 +175,6 @@ async function main() {
       gone.push({ id, group })
     }
   }
-  if (archived) await writeIndex(opt.dir)
   console.log(`${rows.length} of 10,000 rows in use. ${archived} finished matches are new in ${opt.dir}`)
 
   for (const { id, group } of gone) {

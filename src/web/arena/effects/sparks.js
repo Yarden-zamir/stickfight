@@ -1,6 +1,6 @@
 import { TAU, V3, clamp, random } from '../lib/math.js'
 import { calm } from '../lib/ring.js'
-import * as THREE from '../vendor/three.js'
+import * as THREE from 'three'
 
 export function createSparks({ stage }) {
   const { scene } = stage
