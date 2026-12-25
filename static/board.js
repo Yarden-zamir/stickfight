@@ -11,7 +11,7 @@ export function makeBoard(el, deck, { mini = false, html }) {
   el.classList.add('pipes'); el.classList.toggle('mini', mini); el.innerHTML = h + '<svg class="net" aria-hidden="true"></svg><div class="start">START</div><div class="spark"></div>'
   const cells = [...el.querySelectorAll('.cell')], net = el.querySelector('.net'), spark = el.querySelector('.spark'), startEl = el.querySelector('.start'), at = i => { const [x, y] = spot(deck[i].at), c = cells[y * COLS + x]; return { x: c.offsetLeft + c.offsetWidth / 2, y: c.offsetTop + c.offsetHeight / 2, w: c.offsetWidth / 2, h: c.offsetHeight / 2 } }
   const next = (i, way) => { const go = way === 'else' || typeof way !== 'number' ? deck[i][way] : deck[i].if[way].go, [x, y] = spot(deck[i].at), [dx, dy] = SIDES[go]; return top[name(x + dx, y + dy)] }
-  let pipe = {}, home = [0, 0], pos = null
+  let pipe = {}, home = [0, 0], rest = null // rest: the card under the spark, so that it stays there when the board changes size
 
   function lay() {
     if (!el.offsetWidth) return; pipe = {}; const k = mini ? .5 : 1, gx = cells[1].offsetLeft - cells[0].offsetLeft - cells[0].offsetWidth, st = cells[COLS]; home = [st.offsetLeft - (mini ? 9 : 17), st.offsetTop + st.offsetHeight / 2]; startEl.style.top = home[1] + 'px'
@@ -25,9 +25,9 @@ export function makeBoard(el, deck, { mini = false, html }) {
       const b = [a[0] + p.dx * len, a[1] + p.dy * len], lone = p.way === 'out' && !deck[p.i].miss, col = PIPE[lone ? 'plain' : p.way], tip = 7 * k, q = [b[0] - p.dx * tip, b[1] - p.dy * tip], id = p.i + '-' + p.way; pipe[id] = [a, b]
       const head = `M${b}L${[q[0] - p.dy * tip - p.dx * tip * .3, q[1] - p.dx * tip - p.dy * tip * .3]}L${[q[0] + p.dy * tip - p.dx * tip * .3, q[1] + p.dx * tip - p.dy * tip * .3]}z`, m = [(a[0] + b[0]) / 2 - p.dx * 3, (a[1] + b[1]) / 2 - p.dy * 3], tag = { out: '✓', miss: '✗', else: 'E' }[p.way] ?? p.way + 1
       out += `<g class="pg" data-k="${id}"><path d="M${a}L${p.j != null ? q : b}" stroke="#0b0712" stroke-width="${13 * k}" stroke-linecap="round"/><path d="M${a}L${p.j != null ? q : b}" stroke="${col}" stroke-width="${6.5 * k}" ${p.j == null ? `stroke-dasharray="${3 * k} ${3 * k}"` : ''}/>${p.j != null ? `<path d="${head}" fill="${col}" stroke="#0b0712" stroke-width="${2 * k}"/>` : ''}${!mini && !lone ? `<circle cx="${m[0]}" cy="${m[1]}" r="8" fill="${col}" stroke="#0b0712" stroke-width="2"/><text x="${m[0]}" y="${m[1] + 3.8}">${tag}</text>` : ''}</g>`
-    }); net.innerHTML = out; go(pos || home)
+    }); net.innerHTML = out; go(rest == null ? home : mid(rest))
   }
-  const go = p => { pos = el.offsetWidth ? p : null; spark.style.transform = `translate(${p[0]}px,${p[1]}px)`; const box = el.parentElement; if (!mini && box.scrollWidth > box.clientWidth + 4) box.scrollLeft += (p[0] - box.clientWidth / 2 - box.scrollLeft) * .12 }
+  const go = p => { spark.style.transform = `translate(${p[0]}px,${p[1]}px)`; const box = el.parentElement; if (!mini && box.scrollWidth > box.clientWidth + 4) box.scrollLeft += (p[0] - box.clientWidth / 2 - box.scrollLeft) * .12 }
   /** Every move that the next beat could reach from a card, whatever the gates say. */
   function reach(from, worked) {
     const cards = new Set, pipes = new Set, seen = new Set, visit = i => { if (i == null) { if (seen.has('s')) return; seen.add('s'); return visit(top[START]) } if (seen.has(i)) return; seen.add(i); if (!deck[i].if) return cards.add(i); for (const [way] of exits(deck[i])) { pipes.add(i + '-' + way); visit(next(i, way)) } }
@@ -38,12 +38,13 @@ export function makeBoard(el, deck, { mini = false, html }) {
   /** The way of the spark as points, from the path that the engine reported. */
   function route(path, from) {
     const r = [{ p: from == null ? home : mid(from) }], ends = k => pipe[k] || [home, home]; let key = null // same length on every board, also before it has a size
-    path.forEach((q, n) => { if (q.card == null) { if (key) r.push({ p: ends(key)[1], key }); r.push({ p: home, jump: !!key, start: true }); key = 's'; return } if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); if (n || from == null) r.push({ p: mid(q.card), card: q.card, exit: q.exit, why: q.why }); key = q.exit == null ? null : q.card + '-' + q.exit }); return r
+    path.forEach((q, n) => { if (q.card == null) { if (key) r.push({ p: ends(key)[1], key }); r.push({ p: home, jump: !!key, start: true }); key = 's'; return } if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); if (n || from == null) r.push({ p: mid(q.card), card: q.card, exit: q.exit, why: q.why }); key = q.exit == null ? null : q.card + '-' + q.exit }); if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); return r
   }
   function paint({ near, lit = new Map, now = null, pipes = new Set } = {}) {
+    rest = now
     el.querySelectorAll('[data-i]').forEach(c => { const i = +c.dataset.i, on = lit.get(i); c.classList.toggle('near', !!near?.cards.has(i)); c.classList.toggle('now', now === i); c.classList.toggle('lit', lit.has(i)); c.classList.toggle('pass', !!on?.why); c.querySelectorAll('.br').forEach(b => b.classList.toggle('take', on?.exit != null && b.dataset.b === String(on.exit))) })
     el.querySelectorAll('.pg').forEach(g => { g.classList.toggle('on', pipes.has(g.dataset.k) || g.dataset.k === 's' && pipes.has('s')); g.classList.toggle('may', !!near?.pipes.has(g.dataset.k)) })
   }
   new ResizeObserver(lay).observe(el); lay()
-  return { lay, go, mid, reach, route, paint, deck, el, get home() { return home }, hasPos: () => pos, reset() { go(home); paint() } }
+  return { lay, go, mid, reach, route, paint, deck, el, get home() { return home }, reset() { go(home); paint() } }
 }

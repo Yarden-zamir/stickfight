@@ -172,6 +172,19 @@ class Api(unittest.TestCase):
         S.save_match(S.MATCHES[mid])
         S.load()
         self.assertEqual((S.MATCHES[mid]["status"], S.MATCHES[mid]["winner"]), ("done", None))
+        S.MATCHES[mid]["rounds"] = [dict(round=1, winner=None, ko=False, hp=[1, 1], beats=[], decks={})]
+        code, v = self.call(f"/api/match/{mid}", login="old-seat-a")  # its players still learn how it ended
+        self.assertEqual((code, v["status"], v["reason"], v["round_result"]), (200, "done", "the rules changed during this match", None))
+
+    def test_worked_counts_moves_without_a_blow(self):
+        import grid as G
+        M = lambda at, move, out: dict(at=at, move=move, out=out, round=1)
+        a, b = [M("A2", "charge", "right"), M("B2", "block", "left")], [M("A2", "charge", "right"), M("B2", "dash", "left")]
+        r = E.run_round(G.Board(a), G.Board(b))
+        k = S.card_report(dict(r, decks=dict(a=a, b=b)), "a")[0]
+        hurt = sum(bool(x["b"]["dmg"] or x["a"].get("boo")) for x in r["beats"] if x["a"]["move"] == "charge")
+        self.assertEqual((k["move"], k["worked"]), ("charge", k["played"] - hurt))
+        self.assertGreater(k["worked"], 0)
 
     def test_shared_prompt(self):
         with urllib.request.urlopen(self.url + "/prompt.txt") as f:

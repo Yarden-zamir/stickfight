@@ -330,7 +330,7 @@ export function arena(mid, get) {
   let trip = {}, tripLen = 0
   function ways() { // The sparks run through the pipes before the blow: gates first, then the move.
     phase = 'route'; t = 0; tripLen = 0; const b = M.rounds[ri].beats[bi]
-    for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => n.paint({ now: c.from })); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; tripLen = Math.max(tripLen, trip[s].r[0].length - 1); nets[s].forEach((n, k) => { n.paint({ near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
+    for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; tripLen = Math.max(tripLen, trip[s].r[0].length - 1); nets[s].forEach((n, k) => { n.paint({ near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
   }
   const say = (s, text) => { for (const id of ['q', 'k']) { const el = $(id + s); if (el && el.textContent !== text) el.textContent = text } }
   const LOOK = .34, HOP = .085

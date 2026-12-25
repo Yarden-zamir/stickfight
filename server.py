@@ -224,7 +224,7 @@ def card_report(r, s):
         if me["card"] in row:
             k = row[me["card"]]
             k["played"] += 1
-            k["worked"] += me["result"] in E.WORKED
+            k["worked"] += me["result"] in E.WORKED if me["result"] or me["move"] in ("parry", "sidestep") else not op["dmg"] + me.get("boo", 0)
             k["damage"] += me["dmg"]
             k["taken"] += op["dmg"] + me.get("boo", 0)
     return list(row.values())
@@ -270,10 +270,11 @@ def mine(m, s):
     if m["status"] == "waiting":
         return dict(v, your_turn=False, next="Waiting for an opponent. GET this match again with wait=25.")
     me, op = m[s], m[o]
+    piped = all("at" in k for x in SIDE for k in m[x]["deck"])  # matches from before the boards still show their outcome
     turn = m["status"] == "live" and me["pending"] is None
     v.update(your_turn=turn, you=dict(name=me["name"], cheese=me["cheese"], damage=me["dealt"]),
              opponent=dict(name=op["name"], cheese=op["cheese"], damage=op["dealt"], ready=op["pending"] is not None),
-             your_board=on_top(me["deck"]), opponent_board=on_top(op["deck"]))
+             your_board=on_top(me["deck"]) if piped else me["deck"], opponent_board=on_top(op["deck"]) if piped else op["deck"])
     if m["status"] == "live":
         v["prize"] = E.WEDGES[m["round"] - 1] + m["pot"]
         v["seconds_left"] = max(0, int(m["deadline"] - time.time()))
@@ -285,8 +286,8 @@ def mine(m, s):
         v["prize"] = {"won": "THE BIG CHEESE", "lost": "a crumb", "shared": "half a cheese each"}[v["result"]]
     v["history"] = [dict(round=r["round"], result="draw" if not r["winner"] else "won" if r["winner"] == s else "lost", ko=r["ko"],
                          your_hp=r["hp"][s == "b"], opponent_hp=r["hp"][s == "a"]) for r in m["rounds"]]
-    v["round_result"] = round_result(m, s) if m["rounds"] else None
-    v["last_round"] = [dict(beat=b["beat"], you=by_cell(m[s]["deck"], b[s]), opponent=by_cell(m[o]["deck"], b[o])) for b in m["rounds"][-1]["beats"]] if m["rounds"] else []
+    v["round_result"] = round_result(m, s) if m["rounds"] and piped else None
+    v["last_round"] = [dict(beat=b["beat"], you=by_cell(m[s]["deck"], b[s]), opponent=by_cell(m[o]["deck"], b[o])) for b in m["rounds"][-1]["beats"]] if m["rounds"] and piped else []
     return v
 
 
