@@ -30,10 +30,12 @@ class Grid(unittest.TestCase):
         r = fight([M("A2", "fondue"), M("B2", "jab")])[0]["a"]
         self.assertEqual((r["move"], r["path"][1]["why"]), ("jab", "needs 6 stamina, had 4"))
 
-    def test_loop_without_a_move_ends_in_instinct(self):
+    def test_loop_without_a_move_plays_the_start_card(self):
         loop = [Q("A2", ("distance > 0", "right")), Q("B2", ("distance > 0", "left"))]
-        self.assertEqual(moves(fight(loop), 1), ["instinct"])
-        self.assertEqual(moves(fight([]), 1), ["instinct"])
+        self.assertEqual(moves(fight(loop), 1), ["scrap"])
+        self.assertEqual([q["card"] for q in fight(loop)[0]["a"]["path"]], [None, 0, 1, None])   # the spark runs back to START
+        self.assertEqual(moves(fight([]), 1), ["scrap"])
+        self.assertEqual(fight([])[0]["a"]["path"], [dict(card=None)])
 
     def test_block_works_only_when_it_blocks(self):
         board = [M("A2", "block", "up", miss="down"), M("A1", "jab"), M("A3", "charge")]

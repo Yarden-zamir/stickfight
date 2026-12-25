@@ -11,6 +11,7 @@ KO_BONUS = 1
 WALL_SPLAT = 5
 NIBBLE = 18
 PATIENCE, BOO = 2, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage
+SCRAP_ST = 2          # stamina a scrap gives back when it lands. With 3, boards that live off START beat all others
 WASTED_REGEN = 0      # stamina regained on a beat where a parry catches nothing
 STALE = 0.75
 MAX_POWER, POWER_HIT = 9, 0.07  # every power level adds 7% damage; a round starts at power round - 1
@@ -20,8 +21,8 @@ MAX_TESTS = 4          # tests in one condition
 LANE = 1               # lanes run from -LANE to LANE, both fighters start in the middle one
 FLANK, DIVE_HIT = 1.2, 1.35  # damage from the side, and out of a dive
 DIVE = 2               # tiles a flying fighter covers when it attacks someone on the ground
-MELEE = {"instinct", "jab", "sweep", "kick", "jump_kick", "uppercut", "grab"}
-TRACKS = {"dash", "jump_kick", "instinct"}  # these line up with the opponent's lane
+MELEE = {"scrap", "jab", "sweep", "kick", "jump_kick", "uppercut", "grab"}
+TRACKS = {"dash", "jump_kick", "scrap"}  # these line up with the opponent's lane
 
 # kind: strike | grab | throw | ult (attacks), guard, move, exposed
 MOVES = {
@@ -34,14 +35,14 @@ MOVES = {
     "cheese_throw": dict(cost=3, kind="throw", dmg=10, range=12, speed=2, push=0, text="A volley of ki cheese. Any range, any height, your lane only. Parry sends it back."),
     "fondue":       dict(cost=6, kind="ult", dmg=38, range=5, speed=0, push=3, uses=1, text="Ultimate beam, any height, your lane only. Once per round. Block halves it, dodge avoids it, parry does not work. Any connecting faster attack stuffs it."),
     "block":        dict(cost=1, kind="guard", step=1, text="Push 1 forward behind a shield. Strikes and cheese_throw deal 20%, fondue 50%, with no push or stun. +2 stamina if it blocks something. Loses to grab."),
-    "parry":        dict(cost=2, kind="guard", step=1, text="Slide 1 forward into a counter. Negates jab, kick, jump_kick, uppercut and instinct: attacker takes 14 and is stunned next beat. Reflects cheese_throw. Loses to grab, sweep and fondue. If it catches nothing, you regain no stamina this beat."),
+    "parry":        dict(cost=2, kind="guard", step=1, text="Slide 1 forward into a counter. Negates jab, kick, jump_kick, uppercut and scrap: attacker takes 14 and is stunned next beat. Reflects cheese_throw. Loses to grab, sweep and fondue. If it catches nothing, you regain no stamina this beat."),
     "dodge":        dict(cost=1, kind="guard", step=-1, text="Steps back 1 first, then avoids everything except a jab or sweep that still reaches."),
     "dash":         dict(cost=1, kind="move", step=3, text="Move up to 3 forward and into the opponent's lane."),
     "sidestep":     dict(cost=1, kind="move", step=1, text="Circle: one lane sideways, off the opponent's line, and 1 tile forward. Only kick and jump_kick can follow. +2 stamina if it makes an attack miss. Does not play when no lane is free."),
     "fly":          dict(cost=1, kind="move", text="Take off before attacks land, too fast for a jump_kick to catch. Once you are up, from the ground only uppercut, jump_kick, cheese_throw and fondue reach you. You stay up until you dive, get hit or are stunned, and regain 1 stamina less per beat."),
     "charge":       dict(cost=0, kind="exposed", text="Power up: +1 power for the rest of the round and +3 stamina on top of regeneration. Takes 1.5x damage this beat."),
     "nibble":       dict(cost=3, kind="snack", uses=2, step=-1, text=f"Flip 1 back and eat magic cheese: heal {NIBBLE}. Twice per round. Any damage this beat cancels the heal."),
-    "instinct":     dict(cost=0, kind="strike", dmg=5, range=2, speed=1, push=0, step=2, auto=True, text="Not a card. When no card fits, the fighter rushes up to 2 forward into the opponent's lane and swings."),
+    "scrap":        dict(cost=0, kind="strike", dmg=7, range=2, speed=1, push=0, step=2, auto=True, text="The card on START, played when the spark finds no other move: up to 2 forward into the opponent's lane and a wild swing. Slow, so almost any attack stuffs it. Landing it gives back 2 stamina."),
 }
 ATTACK = {"strike", "grab", "throw", "ult"}
 NUM = {"beat", "round", "distance", "my_hp", "opp_hp", "hp_lead", "my_stamina", "opp_stamina", "my_wall", "opp_wall", "lane_gap", "my_power", "opp_power", "opp_repeats", "visits"}
@@ -57,7 +58,7 @@ FIELDS = {
     "my_stamina": "0 to 10", "opp_stamina": "0 to 10",
     "my_power": "0 to 9, starts at round - 1", "opp_power": "same, for the opponent",
     "my_wall": "free tiles behind me", "opp_wall": "free tiles behind the opponent",
-    "my_last": "what I did last beat: a move, instinct, stunned, or none on beat 1", "opp_last": "same, for the opponent",
+    "my_last": "what I did last beat: a move, scrap, stunned, or none on beat 1", "opp_last": "same, for the opponent",
     "my_result": "how my last beat went: " + ", ".join(sorted(RESULTS)), "opp_result": "same, for the opponent",
     "opp_repeats": "how many beats in a row the opponent just used the same move, 0 on beat 1",
     "visits": "gates only: how often the spark came through this gate before, this round",
@@ -217,7 +218,7 @@ class Fighter:
                 self.cool[i] = beat
                 return c["move"], i
             self.skipped.append(dict(card=i, move=c["move"], why=why))
-        return "instinct", None
+        return "scrap", None
 
 
 def shift(me, opp, step):
@@ -238,7 +239,7 @@ def land(att, df, move, dmove):
     gap = abs(att.z - df.z)
     if abs(att.x - df.x) > m["range"] or gap > m.get("wide", 0):
         return "whiff", 0
-    if df.air and not att.air and move in ("instinct", "jab", "sweep", "kick", "grab"):
+    if df.air and not att.air and move in ("scrap", "jab", "sweep", "kick", "grab"):
         return "whiff", 0
     if d.get("air") and move in ("sweep", "grab", "cheese_throw"):
         return "whiff", 0
@@ -248,7 +249,7 @@ def land(att, df, move, dmove):
         return "stuffed", 0
     if dmove == "dodge" and move not in ("jab", "sweep"):
         return "dodged", 0
-    if dmove == "parry" and not gap and move in ("instinct", "jab", "kick", "jump_kick", "uppercut", "cheese_throw"):
+    if dmove == "parry" and not gap and move in ("scrap", "jab", "kick", "jump_kick", "uppercut", "cheese_throw"):
         return "parried", 0
     if dmove == "block" and not gap and m["kind"] != "grab":
         return "blocked", 0.5 if m["kind"] == "ult" else 0.2
@@ -360,6 +361,8 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 hurt[o] += d
                 ev[i]["dmg"] += d
                 if res[i][0] == "hit":
+                    if mv[i] == "scrap":
+                        f[i].st += SCRAP_ST
                     if f[0].z != f[1].z:
                         ev[i]["flank"] = True
                     push[o] = m["push"]
@@ -425,7 +428,7 @@ def rules():
     return dict(
         goal="Win the Big Cheese: hold more cheese wedges than your opponent after 6 rounds.",
         rounds=ROUNDS, beats_per_round=BEATS, cards_per_round=CARDS_PER_ROUND, max_conditions=MAX_CONDS,
-        wedges_by_round=WEDGES, ko_bonus=KO_BONUS, wall_splat=WALL_SPLAT, patience=PATIENCE, boo=BOO,
+        scrap_stamina=SCRAP_ST, wedges_by_round=WEDGES, ko_bonus=KO_BONUS, wall_splat=WALL_SPLAT, patience=PATIENCE, boo=BOO,
         start=dict(hp=HP, stamina=START_ST, max_stamina=MAX_ST, regen_per_beat=REGEN, distance=4, arena=ARENA + 1, lanes=2 * LANE + 1),
         power=dict(start="round - 1", max=MAX_POWER, damage_per_level=POWER_HIT, limit_break_hp=LIMIT_HP, limit_break_power=LIMIT_POWER, limit_break_stamina=LIMIT_ST), max_hit=MAX_HIT,
         meltdown=dict(first_beat=BEATS - len(HEAT) + 1, damage=HEAT, patience=HOT_PATIENCE, overtime_beats=OVERTIME, overtime_damage=OVERHEAT),

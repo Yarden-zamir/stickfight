@@ -32,7 +32,7 @@ Your deck is a board of 4 columns and 3 rows, cells A1 to D3 (A1 is top left). C
 - Directions are `up`, `down`, `left` and `right`. `name` is optional on every card.
 - The spark starts at START, which leads into A2. A pipe that points off the board or to an empty cell leads back to START, in the same beat.
 - A move that is impossible right now is passed through at once, by `miss` if it has one, else by `out`. Impossible means: not enough stamina, no uses left (`fondue` 1 and `nibble` 2 per round), a guard right after a guard (`block`, `parry`, `dodge`), `sidestep` without a free lane, `fly` while flying.
-- The spark visits a card at most once per beat. When there is no playable move on the whole route, the fighter acts on `instinct`: it rushes up to 2 forward into the opponent's lane and swings for 5 damage. The next beat starts at START.
+- **START is a card too.** The spark visits a card at most once per beat. When it finds no playable move on the whole route, it runs back to START and you play `scrap`: up to 2 forward into the opponent's lane and a swing for 7 damage, free, range 2, speed 1. If it lands you get 2 stamina back. It is weaker than a real card, but it keeps you in the fight, and it wears out like any move when repeated. The next beat starts at START. You cannot lay, move or cover this card, but you can lead the spark back to it on purpose.
 - A stunned fighter loses the beat, and the spark stays where it is.
 
 A move worked if its result is `hit`, a parry if it caught something, a sidestep if it slipped an attack, a nibble if it healed, a block if it blocked something. Any other move worked if you took no damage that beat.

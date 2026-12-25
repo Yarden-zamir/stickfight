@@ -66,6 +66,7 @@ export function createSound(ctx) {
   const FLAVOUR = {
     jab(h) { snap(.5 + h * .3, 2600) },
     instinct(h) { snap(.5 + h * .3, 2000) },
+    scrap(h) { snap(.55 + h * .3, 1700); tone(210, 60, .12, { type: 'triangle', v: .35, a: .001 }) },
     kick(h) { snap(.75, 1900); tone(300, 70, .1, { type: 'triangle', v: .5, a: .001 }); hiss(700, 120, .22, { type: 'lowpass', v: .55, a: .002 }) },
     jump_kick(h) { snap(.85, 2300); tone(380, 60, .13, { type: 'triangle', v: .5, a: .001 }); hiss(1600, 200, .24, { v: .4, q: .8, a: .002 }) },
     sweep(h) { snap(.7, 1500); hiss(1300, 260, .2, { v: .5, q: .9, at: .012, a: .01 }); drum(70, .14, .5, .13) },

@@ -253,8 +253,8 @@ def round_result(m, s):
         notes.append("Passed through because they were impossible at that moment: " + ", ".join(f"{name(k)} ({k['skipped']}x)" for k in tired) + ".")
     if stuck := [k for k in cards if k.get("gate") and k["passed"] > 2 and len(k["exits"]) == 1]:
         notes.append("These gates always chose the same exit: " + ", ".join(f"{name(k)} ({next(iter(k['exits']))})" for k in stuck) + ".")
-    if n := sum(b[s]["move"] == "instinct" for b in beats):
-        notes.append(f"No playable move on the route on {n} of {len(beats)} beats, so you fought on instinct.")
+    if n := sum(b[s]["move"] == "scrap" for b in beats):
+        notes.append(f"No playable move on the route on {n} of {len(beats)} beats, so you played the scrap on START. The path of those beats says why each card was passed.")
     if n := sum(b[s]["move"] == "stunned" for b in beats):
         notes.append(f"You lost {n} beats to stuns.")
     if n := sum(b[s].get("boo", 0) for b in beats):

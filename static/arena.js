@@ -6,8 +6,8 @@ const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b 
 const V3 = (x = 0, y = 0, z = 0) => new T3.Vector3(x, y, z), hot = (c, k) => new T3.Color(c).multiplyScalar(k)
 const TILE = 1.6, X = t => (t - 6) * TILE, U = .0188, HIT = .42, SIDES = ['a', 'b'], other = s => s === 'a' ? 'b' : 'a'
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-const HEFT = { jab: .2, instinct: .25, sweep: .35, kick: .55, jump_kick: .65, uppercut: .9, grab: .7 } // how heavy a swing sounds, whatever comes of it
-const GOLD = '#ffd23f', MELEE = ['instinct', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab'], TOUCH = ['hit', 'blocked', 'parried']
+const HEFT = { jab: .2, instinct: .25, scrap: .4, sweep: .35, kick: .55, jump_kick: .65, uppercut: .9, grab: .7 } // how heavy a swing sounds, whatever comes of it
+const GOLD = '#ffd23f', MELEE = ['instinct', 'scrap', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab'], TOUCH = ['hit', 'blocked', 'parried']
 const LZ = 2.3, FLY = 3.3, PIV = 1.5 // lane width, flying height, height of the hips that spins and flips turn around
 const WORDS = ['BRIE-TAL!', 'GOUDA HIT!', 'CHEDDARED!', 'FETA-LITY!', 'GRATED!', 'CURDLED!', 'SHREDDED!', 'MELTDOWN!']
 const SCENES = [
@@ -35,9 +35,9 @@ const S = {
   charge: [-10, -22, 40, 96, -58, 80, 48, -52, -46, -16], charge0: [30, -34, 20, 120, 0, 120, 56, -74, -36, -54], nibble: [2, -10, 118, 118, 30, 70, 26, -28, -26, -18],
   win: [-6, 4, 172, 4, -30, 60, 22, -8, -22, -8], sad: [36, -26, 8, 4, 2, 4, 34, -60, -14, -46]
 }
-S.instinct = S.jab2; S.instinct0 = S.jab0; S.rest = S.charge; S.retreat = S.dodge
+S.instinct = S.scrap = S.jab2; S.instinct0 = S.jab0; S.scrap0 = S.uppercut0 || S.jab0; S.rest = S.charge; S.retreat = S.dodge
 // Shoulders turn into each blow: degrees around the spine, wind-up then strike.
-const TWIST = { jab: [-30, 38], instinct: [40, -40], kick: [50, -40], jump_kick: [-20, 30], uppercut: [-45, 50], sweep: [40, -30], grab: [-20, 0], cheese_throw: [-40, 30], fondue: [-55, 10], parry: [-30, 45], block: [10, 10] }
+const TWIST = { jab: [-30, 38], instinct: [40, -40], scrap: [60, -55], kick: [50, -40], jump_kick: [-20, 30], uppercut: [-45, 50], sweep: [40, -30], grab: [-20, 0], cheese_throw: [-40, 30], fondue: [-55, 10], parry: [-30, 45], block: [10, 10] }
 const NOISE = `float h(vec2 p){p=mod(p,256.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}`
@@ -287,8 +287,8 @@ export function arena(mid, get) {
       else if (q.p.distanceTo(home) > .42 && f.feet[1 - i].k >= .55) { q.k = 0; q.from.copy(q.p); q.to.copy(home) }
       limb(j['hp' + n], j['k' + n], j['f' + n], f.rig.worldToLocal(q.p.clone()), thigh, shin, FWD, q.w)
     })
-    if (f.reach > .01 && o?.j.neck) { const m = f.ev?.move, aim = m === 'sweep' ? world(o, 'f1') : m === 'jab' || m === 'uppercut' || m === 'instinct' ? world(o, 'head') : chest(o), t = f.rig.worldToLocal(aim), back = V3(-.4, -1, 0)
-      if (m === 'kick' || m === 'jump_kick' || m === 'sweep') limb(j.hp1, j.k1, j.f1, t, thigh, shin, UP, f.reach); else { const right = m === 'instinct' || f.swap; limb(j[right ? 'sh2' : 'sh1'], j[right ? 'e2' : 'e1'], j[right ? 'h2' : 'h1'], t, arm, fore, back, f.reach); if (m === 'grab') limb(j.sh2, j.e2, j.h2, t, arm, fore, back, f.reach) } }
+    if (f.reach > .01 && o?.j.neck) { const m = f.ev?.move, aim = m === 'sweep' ? world(o, 'f1') : m === 'jab' || m === 'uppercut' || m === 'instinct' || m === 'scrap' ? world(o, 'head') : chest(o), t = f.rig.worldToLocal(aim), back = V3(-.4, -1, 0)
+      if (m === 'kick' || m === 'jump_kick' || m === 'sweep') limb(j.hp1, j.k1, j.f1, t, thigh, shin, UP, f.reach); else { const right = m === 'instinct' || m === 'scrap' || f.swap; limb(j[right ? 'sh2' : 'sh1'], j[right ? 'e2' : 'e1'], j[right ? 'h2' : 'h1'], t, arm, fore, back, f.reach); if (m === 'grab') limb(j.sh2, j.e2, j.h2, t, arm, fore, back, f.reach) } }
     ragdoll(f, dt, j)
     for (const b of f.bones) { const len = b.m.position.copy(j[b.b]).sub(j[b.a]).length() || .01; b.m.quaternion.setFromUnitVectors(UP, b.m.position.divideScalar(len)); b.m.position.copy(j[b.a]).add(j[b.b]).multiplyScalar(.5) }
     f.balls.forEach(b => { b.m.position.copy(j[b.j]); if (b.j[0] !== 'f') return; const n = b.j[1], flat = f.feet[n - 1].w * (1 - f.rag.w); ik1.copy(j['k' + n]).sub(j[b.j]).normalize().lerp(UP, flat).normalize(); ik2.copy(FWD).addScaledVector(ik1, -ik1.x); if (ik2.lengthSq() < .02) ik2.set(0, 1, 0).addScaledVector(ik1, -ik1.y); ik2.normalize(); b.m.quaternion.setFromRotationMatrix(BASIS.makeBasis(ik2, ik1, ik3.crossVectors(ik2, ik1))); b.m.position.addScaledVector(ik2, .1) }); f.head.position.copy(j.head); { const w = f.rag.w, look = o ? Math.atan2(o.P.y - f.P.y, Math.max(1.5, Math.hypot(o.P.x - f.P.x, o.P.z - f.P.z))) * .55 : 0; ik1.copy(j.head).sub(j.neck); const roll = Math.atan2(-ik1.x, ik1.y); f.head.rotation.set(Math.atan2(ik1.z, Math.hypot(ik1.x, ik1.y)) * w, (f.q[10] || 0) * DEG * -.2 * (1 - w), lerp(-f.q[0] * DEG * .55 + f.nod + look, roll + f.nod * .3, w)) }
@@ -351,7 +351,7 @@ export function arena(mid, get) {
   /* ---------- what the rule cards say about this match ---------- */
   function aboutCard(s, i) {
     const deck = M?.rounds[ri]?.decks[s], c = deck?.[i]; if (!c) return null; const at = nets?.[s]?.[0], done = watched[ri] ?? -1, B = M.rounds[ri].beats.slice(0, done + 1).map(b => b[s])
-    const link = rule.link, to = way => { const j = at?.next(i, way); return j == null ? 'back to <button class="tl" data-t="start">START</button>' : `<b>${deck[j].at}</b> ${deck[j].if ? '<button class="tl" data-t="gate">Gate</button>' : `<button class="tl" data-t="move:${deck[j].move}">${title(deck[j].move)}</button>`}` }, dir = go => `<s>${ARROW[go]}</s>`
+    const link = rule.link, to = way => { const j = at?.next(i, way); return j == null ? 'to <button class="tl" data-t="start">START</button>' : `<b>${deck[j].at}</b> ${deck[j].if ? '<button class="tl" data-t="gate">Gate</button>' : `<button class="tl" data-t="move:${deck[j].move}">${title(deck[j].move)}</button>`}` }, dir = go => `<s>${ARROW[go]}</s>`
     const foot = `<p class="why">${c.at ? `Cell ${c.at} · ` : ''}added in round ${c.round}${at && c.at && at.topOf(c.at) !== i ? ' · covered by a newer card' : ''}</p>`
     if (c.if) { const by = {}; B.forEach(e => e.path?.forEach(q => q.card === i && (by[q.exit] = (by[q.exit] || 0) + 1))); return { icon: 'gate', title: c.name || 'Gate', html: `<p>${link('The first condition that is true decides where the spark goes. A gate costs no beat.', 'gate')}</p><ol class="ways">${exits(c).map(([w, go]) => `<li class="w${w}"><u>${w === 'else' ? 'E' : w + 1}</u><div>${w === 'else' ? 'Otherwise' : rule.cond(c.if[w].test) + `<span class="say2">If ${esc(rule.sentence(c.if[w].test, [F[s].name, F[other(s)].name]))}</span>`}<span class="to">${dir(go)} ${to(w)}${by[w] ? ` <em>taken ${by[w]}×</em>` : ''}</span></div></li>`).join('')}</ol>${foot}` } }
     const m = rule.moveCard(c.move), on = B.filter(e => e.card === i), dmg = on.reduce((a, e) => a + (e.dmg || 0), 0); if (!c.at) return { ...m, html: m.html + (c.when?.length ? `<div class="big">${c.when.map(w => when(w)).join('')}</div>` : '') + foot }
@@ -404,7 +404,7 @@ export function arena(mid, get) {
     if (!piped(r)) { nets = null; return oldDecks(r) } nets = { a: [], b: [] }
     for (const s of SIDES) {
       const n = new Set(r.decks[s].map(c => c.at)).size; $('d' + s).innerHTML = `<h2><span>${esc(F[s].name)}</span><span class="could" id="q${s}" data-t="next"></span></h2><div class="scroll"><div class="full"></div></div>`; $('c' + s).innerHTML = '<div class="hand small"></div><div class="next" data-t="next" id="k' + s + '"></div><div class="play"></div>'
-      nets[s] = [makeBoard($('d' + s).querySelector('.full'), r.decks[s], { html: (c, i) => card(c, i, c.round === r.round ? 'new' : '') }), makeBoard($('c' + s).querySelector('.small'), r.decks[s], { mini: true, html: (c, i) => c.if ? `<i class="gate" data-i="${i}" data-t="card">${icon('gate')}</i>` : `<i class="k-${KIND[c.move]}" data-i="${i}" data-t="card">${art(c.move)}</i>` })]
+      nets[s] = [makeBoard($('d' + s).querySelector('.full'), r.decks[s], { start: `<b>START</b>${art(dry())}${rule.stats(dry())}`, html: (c, i) => card(c, i, c.round === r.round ? 'new' : '') }), makeBoard($('c' + s).querySelector('.small'), r.decks[s], { mini: true, start: art(dry()), html: (c, i) => c.if ? `<i class="gate" data-i="${i}" data-t="card">${icon('gate')}</i>` : `<i class="k-${KIND[c.move]}" data-i="${i}" data-t="card">${art(c.move)}</i>` })]
       nets[s].count = n
     }
   }
@@ -424,7 +424,13 @@ export function arena(mid, get) {
   }
   /** Where the spark waits: the card of the last beat that was not lost to a stun, and whether that move worked. */
   function waits(s, n = bi) { const b = M.rounds[ri].beats, o = other(s); for (let k = n - 1; k >= 0; k--) { const e = b[k][s]; if (e.move === 'stunned') continue; const p = b[n]?.[s].path?.[0]; return [e.card, p?.card === e.card && e.card != null ? p.exit !== 'miss' : true] } return [null, true] }
-  const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], can = M.rounds[ri].beats[n][s].could, near = net.reach(from, worked, can), deck = M.rounds[ri].decks[s]; return { from, near, text: (can || [...near.cards]).map(i => term(i == null ? 'instinct' : deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || term('instinct') } }
+  const dry = () => M.rounds.some(r => r.beats.some(b => SIDES.some(s => b[s].move === 'instinct'))) ? 'instinct' : 'scrap' // matches from before the START card
+  /** Why the spark came back to START, in a few words. */
+  function reason(s, e) {
+    const why = (e.path || []).filter(q => q.why), deck = M.rounds[ri].decks[s]; if (!why.length) return 'no move on this way'; const q = why.find(q => /stamina/.test(q.why)) || why[0], n = title(deck[q.card].move)
+    return /stamina/.test(q.why) ? `too tired for ${n}` : /guarded/.test(q.why) ? 'no guard twice in a row' : /uses/.test(q.why) ? `${n} is used up` : /lane/.test(q.why) ? `no free lane to ${n}` : `already flying`
+  }
+  const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], can = M.rounds[ri].beats[n][s].could, near = net.reach(from, worked, can), deck = M.rounds[ri].decks[s]; return { from, near, text: (can || [...near.cards]).map(i => term(i == null ? dry() : deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || term(dry()), start: !can || can.includes(null) } }
   let trip = {}, tripEnd = 0
   const heat = () => phase === 'beat' || phase === 'route' ? M.rounds[ri].beats[bi]?.heat || 1 : 1
   /** The finale of a round: the last four beats count down on screen, overtime has its own banner. */
@@ -437,8 +443,8 @@ export function arena(mid, get) {
   }
   function ways() { // The sparks run through the pipes before the blow: gates first, then the move.
     phase = 'route'; t = 0; tripEnd = Math.max(0, ...SIDES.map(s => F[s].lay != null && !F[s].stunned && F[s].hp > 0 ? .78 - F[s].lay : 0)); const b = M.rounds[ri].beats[bi]
-    for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; const legs = trip[s].r[0]; let at = legs.some(q => q.exit != null && !q.why) ? .14 : .05; trip[s].at = legs.map((q, i) => i ? at += HOP : at); trip[s].go = trip[s].at.slice()
-      let gates = 0; legs.forEach((q, i) => { const rest = q.card == null || q.exit == null || !i ? 0 : q.why ? .1 : gates++ ? .22 : .42; if (rest) { trip[s].go[i] += rest; for (let n = i + 1; n < legs.length; n++) { trip[s].at[n] += rest; trip[s].go[n] += rest } } }); tripEnd = Math.max(tripEnd, trip[s].at.at(-1)); nets[s].forEach((n, k) => { n.paint({ near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
+    for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, start: c.start && 'near', get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; const legs = trip[s].r[0]; let at = legs.some(q => q.exit != null && !q.why) ? .14 : .05; trip[s].at = legs.map((q, i) => i ? at += HOP : at); trip[s].go = trip[s].at.slice()
+      let gates = 0; legs.forEach((q, i) => { const rest = q.card == null || q.exit == null || !i ? 0 : q.why ? .1 : gates++ ? .22 : .42; if (rest) { trip[s].go[i] += rest; for (let n = i + 1; n < legs.length; n++) { trip[s].at[n] += rest; trip[s].go[n] += rest } } }); tripEnd = Math.max(tripEnd, trip[s].at.at(-1)); nets[s].forEach((n, k) => { n.paint({ start: c.start && 'near', near: c.near, now: c.from }); n.go(trip[s].r[k][0].p) }) }
   }
   const say = (s, html) => { for (const id of ['q', 'k']) { const el = $(id + s); if (el && el.dataset.h !== html) { el.dataset.h = html; el.innerHTML = html } } }, term = m => `<span class="tm" data-t="move:${m}">${title(m)}</span>`
   const HOP = .06 // seconds per pipe; the spark rests on a gate long enough to read it
@@ -448,7 +454,7 @@ export function arena(mid, get) {
       const T = trip[s]; if (!T) continue; const legs = T.r, last = legs[0].length - 1, k = Math.max(0, T.at.findLastIndex(x => x <= t))
       if (t >= T.at[0]) for (; T.done <= k; T.done++) {
         const q = legs[0][T.done]; if (q.key) T.pipes.add(q.key); if (q.start) T.pipes.add('s'); if (q.card != null) { T.lit.set(q.card, q); const c = M.rounds[ri].decks[s][q.card]; $('c' + s).querySelector('.play').innerHTML = (q.why ? `<div class="combo n">${esc(q.why.replace(/, had.*/, ''))}</div>` : '') + card(c, q.card, 'show', c.if ? q.exit : null, q.saw); if (c.if) sound.play('gate', q.exit === 'else' ? 0 : q.exit + 1) }
-        const done = q.card != null && q.exit == null; nets[s].forEach(n => n.paint({ near: done ? null : T.near, lit: T.lit, pipes: T.pipes, now: done ? q.card : null }))
+        const done = q.card != null && q.exit == null; nets[s].forEach(n => n.paint({ start: done ? null : T.start, near: done ? null : T.near, lit: T.lit, pipes: T.pipes, now: done ? q.card : null }))
       }
       const v = k < last ? cl((t - T.go[k]) / HOP) : 0; legs.forEach((r, n) => { const p = r[k].p, q = r[k + 1]; nets[s][n].go(q ? q.jump ? p : [p[0] + (q.p[0] - p[0]) * v, p[1] + (q.p[1] - p[1]) * v] : p) })
     }
@@ -457,7 +463,7 @@ export function arena(mid, get) {
   function fight() {
     const r = M.rounds[ri]; t = 0; hitDone = false; cued = {}; tale = []; phase = 'beat'
     watched[ri] = Math.max(watched[ri] ?? -1, bi - 1)
-    if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; if (e.move === 'instinct' || e.move === 'stunned') $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${e.move === 'stunned' ? 'guard' : 'move'} show none"><header><b>${title(e.move)}</b></header>${art(e.move === 'stunned' ? 'kneel' : e.move)}<div class="if"><span class="any">${e.move === 'stunned' ? 'loses this beat' : 'no move on the route'}</span></div></div>`; say(s, e.move === 'stunned' ? 'Stunned' : 'Plays ' + term(e.move)) }
+    if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; const down = e.move === 'stunned'; if (e.move === 'instinct' || e.move === 'scrap' || down) { nets[s].forEach(n => n.paint({ start: !down && 'now', lit: trip[s]?.lit, pipes: trip[s]?.pipes, now: down ? could(s, bi).from : null })); $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${down ? 'guard' : 'start'} show ${down ? 'none' : ''}" data-t="${down ? 'stunned' : 'start'}"><header><b>${title(e.move)}</b>${down ? '' : '<i>START</i>'}</header>${art(down ? 'kneel' : e.move)}${down ? '' : rule.stats(e.move)}<div class="if"><span class="any">${down ? 'loses this beat' : reason(s, e)}</span></div></div>` } say(s, down ? 'Stunned' : 'Plays ' + term(e.move) + (e.move === 'scrap' ? ': ' + reason(s, e) : '')) }
     const b = r.beats[bi]; for (const s of SIDES) { const f = F[s]; f.was = f.stunned; f.ev = b[s]; f.spin = f.flip = 0; mark1(s, b[s]) } plan()
     const loud = SIDES.some(s => b[s].dmg || b[s].boo || ATT(b[s])); dur = SIDES.some(s => b[s].move === 'fondue') ? 2.7 : SIDES.some(s => b[s].dmg >= 18) ? 1.7 : SIDES.some(s => b[s].dmg || b[s].boo) ? 1.35 : loud ? 1.12 : .92
     shot = SIDES.some(s => b[s].move === 'fondue') ? 9 : Math.floor(seeded(ri * 31 + bi) * 5); if (SIDES.some(s => b[s].via === 'then')) sound.play('chain')
@@ -485,7 +491,7 @@ export function arena(mid, get) {
     const both = SIDES.every(s => touch(F[s].ev))
     for (const s of SIDES) {
       const f = F[s], o = F[other(s)], e = f.ev; f.con = f.mid.clone(); if (!melee(e)) continue; const d = f.mid.clone().sub(o.mid).setY(0); if (d.lengthSq() < .01) d.set(-f.face, 0, 0); d.normalize()
-      const r = { jab: 1, instinct: 1, kick: 1.45, jump_kick: 1.35, sweep: 1.35, uppercut: .85, grab: .85 }[e.move]
+      const r = { jab: 1, instinct: 1, scrap: 1, kick: 1.45, jump_kick: 1.35, sweep: 1.35, uppercut: .85, grab: .85 }[e.move]
       if (touch(e)) { const c = both ? f.mid.clone().add(o.mid).multiplyScalar(.5) : o.mid; f.con.copy(c).addScaledVector(d, both ? r * .55 : r); f.con.y = Math.max(f.mid.y, o.mid.y) - (o.mid.y > f.mid.y ? .35 : 0) } else f.con.addScaledVector(d, e.result === 'stuffed' ? -.5 : -.9)
     }
   }
@@ -529,7 +535,7 @@ export function arena(mid, get) {
     const r = M.rounds[ri], b = r.beats[bi]; hitDone = true; watched[ri] = Math.max(watched[ri] ?? -1, bi); $('count').className = ''; tale = story(b)
     for (const s of SIDES) {
       const o = other(s), e = b[s], me = F[s], op = F[o], col = me.color, res = e.result, p = chest(op).lerp(world(me, e.move === 'kick' || e.move === 'jump_kick' || e.move === 'sweep' ? 'f1' : 'h1'), touch(e) ? .4 : 0), top = V3(op.P.x, op.P.y + 4, op.P.z), mine = y => V3(me.P.x, me.P.y + y, me.P.z)
-      if (res === 'hit') { const strong = e.dmg >= 18, ki = e.move === 'fondue' || e.move === 'cheese_throw'; const h = weight(e.dmg), d = op.P.clone().sub(me.P).setY(0).normalize(); d.y = e.dive ? -.8 : { uppercut: 1.1, grab: -.6, sweep: -.25, jump_kick: -.2 }[e.move] || .12; slam(p, h, ki ? GOLD : col, d.normalize(), e.move, s); react(op, me, e.move, h); pop('-' + e.dmg, top, 'dmg', '#fff', 36 + Math.min(40, e.dmg)); if (e.flank) pop('FLANKED', V3(op.P.x, op.P.y + 5, op.P.z), 'word', '#9ff', 34); if (e.dive) pop('DIVE!', V3(op.P.x, op.P.y + 5.6, op.P.z), 'word', '#9ff', 34); if (strong && (s === 'a' || !(b.a.result === 'hit' && b.a.dmg >= 18))) pop(WORDS[(bi + ri + e.dmg) % 8], V3(op.P.x, op.P.y + 5.1, op.P.z), 'word', GOLD, 58, 1.3) }
+      if (res === 'hit') { const strong = e.dmg >= 18, ki = e.move === 'fondue' || e.move === 'cheese_throw'; const h = weight(e.dmg), d = op.P.clone().sub(me.P).setY(0).normalize(); d.y = e.dive ? -.8 : { uppercut: 1.1, grab: -.6, sweep: -.25, jump_kick: -.2 }[e.move] || .12; slam(p, h, ki ? GOLD : col, d.normalize(), e.move, s); react(op, me, e.move, h); pop('-' + e.dmg, top, 'dmg', '#fff', 36 + Math.min(40, e.dmg)); if (e.move === 'scrap') pop('SECOND WIND', V3(me.P.x, me.P.y + 4.4, me.P.z), 'word', '#3fd0ff', 30); if (e.flank) pop('FLANKED', V3(op.P.x, op.P.y + 5, op.P.z), 'word', '#9ff', 34); if (e.dive) pop('DIVE!', V3(op.P.x, op.P.y + 5.6, op.P.z), 'word', '#9ff', 34); if (strong && (s === 'a' || !(b.a.result === 'hit' && b.a.dmg >= 18))) pop(WORDS[(bi + ri + e.dmg) % 8], V3(op.P.x, op.P.y + 5.1, op.P.z), 'word', GOLD, 58, 1.3) }
       else if (res === 'blocked') { ring(p, '#9fe0ff', 2.6); orb(V3(op.P.x, op.P.y + 1.8, op.P.z), '#7fd4ff', 2.3); burst(p, 14, ['#bfe6ff'], 6); pop('BLOCK -' + e.dmg, top, '', '#bfe6ff', 28); op.joltV.addScaledVector(op.P.clone().sub(me.P).setY(0).normalize(), 3); { const h = weight(e.dmg * 2.5), d = op.P.clone().sub(me.P).setY(0).normalize(); star(p, '#9fe0ff', 1.6 + h * 1.6); spray(p, d.clone().multiplyScalar(-1), 8, ['#e8f7ff', '#7fd4ff'], 12); stop = Math.max(stop, .05 + h * .04); shake = Math.max(shake, .14 + h * .2); if (!calm) kickV.addScaledVector(d, 6 + h * 8); op.buzz = .04; sound.play('block', { h }, panOf(p)) } }
       else if (res === 'parry') { const q = me.P.clone().lerp(op.P, .4); q.y += 2.2; ring(q, '#fff', 4.5); ring(q, '#aef', 2.6, { life: .3 }); orb(q, '#9fd8ff', 2.4); burst(q, 60, ['#fff', col, '#aef'], 14); flash = Math.max(flash, .45); shake = Math.max(shake, .5); stop = .16; punch = 1; lines = .8; pop('COUNTER -' + e.dmg, top, 'dmg', '#fff', 46); react(op, me, 'jab', .8); star(q, '#bfefff', 3.4, .13); if (!calm) kickV.addScaledVector(op.P.clone().sub(me.P).setY(0).normalize(), 22); sound.play('parry', null, panOf(q)) }
       else if (res === 'dodged') { pop('VANISHED!', top, '', '#bfffd5', 30); sound.play('vanish') }
@@ -605,7 +611,7 @@ export function arena(mid, get) {
     return t < (m === 'fondue' ? .84 : .68) ? [S[m] || base, 52, tw[1]] : [base, 10, 0]
   }
   function zone(f, e) { // Lights up the ground that an attack is about to cover.
-    const reach = { jab: 2, instinct: 2, sweep: 2, kick: 3, uppercut: 2, grab: 2, jump_kick: 5, cheese_throw: 9, fondue: 5 }[e.move], on = phase === 'beat' && reach && t < HIT + .06; f.zone.visible = !!on; if (!on) return
+    const reach = { jab: 2, instinct: 2, scrap: 2, sweep: 2, kick: 3, uppercut: 2, grab: 2, jump_kick: 5, cheese_throw: 9, fondue: 5 }[e.move], on = phase === 'beat' && reach && t < HIT + .06; f.zone.visible = !!on; if (!on) return
     const U0 = f.zoneU; U0.k.value = cl(t / HIT); U0.a.value = cl(t / .1) * (t > HIT ? .4 : .75); const leap = e.move === 'jump_kick'; U0.round.value = leap ? 1 : 0
     if (leap) { f.zone.position.set(f.con.x + Math.cos(f.yaw) * 1.2, .04, f.con.z); f.zone.scale.set(3, 3, 1); f.zone.rotation.y = 0; return }
     const len = reach * TILE + .6, wide = e.move === 'kick' ? LZ * 2.7 : e.move === 'fondue' ? 1.9 : 1.25, z = touch(e) || e.move === 'fondue' || e.move === 'cheese_throw' ? f.con.z : f.mid.z; U0.asp.value = len / wide; f.zone.scale.set(len, wide, 1); f.zone.rotation.y = f.face > 0 ? 0 : Math.PI; f.zone.position.set((t < .2 ? f.P.x : f.mid.x) + f.face * len / 2, .04, z)
@@ -744,7 +750,7 @@ export function arena(mid, get) {
     if (phase === 'beat' && slow < 1 && hitDone) slow = Math.min(1, slow + dt * .5)
     if (phase === 'intro') { cue('deal1', .05, () => sound.play('deal')); cue('deal2', 1.35, () => sound.play('deal')); cue('fight', 2.7, () => { sound.play('fight'); punch = calm ? 0 : .8 }); if (t > 3.4) { line(''); next() } }
     else if (phase === 'route') { if (travelSpark()) fight() }
-    else if (phase === 'beat') { if (!hitDone && t >= HIT) impact(); if (nets && t > .74 && !cued.near && M.rounds[ri].beats[bi + 1]) { cued.near = 1; for (const s of SIDES) if (!M.rounds[ri].beats[bi][s].stunned) { const c = could(s, bi + 1); say(s, 'Next: ' + c.text); nets[s].forEach(n => n.paint({ near: c.near, now: c.from })) } } if (t >= 1) { for (const s of SIDES) F[s].P.copy(F[s].to); next() } }
+    else if (phase === 'beat') { if (!hitDone && t >= HIT) impact(); if (nets && t > .74 && !cued.near && M.rounds[ri].beats[bi + 1]) { cued.near = 1; for (const s of SIDES) if (!M.rounds[ri].beats[bi][s].stunned) { const c = could(s, bi + 1); say(s, 'Next: ' + c.text); nets[s].forEach(n => n.paint({ start: c.start && 'near', near: c.near, now: c.from })) } } if (t >= 1) { for (const s of SIDES) F[s].P.copy(F[s].to); next() } }
     else if (phase === 'outro' && t > stay) { if (ri + 1 < M.rounds.length) begin(ri + 1); else if (M.status === 'done') ending(); else { phase = 'wait'; ri++; mark(); sound.music(0) } }
     timers.forEach(q => q.l -= dt); const due = timers.filter(q => q.l <= 0); timers = timers.filter(q => q.l > 0); due.forEach(q => q.fn())
     wn = 0; boltN = 0; wedges.forEach(w => w.visible = false)

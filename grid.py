@@ -103,7 +103,7 @@ class Runner(E.Fighter):
     def __init__(self, board, x, face, rnd):
         super().__init__([], x, face, rnd)
         self.deck = board
-        self.explain, self.could = False, []    # could: every card that this beat might have played, None for instinct
+        self.explain, self.could = False, []    # could: every card that this beat might have played, None for the scrap on START
         self.at, self.worked, self.path, self.visits = None, True, [], {}   # at: the card where the spark waits
         self.cells = {cell(c["at"]): i for i, c in enumerate(board)}   # the last card on a cell is the top one
 
@@ -166,7 +166,9 @@ class Runner(E.Fighter):
                 self.path.append(dict(card=i, exit=way, why=why))
             i = self.behind(i, way)
         self.at = None
-        return "instinct", None                      # no playable move on the whole route
+        if self.path[-1]["card"] is not None:
+            self.path.append(dict(card=None))        # back to START, whose card is the scrap
+        return "scrap", None                      # no playable move on the whole route
 
 
 # ---------- the house bot ----------

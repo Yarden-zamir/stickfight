@@ -4,21 +4,21 @@ const COLS = 4, ROWS = 3, START = 'A2', PIPE = { 0: '#19b35a', 1: '#3a8dff', 2: 
 export const exits = c => c.if ? [...c.if.map((t, i) => [i, t.go]), ['else', c.else]] : [['out', c.out], ...(c.miss ? [['miss', c.miss]] : [])]
 const spot = at => [at.charCodeAt(0) - 65, +at[1] - 1], name = (x, y) => String.fromCharCode(65 + x) + (y + 1)
 
-export function makeBoard(el, deck, { mini = false, html }) {
+export function makeBoard(el, deck, { mini = false, html, start = 'START' }) {
   const top = {}; deck.forEach((c, i) => top[c.at] = i)                       // later cards cover earlier ones
   const depth = {}; deck.forEach(c => depth[c.at] = (depth[c.at] || 0) + 1)
   let h = ''; for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) { const at = name(x, y), i = top[at]; h += `<div class="cell ${i == null ? 'empty' : ''}" data-at="${at}">${i == null ? mini ? '' : `<em>${at}</em>` : html(deck[i], i)}${!mini && depth[at] > 1 ? `<span class="pile" data-t="pile" data-x="${at}">+${depth[at] - 1}</span>` : ''}</div>` }
-  el.classList.add('pipes'); el.classList.toggle('mini', mini); el.innerHTML = h + '<svg class="net" aria-hidden="true"></svg><div class="start" data-t="start">START</div><div class="spark"></div>'
+  el.classList.add('pipes'); el.classList.toggle('mini', mini); el.innerHTML = h + `<svg class="net" aria-hidden="true"></svg><div class="start k-start" data-t="start" ${mini ? '' : 'tabindex="0"'}>${start}</div><div class="spark"></div>`
   const cells = [...el.querySelectorAll('.cell')], net = el.querySelector('.net'), spark = el.querySelector('.spark'), startEl = el.querySelector('.start'), at = i => { const [x, y] = spot(deck[i].at), c = cells[y * COLS + x]; return { x: c.offsetLeft + c.offsetWidth / 2, y: c.offsetTop + c.offsetHeight / 2, w: c.offsetWidth / 2, h: c.offsetHeight / 2 } }
   const next = (i, way) => { const go = way === 'else' || typeof way !== 'number' ? deck[i][way] : deck[i].if[way].go, [x, y] = spot(deck[i].at), [dx, dy] = SIDES[go]; return top[name(x + dx, y + dy)] }
   let pipe = {}, home = [0, 0], rest = null // rest: the card under the spark, so that it stays there when the board changes size
 
   function lay() {
-    if (!el.offsetWidth) return; pipe = {}; const k = mini ? .5 : 1, gx = cells[1].offsetLeft - cells[0].offsetLeft - cells[0].offsetWidth, st = cells[COLS]; home = [st.offsetLeft - (mini ? 9 : 17), st.offsetTop + st.offsetHeight / 2]; startEl.style.top = home[1] + 'px'
+    if (!el.offsetWidth) return; pipe = {}; const k = mini ? .5 : 1, gx = cells[1].offsetLeft - cells[0].offsetLeft - cells[0].offsetWidth, st = cells[COLS]; home = [startEl.offsetLeft + startEl.offsetWidth / 2, st.offsetTop + st.offsetHeight / 2]; startEl.style.top = home[1] + 'px'; const door = startEl.offsetLeft + startEl.offsetWidth
     // Pipes between the same two cells run side by side.
     const all = [], lanes = {}
     for (const i of Object.values(top)) for (const [way, go] of exits(deck[i])) { const [x, y] = spot(deck[i].at), [dx, dy] = SIDES[go], j = top[name(x + dx, y + dy)], key = [deck[i].at, x + dx + ',' + (y + dy)].concat().join(), edge = [x + ',' + y, x + dx + ',' + (y + dy)].sort().join('|'); (lanes[edge] = lanes[edge] || []).push(all.length); all.push({ i, way, dx, dy, j, edge, x, y, key }) }
-    let out = `<path class="pg on" data-k="s" d="M${home[0] - (mini ? 0 : 0)},${home[1]}H${st.offsetLeft - 2}" stroke="#ffd23f" stroke-width="${6 * k}"/>`
+    let out = `<path class="pg on" data-k="s" d="M${door},${home[1]}H${st.offsetLeft - 2}" stroke="#ffd23f" stroke-width="${6 * k}"/>`
     all.forEach((p, n) => {
       const c = at(p.i), row = lanes[p.edge], off = (row.indexOf(n) - (row.length - 1) / 2) * (p.dx ? mini ? 8 : 22 : mini ? 11 : 30), inside = p.x + p.dx >= 0 && p.x + p.dx < COLS && p.y + p.dy >= 0 && p.y + p.dy < ROWS
       const a = [c.x + p.dx * c.w + (p.dy ? off : 0), c.y + p.dy * c.h + (p.dx ? off : 0)]; let len = gx; if (p.j != null) { const d = at(p.j); len = p.dx ? Math.abs(d.x - c.x) - d.w - c.w : Math.abs(d.y - c.y) - d.h - c.h } else len = inside ? (mini ? 6 : 12) : (mini ? 4 : 9)
@@ -40,8 +40,8 @@ export function makeBoard(el, deck, { mini = false, html }) {
     const r = [{ p: from == null ? home : mid(from) }], ends = k => pipe[k] || [home, home]; let key = null // same length on every board, also before it has a size
     path.forEach((q, n) => { if (q.card == null) { if (key) r.push({ p: ends(key)[1], key }); r.push({ p: home, jump: !!key, start: true }); key = 's'; return } if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); if (n || from == null) r.push({ p: mid(q.card), card: q.card, exit: q.exit, why: q.why, saw: q.saw }); key = q.exit == null ? null : q.card + '-' + q.exit }); if (key && key !== 's') r.push({ p: ends(key)[0], key }, { p: ends(key)[1], key }); return r
   }
-  function paint({ near, lit = new Map, now = null, pipes = new Set } = {}) {
-    rest = now
+  function paint({ near, lit = new Map, now = null, pipes = new Set, start = null } = {}) {
+    rest = now; startEl.classList.toggle('near', start === 'near'); startEl.classList.toggle('now', start === 'now')
     el.querySelectorAll('[data-i]').forEach(c => { const i = +c.dataset.i, on = lit.get(i); c.classList.toggle('near', !!near?.cards.has(i)); c.classList.toggle('now', now === i); c.classList.toggle('lit', lit.has(i)); c.classList.toggle('pass', !!on?.why); c.querySelectorAll('.br').forEach(b => b.classList.toggle('take', on?.exit != null && b.dataset.b === String(on.exit))) })
     el.querySelectorAll('.pg').forEach(g => { g.classList.toggle('on', pipes.has(g.dataset.k) || g.dataset.k === 's' && pipes.has('s')); g.classList.toggle('may', !!near?.pipes.has(g.dataset.k)) })
   }

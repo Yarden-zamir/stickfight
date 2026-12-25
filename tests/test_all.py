@@ -54,10 +54,10 @@ class Engine(unittest.TestCase):
 
     def test_nobody_stands_still(self):
         r = E.run_round([], [])["beats"]
-        self.assertEqual({k[s]["move"] for k in r for s in "ab"}, {"instinct"})
-        self.assertEqual((r[0]["a"]["result"], r[0]["a"]["dmg"]), ("hit", 5))
+        self.assertEqual({k[s]["move"] for k in r for s in "ab"}, {"scrap"})
+        self.assertEqual((r[0]["a"]["result"], r[0]["a"]["dmg"]), ("hit", E.MOVES["scrap"]["dmg"]))
         with self.assertRaises(E.BadCard):
-            E.clean_cards([C("instinct")])
+            E.clean_cards([C("scrap")])
 
     def test_lanes(self):
         side, wait = C("sidestep", "beat == 1"), C("charge", "beat == 1")
@@ -103,7 +103,15 @@ class Engine(unittest.TestCase):
         jabs = [k["a"]["dmg"] for k in r if k["a"]["move"] == "jab" and k["a"]["result"] == "hit" and "heat" not in k]
         self.assertGreater(jabs[0], jabs[-1])
 
-    def test_instinct_finds_the_lane(self):
+    def test_scrap_gives_stamina_only_when_it_lands(self):
+        r = E.run_round([], [C("charge", "beat == 1")])["beats"][0]
+        self.assertEqual((r["a"]["move"], r["a"]["result"], r["a"]["st"]), ("scrap", "hit", E.START_ST + E.REGEN + E.SCRAP_ST))
+        r = E.run_round([], [C("fly", "beat == 1")])["beats"][0]["a"]
+        self.assertEqual((r["result"], r["st"]), ("whiff", E.START_ST + E.REGEN))
+        r = E.run_round([], [C("block", "beat == 1")])["beats"][0]["a"]
+        self.assertEqual((r["result"], r["st"]), ("blocked", E.START_ST + E.REGEN))
+
+    def test_scrap_finds_the_lane(self):
         r = E.run_round([C("sidestep", "beat == 1")], [C("block", "beat == 1")])["beats"]
         self.assertEqual(r[1]["a"]["z"], r[1]["b"]["z"])
         self.assertTrue(all(k["a"]["result"] != "whiff" for k in r[1:]))
