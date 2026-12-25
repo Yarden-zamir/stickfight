@@ -342,6 +342,7 @@ export function arena(mid, get) {
     : !c.at ? oldCard(c, i, cls) : `<div class="cd k-${KIND[c.move] || 'move'} ${cls}" data-i="${i}" title="${esc(tips[c.move] || '')}"><header><b>${title(c.move)}</b><i>${costs[c.move] ?? ''}</i></header>${art(c.move)}<footer>${c.miss ? `<span class="ok">✓${ARROW[c.out]}</span><span class="ko">✗${ARROW[c.miss]}</span>` : `<span>then ${ARROW[c.out]}</span>`}<u>R${c.round}</u></footer></div>`
 
   /* ---------- playback ---------- */
+  const SPEEDS = [.25, .5, 1, 2], PACE = .5 // the fight's own clock runs at half a second per second at 1x
   let M = null, ri = 0, bi = -1, t = 0, dur = 1.3, phase = 'wait', speed = 1, turns = false, skip = false, held = false, paused = false, last = 0, clock = 0, stop = 0, slow = 1, hitDone = false, cued = {}, tips = {}, costs = {}, shot = 0, boomed = false, tale = []
   let shake = 0, flash = 0, inv = 0, punch = 0, dark = 0, lines = 0, cheer = 0, bubbles = [], pops = [], timers = []
   const camP = V3(0, 4, 16), camL = V3(0, 2, 0), wantP = V3(), wantL = V3()
@@ -587,7 +588,7 @@ export function arena(mid, get) {
         if (['dash', 'jump_kick', 'dodge'].includes(m)) cue('v' + s, .08, () => { sound.play(m === 'dash' ? 'dash' : 'vanish'); ring(V3(f.P.x, f.P.y + 1.7, f.P.z), '#fff', 1.7, { life: .25 }) })
         if (melee(e)) cue('s' + s, .3, () => sound.play('swing')); if (m === 'fly') cue('u' + s, .14, () => sound.play('dash')); if (m === 'sidestep' || m === 'nibble') cue('u' + s, .04, () => sound.play('swing'))
         if (m === 'charge' || m === 'rest') { cue('r' + s, .04, () => sound.play('power')); if (Math.random() < dt * 50) levitate(f.P.x, f.P.z) }
-        if (m === 'fondue') { cue('f' + s, 0, () => sound.play('charge', dur * HIT)); if (t < HIT && Math.random() < dt * 70) levitate(f.P.x, f.P.z); if (e.result !== 'stuffed') cue('b' + s, HIT - .04, () => sound.play('beam', dur * .4)) }
+        if (m === 'fondue') { cue('f' + s, 0, () => sound.play('charge', Math.min(4, dur * HIT / speed / PACE))); if (t < HIT && Math.random() < dt * 70) levitate(f.P.x, f.P.z); if (e.result !== 'stuffed') cue('b' + s, HIT - .04, () => sound.play('beam', Math.min(4, dur * .4 / speed / PACE))) }
         if (m === 'cheese_throw') cue('c' + s, .24, () => sound.play('blast'))
         const quick = f.from.distanceTo(f.con) > 1.6 || f.spin || f.flip; if (quick && t > .08 && t < .62) { f.gt = (f.gt || 0) - dt; if (f.gt <= 0) { ghost(f, .3); f.gt = .035 } }
         if (m === 'dash' && t < .36) for (let i = 0; i < 2; i++) spark(V3(f.P.x, f.P.y + .15, f.P.z + rnd(.4, -.4)), V3(-f.face * rnd(6, 2), rnd(3), rnd(1, -1)), '#cdbfae', .5, .5, 0)
@@ -725,7 +726,7 @@ export function arena(mid, get) {
     if (!renderer) return; const p = pv.copy(camL).project(camera); FX.c.value.set(cl(p.x * .5 + .5), cl(p.y * .5 + .5)); FX.blur.value = calm ? 0 : cl(punch * .13, 0, .2); FX.ca.value = calm ? 0 : cl(punch * .014 + shake * .006, 0, .02); FX.inv.value = inv > 0 && !calm ? 1 : 0; FX.flash.value = flash * .4; FX.lines.value = cl(lines); composer.render()
   }
   function frame(now) {
-    const ms = now - last; last = now; let dt = Math.min(.05, ms / 1000 || 0) * speed; if (!paused) for (; dt > 0; dt -= 1 / 40) step(Math.min(dt, 1 / 40)); hud(); draw() // Short steps keep the springs stable at 4x.
+    const ms = now - last; last = now; let dt = Math.min(.05, ms / 1000 || 0) * speed * PACE; if (!paused) for (; dt > 0; dt -= 1 / 40) step(Math.min(dt, 1 / 40)); hud(); draw() // Short steps keep the springs stable at 2x.
     // Slow machine: render fewer pixels first, then drop the glow.
     if (!document.hidden && ms < 400) { slowFrames = ms > 26 ? slowFrames + 1 : Math.max(0, slowFrames - 1); if (slowFrames > 40) { slowFrames = 0; if (quality > .75) { quality = Math.max(.75, quality * .75); resize() } else if (bloom?.enabled) bloom.enabled = false } }
     requestAnimationFrame(frame)
@@ -735,7 +736,7 @@ export function arena(mid, get) {
   const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } }
   const pause = v => { paused = v; $('player').classList.toggle('paused', v); $('pp').setAttribute('aria-label', v ? 'Play' : 'Pause'); $('pp').textContent = v ? '▶' : '❚❚'; if (v) { sound.aura(0); sound.crowd(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') { sound.music(ri + 1); countHeat() } }
   const countHeat = () => { const h = heat(); if (h > 1) sound.heat(bi > 15 ? 4 : bi - 11) }
-  const setSpeed = v => { speed = v; keep('speed', v); $('spd').querySelectorAll('button').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }) }
+  const setSpeed = v => { speed = v; keep('pace', v); $('spd').querySelectorAll('button').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }) }
   const setTurns = v => { turns = v; skip = false; keep('turns', v ? 1 : 0); $('tbt').classList.toggle('on', v); $('tbt').setAttribute('aria-pressed', v) }
   const nextTurn = () => { if (paused) pause(false); skip = true } // Asked early: this turn finishes and the next one follows.
   /** Goes to a beat and lets it play from the spark on. Works backwards, forwards and across rounds. */
@@ -749,7 +750,7 @@ export function arena(mid, get) {
   const toggle = () => { if (held) return nextTurn(); pause(!paused); flashIcon(paused) }
   $('pp').onclick = toggle; $('pv').onclick = back; $('nx').onclick = ahead; $('cv').onclick = toggle
   $('spd').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v) }; $('tbt').onclick = () => setTurns(!turns)
-  setSpeed([.5, 1, 2, 4].includes(+keep('speed')) ? +keep('speed') : 1); setTurns(keep('turns') === '1')
+  setSpeed(SPEEDS.includes(+keep('pace')) ? +keep('pace') : 1); setTurns(keep('turns') === '1')
   $('track').onclick = e => { const b = e.target.closest('button'); if (b && M.rounds[ri].beats[+b.dataset.b]) goTo(ri, +b.dataset.b) }
   $('jump').onclick = e => { const b = e.target.closest('button'); if (!b) return; line(''); b.dataset.i === 'end' ? ending() : begin(+b.dataset.i); pause(false) }
   const label = () => { const live = sound.on && sound.running; $('snd').textContent = live ? '🔊' : '🔇'; $('snd').title = live ? 'Mute (M)' : 'Turn sound on (M)'; $('snd').setAttribute('aria-label', $('snd').title); $('snd').classList.toggle('on', live); $('tap').hidden = !sound.on || live; $('mus').classList.toggle('on', sound.songs); $('mus').setAttribute('aria-pressed', sound.songs); $('vol').value = sound.volume }
@@ -762,7 +763,7 @@ export function arena(mid, get) {
   addEventListener('keydown', e => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,textarea')) return; const k = e.code, n = +(/^Digit([1-6])$/.exec(k)?.[1] || 0)
     if (k === 'Space' && e.target.closest?.('button,a')) return
-    const act = { Space: toggle, ArrowRight: ahead, ArrowLeft: back, KeyT: () => setTurns(!turns), KeyM: mute, KeyF: full, ArrowUp: () => setSpeed(Math.min(4, speed * 2)), ArrowDown: () => setSpeed(Math.max(.5, speed / 2)) }[k] || (n && M?.rounds[n - 1] ? () => { line(''); begin(n - 1); pause(false) } : null)
+    const act = { Space: toggle, ArrowRight: ahead, ArrowLeft: back, KeyT: () => setTurns(!turns), KeyM: mute, KeyF: full, ArrowUp: () => setSpeed(Math.min(SPEEDS.at(-1), speed * 2)), ArrowDown: () => setSpeed(Math.max(SPEEDS[0], speed / 2)) }[k] || (n && M?.rounds[n - 1] ? () => { line(''); begin(n - 1); pause(false) } : null)
     if (act && M) { e.preventDefault(); awake(); act() }
   })
   function seek(r, b, to) { // Show one beat of one round. Also used to check single frames.
