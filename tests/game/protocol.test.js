@@ -1,0 +1,370 @@
+import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
+import { before, test } from 'node:test'
+import { VERSION } from '../../src/engine/index.js'
+import * as protocol from '../../src/game/protocol.js'
+
+const { REVEAL, STALE, TURN, WAIT, canon, createIdentity, replay, sealHash, sha256, sign, verify } = protocol
+const MATCH = '0123456789abcdef'
+const T0 = 1_800_000_000_000
+const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
+const other = seat => (seat === 'a' ? 'b' : 'a')
+let ann, bob, eve
+
+before(async () => {
+  ;[ann, bob, eve] = await Promise.all([createIdentity(), createIdentity(), createIdentity()])
+})
+
+/** A list of moves under construction. `at` sets the time since the open. */
+function game() {
+  const g = {
+    rows: [],
+    time: T0,
+    push(data, at) {
+      g.time = at === undefined ? g.time + 1 : T0 + at
+      g.rows.push({ id: `${g.rows.length}`, createdAt: g.time, data })
+      return g
+    },
+    open: (more = {}) =>
+      g.push(
+        { match: MATCH, kind: 'open', name: 'Ann', color: '#ff4d6d', key: ann.key, rules: VERSION, room: '', ...more },
+        0,
+      ),
+    join: (more = {}, at) =>
+      g.push({ match: MATCH, kind: 'join', name: 'Bob', color: '#3ec6ff', key: bob.key, ...more }, at),
+    live: () => g.open().join(),
+    hand: (seat, round, cards = JAB) => ({
+      match: MATCH,
+      seat,
+      round,
+      cards,
+      taunt: `${seat}${round}`,
+      salt: `s${seat}`,
+    }),
+    seal: (seat, round, cards, at) =>
+      g.push({ match: MATCH, kind: 'seal', seat, round, hash: sealHash(g.hand(seat, round, cards)) }, at),
+    show: (seat, round, cards, at) => g.push({ kind: 'show', ...g.hand(seat, round, cards) }, at),
+    late: (seat, round, at) => g.push({ match: MATCH, kind: 'late', seat, round }, at),
+    move: (kind, seat, at) => g.push({ match: MATCH, kind, seat }, at),
+    round: (round, a, b) => g.seal('a', round, a).seal('b', round, b).show('a', round, a).show('b', round, b),
+    state: (now = g.time - T0) => replay(g.rows, { now: T0 + now }),
+  }
+  return g
+}
+
+test('sha256 is SHA-256', () => {
+  for (const text of ['', 'abc', 'é🧀', ...[55, 56, 63, 64, 65, 119, 120, 5000].map(n => 'x'.repeat(n))])
+    assert.equal(sha256(text), createHash('sha256').update(text).digest('hex'))
+})
+
+test('canon sorts keys, has no spaces and refuses deep nesting', () => {
+  assert.equal(
+    canon({ b: [1, { d: null, c: 'é"' }], a: true, u: undefined }),
+    '{"a":true,"b":[1,{"c":"é\\"","d":null}]}',
+  )
+  assert.throws(() => canon(JSON.parse('['.repeat(3000) + ']'.repeat(3000))), RangeError)
+})
+
+test('names, colors, rooms', () => {
+  for (const name of ['Bo', 'Brie Larson', 'Zoë_7', '老鼠'])
+    assert.ok(protocol.isName(name) && protocol.cleanName(name) === name)
+  for (const name of ['', 'x', ' ab', 'ab ', 'a<b', 'House Rat', 'house rat', 'x'.repeat(25), null, 7, {}])
+    assert.equal(protocol.isName(name), false)
+  assert.equal(protocol.cleanName('<b>Ann</b> '), 'bAnnb')
+  assert.equal(protocol.cleanName('house RAT'), 'Nameless')
+  for (const name of [null, {}, [], 5, '', '🧀🧀']) assert.equal(protocol.cleanName(name), 'Nameless')
+  assert.equal(protocol.cleanColor('#123456'), '#418cd7') // as the Python server did
+  assert.equal(protocol.cleanColor('#000000'), '#cb4d4d')
+  for (const color of [null, 'red', '#12345', {}, 'x'.repeat(9999)])
+    assert.match(protocol.cleanColor(color), /^#[0-9a-f]{6}$/)
+  assert.equal(protocol.roomId('  Cheese Club '), protocol.roomId('cheese club'))
+  assert.match(protocol.roomId('x'), /^[0-9a-f]{16}$/)
+  assert.equal(protocol.roomId('  '), '')
+})
+
+test('six rounds, then the most cheese wins', () => {
+  const g = game().open()
+  assert.equal(g.state().status, 'waiting')
+  assert.equal(g.state().deadline, T0 + WAIT)
+  g.join()
+  assert.deepEqual([g.state().phase, g.state().a.ready, g.state().deadline], ['seal', false, g.time + TURN])
+  for (let round = 1; round <= 6; round++) g.round(round, JAB, [{ at: 'A2', move: 'uppercut', out: 'left' }])
+  const m = g.state()
+  assert.equal(m.status, 'done')
+  assert.equal(m.rounds.length, 6)
+  assert.equal(m.boards.a.length, 6)
+  assert.equal(m.rounds[0].decks.a.length, 1, 'a round keeps the board of its time')
+  assert.deepEqual(m.rounds[0].taunts, { a: 'a1', b: 'b1' })
+  assert.ok(m.rounds[0].beats[0].a.could, 'beats are explained')
+  assert.equal(m.a.cheese + m.b.cheese + m.pot, 12 + m.rounds.reduce((sum, r) => sum + r.bonus, 0))
+  assert.equal(m.ended, g.time)
+  assert.ok(m.winner)
+})
+
+test('a draw puts its cheese in the pot, and a perfect tie is shared', () => {
+  const g = game().live()
+  g.round(1, [], []).round(2, [], [])
+  const m = g.state()
+  assert.equal(m.rounds[0].winner, null)
+  assert.equal(m.pot, 2)
+  for (let round = 3; round <= 6; round++) g.round(round, [], [])
+  assert.deepEqual([g.state().winner, g.state().reason], [null, 'perfect tie, the cheese is shared'])
+})
+
+test('nobody shows before both seals are there, and nobody opens a copied seal', () => {
+  const g = game().live().seal('a', 1).show('a', 1)
+  assert.deepEqual(g.state().boards.a, [])
+  const { hash } = g.rows[2].data
+  g.push({ match: MATCH, kind: 'seal', seat: 'b', round: 1, hash })
+  assert.equal(g.state().phase, 'show')
+  g.show('a', 1)
+  g.push({ kind: 'show', ...g.hand('a', 1), seat: 'b' })
+  assert.deepEqual([g.state().b.ready, g.state().round], [false, 1])
+  g.late('a', 1, REVEAL + 1000)
+  assert.deepEqual([g.state().status, g.state().winner], ['done', 'a'])
+})
+
+test('the first seal counts, and only its own cards open it', () => {
+  const g = game().live().seal('a', 1).seal('a', 1, []).seal('b', 1).show('a', 1, [])
+  assert.equal(g.state().a.ready, false)
+  g.show('a', 1)
+  assert.equal(g.state().a.ready, true)
+})
+
+test('sealed cards that break a rule count as no cards, not as a miss', () => {
+  const g = game().live()
+  for (let round = 1; round <= 3; round++) g.round(round, [{ at: 'Z9', move: 'cheat' }], JAB)
+  assert.equal(g.state().status, 'live')
+  assert.deepEqual(g.state().boards.a, [])
+  assert.equal(g.state().boards.b.length, 3)
+})
+
+test('late: not before the deadline, not by somebody who owes something, not against somebody who does not', () => {
+  const start = 1 // the join
+  const g = game()
+    .live()
+    .late('a', 1, start + TURN + 5)
+  assert.equal(g.state().phase, 'seal', 'the sender has not sealed')
+  assert.equal(
+    game()
+      .live()
+      .seal('a', 1)
+      .late('a', 1, start + TURN - 1)
+      .state().phase,
+    'seal',
+    'too early',
+  )
+  assert.equal(
+    game()
+      .live()
+      .seal('a', 1)
+      .late('a', 2, start + TURN)
+      .state().phase,
+    'seal',
+    'wrong round',
+  )
+  const passed = game()
+    .live()
+    .seal('a', 1)
+    .late('a', 1, start + TURN)
+  assert.deepEqual([passed.state().phase, passed.state().b.ready], ['show', true])
+  passed.seal('b', 1).show('b', 1)
+  assert.equal(passed.state().boards.b.length, 0, 'too late to seal')
+  passed.show('a', 1)
+  assert.deepEqual([passed.state().round, passed.state().boards.a.length], [2, 1])
+})
+
+test('two passes in a row lose, a played round in between forgives', () => {
+  const pass = (g, round) => {
+    const at = g.time - T0
+    return g.seal('a', round).late('a', round, at + TURN)
+  }
+  const g = game().live()
+  pass(g, 1).show('a', 1)
+  g.round(2)
+  pass(g, 3).show('a', 3)
+  assert.equal(g.state().status, 'live')
+  pass(g, 4)
+  assert.deepEqual([g.state().winner, g.state().reason], ['a', 'opponent missed two rounds in a row'])
+})
+
+test('quit loses, close never does', () => {
+  assert.deepEqual(
+    [game().live().move('quit', 'b').state().winner, game().live().move('quit', 'a').state().winner],
+    ['a', 'b'],
+  )
+  assert.equal(game().open().move('quit', 'a').state().reason, 'cancelled')
+  assert.equal(game().open().move('close', 'b').state().status, 'waiting')
+  assert.equal(game().live().move('close', 'a').state().status, 'live')
+  assert.equal(game().open().move('close', 'a').join().state().b, null, 'nobody joins a closed match')
+})
+
+test('time ends what everybody has left', () => {
+  assert.equal(
+    game()
+      .open()
+      .state(WAIT - 1).status,
+    'waiting',
+  )
+  assert.deepEqual([game().open().state(WAIT).status, game().open().state(WAIT).reason], ['done', 'nobody came'])
+  assert.equal(game().open().join({}, WAIT).state().b, null)
+  assert.equal(
+    game()
+      .open()
+      .join({}, WAIT - 1)
+      .state().status,
+    'live',
+  )
+
+  const nobody = game()
+    .live()
+    .state(STALE + 1)
+  assert.deepEqual([nobody.status, nobody.winner, nobody.reason], ['done', null, 'both fighters left the ring'])
+  const hides = game().live().seal('a', 1).seal('b', 1).show('a', 1)
+  assert.equal(hides.state(STALE).status, 'live')
+  const over = hides.state(STALE + 5)
+  assert.deepEqual([over.winner, over.reason], ['a', 'opponent left the ring'], 'not showing saves nobody')
+  hides.show('b', 1, JAB, STALE + 10)
+  assert.equal(hides.state().winner, 'a', 'a move after the end changes nothing, whatever the reader thinks is now')
+})
+
+test('a match under other rules is not fought', () => {
+  const m = game()
+    .open({ rules: VERSION + 1 })
+    .join()
+    .state()
+  assert.deepEqual([m.status, m.reason], ['done', 'the rules changed during this match'])
+})
+
+test('seats: a second join, the same key twice and a forged open change nothing', async () => {
+  const signed = async g => ({
+    ...g,
+    rows: await Promise.all(
+      g.rows.map(async row => {
+        const { by, ...data } = row.data
+        return { ...row, data: await sign(by ?? (data.kind === 'open' ? ann : bob), data) }
+      }),
+    ),
+  })
+  const g = game()
+  g.push({ match: MATCH, kind: 'open', name: 'Eve', key: ann.key, rules: VERSION, room: '', by: eve }, 0) // forged
+  g.push({ match: MATCH, kind: 'open', name: 'Ann', key: ann.key, rules: VERSION, room: '' })
+  g.push({ match: MATCH, kind: 'open', name: 'Eve', key: eve.key, rules: VERSION, room: '', by: eve })
+  g.join({ key: ann.key, by: ann })
+  g.join({ key: bob.key, by: eve }) // forged
+  g.join().join({ name: 'Eve', key: eve.key, by: eve })
+  g.move('quit', 'a').move('quit', 'b') // the first is signed by bob for seat a
+  g.rows.at(-1).data.by = eve
+  const { rows } = await signed(g)
+  const kept = await verify(rows)
+  assert.deepEqual(
+    kept.map(row => row.data.kind),
+    ['open', 'join'],
+  )
+  const m = replay(kept, { now: g.time })
+  assert.deepEqual([m.a.name, m.b.key, m.status], ['Ann', bob.key, 'live'])
+})
+
+test('moves of another match, and moves of a finished one, change nothing', async () => {
+  const g = game().live()
+  const foreign = await sign(bob, { match: 'f'.repeat(16), kind: 'quit', seat: 'b' })
+  const rows = await Promise.all(g.rows.map(async (row, i) => ({ ...row, data: await sign([ann, bob][i], row.data) })))
+  const moved = [
+    ...rows,
+    { id: 'x', createdAt: g.time + 1, data: foreign },
+    { id: 'y', createdAt: g.time + 2, data: { ...foreign, match: MATCH } },
+  ]
+  assert.equal(replay(await verify(moved), { now: g.time }).status, 'live')
+  assert.equal(replay(moved.slice(0, 3), { now: g.time }).status, 'live')
+  assert.equal(game().live().move('quit', 'b').move('quit', 'a').state().winner, 'a')
+})
+
+const JUNK = [
+  null,
+  undefined,
+  true,
+  0,
+  -1,
+  1.5,
+  NaN,
+  1e308,
+  '',
+  'a',
+  'b',
+  'open',
+  '__proto__',
+  'constructor',
+  '\ud800',
+  '🧀'.repeat(2000),
+  [],
+  {},
+  [[]],
+  { toString: 1, valueOf: 1 },
+  JSON.parse('{"__proto__":{"kind":"quit"}}'),
+  JSON.parse('['.repeat(4000) + ']'.repeat(4000)),
+]
+
+test('junk rows never throw and never stop a match', async () => {
+  const g = game().live().seal('a', 1).seal('b', 1).show('a', 1)
+  const honest = g.show('b', 1).state()
+  const signed = await Promise.all(
+    g.rows.map(async (row, i) => ({ ...row, data: await sign([ann, bob, ann, bob, ann, bob][i], row.data) })),
+  )
+  const junk = []
+  for (const value of JUNK) {
+    junk.push(value, { createdAt: value, data: value }, { createdAt: T0 + 1.5, data: value })
+    for (const row of signed)
+      for (const field of [...Object.keys(row.data), 'extra']) {
+        if (value === undefined || value === row.data[field]) continue // a perfect copy is not junk
+        const data = { ...row.data, [field]: value }
+        junk.push({ id: 'j', createdAt: row.createdAt - 0.5, data }, { id: 'k', createdAt: row.createdAt + 0.5, data })
+      }
+  }
+  assert.deepEqual(replay(await verify([...junk, ...signed]), { now: g.time }), honest)
+  // Without signatures the junk may count, but it still must not throw.
+  for (const row of junk) replay([signed[0], row, ...signed.slice(1)], { now: g.time })
+  replay(junk, { now: g.time })
+  for (const value of JUNK) {
+    replay(value, { now: value })
+    await verify(value)
+  }
+  assert.equal(replay([], {}), null)
+})
+
+test('a signed show with junk cards never throws and does not stop the round', () => {
+  for (const cards of JUNK) {
+    const g = game().live()
+    const hand = { match: MATCH, seat: 'a', round: 1, cards, taunt: cards, salt: cards }
+    let hash = 'e'.repeat(64)
+    try {
+      hash = sealHash(hand)
+    } catch {}
+    g.push({ match: MATCH, kind: 'seal', seat: 'a', round: 1, hash })
+      .seal('b', 1)
+      .push({ kind: 'show', ...hand })
+      .show('b', 1)
+    const m = g.state()
+    assert.ok(m.round === 2 || (m.phase === 'show' && m.b.ready), 'fought, or b can claim the match')
+    assert.deepEqual(m.boards.a, [])
+  }
+})
+
+test('random orders of valid moves never throw, and always give the same match', () => {
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  for (let n = 0; n < 150; n++) {
+    const g = game().live()
+    for (let i = 0; i < 40; i++) {
+      const seat = random() < 0.5 ? 'a' : 'b'
+      const round = random() < 0.9 ? g.state().round : 1 + Math.floor(random() * 6)
+      const kind = ['seal', 'seal', 'show', 'show', 'late'][Math.floor(random() * 5)]
+      const later = g.time - T0 + 1 + Math.floor(random() ** 4 * STALE)
+      if (kind === 'late') g.late(seat, round, later)
+      else g[kind](seat, round, JAB, later)
+    }
+    const m = g.state()
+    assert.deepEqual(m, replay([...g.rows].reverse(), { now: g.time }))
+    assert.ok(m.status !== 'done' || m.ended <= g.time)
+    if (m.winner && m.reason !== 'forfeit') assert.ok(m[m.winner].key !== m[other(m.winner)].key)
+  }
+})

@@ -1,0 +1,295 @@
+// A match is a list of signed moves. This file turns the list into the state of the match. docs/protocol.md has the
+// table of every state and move. Everything in a row was written by a stranger.
+import { KO_BONUS, ROUNDS, VERSION, WEDGES, cleanCards, runRound } from '../engine/index.js'
+import { cleanColor, cleanName, cleanTaunt } from './clean.js'
+import { sha256 } from './sha256.js'
+import { canon, isKey, signatureCheck } from './signing.js'
+
+export { cleanColor, cleanName, cleanTaunt, isName } from './clean.js'
+export { sha256 } from './sha256.js'
+export { canon, createIdentity, sign } from './signing.js'
+
+export const TURN = 300_000 // to seal cards
+export const REVEAL = 120_000 // to show them
+export const WAIT = 300_000 // an open match waits this long for a rival
+export const STALE = 900_000 // a live match without a move is over
+const MAX_MISSED = 2 // passes in a row that lose the match
+const SEATS = ['a', 'b']
+
+export const isMatchId = value => typeof value === 'string' && /^[0-9a-f]{16}$/.test(value)
+const isHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+const other = seat => (seat === 'a' ? 'b' : 'a')
+
+/** The public id of a room. The name itself never leaves the device. */
+export function roomId(name) {
+  const room = String(name ?? '')
+    .trim()
+    .toLowerCase()
+  return room && sha256(room).slice(0, 16)
+}
+
+/** What a seal hides. The seat is part of it, so a copied seal cannot be opened by the copier. */
+export const sealHash = ({ match, seat, round, cards, taunt, salt }) =>
+  sha256(canon({ match, seat, round, cards, taunt, salt }))
+
+// ---------- who sits where ----------
+
+/** Usable rows, oldest first. */
+function ordered(rows) {
+  if (!Array.isArray(rows)) return []
+  return rows
+    .filter(row => isObject(row) && Number.isFinite(row.createdAt) && isObject(row.data))
+    .sort((x, y) => x.createdAt - y.createdAt)
+}
+
+export const isOpen = ({ data }) =>
+  data.kind === 'open' &&
+  isMatchId(data.match) &&
+  isKey(data.key) &&
+  Number.isSafeInteger(data.rules) &&
+  (data.room === '' || isMatchId(data.room))
+
+const isJoin = ({ data, createdAt }, open) =>
+  data.kind === 'join' && isKey(data.key) && data.key !== open.data.key && createdAt < open.createdAt + WAIT
+
+/**
+ * The rows that were signed by the seats they speak for. The first valid `open` decides which match this is and who has
+ * seat a, the first valid `join` who has seat b.
+ */
+export async function verify(rows) {
+  const sorted = ordered(rows)
+  const signedByItself = async row => (await signatureCheck(row.data.key))(row.data)
+  const open = await findFirst(sorted, async row => isOpen(row) && (await signedByItself(row)))
+  if (!open) return []
+  const later = sorted.slice(sorted.indexOf(open) + 1).filter(row => row.data.match === open.data.match)
+  const join = await findFirst(later, async row => isJoin(row, open) && (await signedByItself(row)))
+  const checks = { a: await signatureCheck(open.data.key), b: join && (await signatureCheck(join.data.key)) }
+  const signed = await Promise.all(
+    later.map(row => row === join || (SEATS.includes(row.data.seat) && checks[row.data.seat]?.(row.data))),
+  )
+  return [open, ...later.filter((_, i) => signed[i])]
+}
+
+async function findFirst(list, test) {
+  for (const item of list) if (await test(item)) return item
+}
+
+// ---------- replay ----------
+
+/** The state of a match after these verified rows, or null if nobody opened it. Never throws because of a row. */
+export function replay(rows, { now } = {}) {
+  const sorted = ordered(rows)
+  const open = sorted.find(isOpen)
+  if (!open) return null
+  const state = begin(open)
+  for (const row of sorted.slice(sorted.indexOf(open) + 1)) {
+    if (row.data.match !== state.match) continue
+    expire(state, row.createdAt)
+    if (state.status === 'done') break
+    const { kind } = row.data
+    if (typeof kind === 'string' && Object.hasOwn(MOVES, kind)) MOVES[kind](state, row, open)
+  }
+  if (Number.isFinite(now)) expire(state, now)
+  return view(state)
+}
+
+const newSeat = ({ name, color, key }) => ({
+  name: cleanName(name),
+  color: cleanColor(color, key),
+  key,
+  cheese: 0,
+  dealt: 0,
+  board: [],
+  missed: 0,
+  ...NOT_PLAYED,
+})
+const NOT_PLAYED = { seal: null, passed: false, shown: null }
+
+function begin({ data, createdAt }) {
+  const state = {
+    match: data.match,
+    rules: data.rules,
+    private: data.room !== '',
+    created: createdAt,
+    status: 'waiting',
+    phase: null,
+    since: createdAt,
+    last: createdAt,
+    round: 1,
+    pot: 0,
+    a: newSeat(data),
+    b: null,
+    rounds: [],
+    winner: null,
+    reason: null,
+    ended: null,
+  }
+  if (data.rules !== VERSION) finish(state, createdAt, null, 'the rules changed during this match')
+  return state
+}
+
+function finish(state, at, winner, reason) {
+  Object.assign(state, { status: 'done', phase: null, ended: at, winner, reason })
+}
+
+function enter(state, phase, at) {
+  Object.assign(state, { phase, since: at })
+}
+
+const didPart = ({ phase }, player) => player.passed || (phase === 'seal' ? player.seal : player.shown) !== null
+
+/** Ends a match that was left alone until this time. */
+function expire(state, time) {
+  if (state.status === 'waiting' && time >= state.created + WAIT)
+    finish(state, state.created + WAIT, null, 'nobody came')
+  if (state.status !== 'live' || time < state.last + STALE) return
+  const faithful = SEATS.filter(seat => didPart(state, state[seat]))
+  if (faithful.length === 1) finish(state, state.last + STALE, faithful[0], 'opponent left the ring')
+  else finish(state, state.last + STALE, null, 'both fighters left the ring')
+}
+
+/** What each kind of move does. A move that does not fit the state changes nothing. */
+const MOVES = {
+  join(state, row, open) {
+    if (state.status !== 'waiting' || !isJoin(row, open)) return
+    state.b = newSeat(row.data)
+    state.status = 'live'
+    state.last = row.createdAt
+    enter(state, 'seal', row.createdAt)
+  },
+
+  seal(state, { data, createdAt }) {
+    const player = turnOf(state, data, 'seal')
+    if (!player || !isHash(data.hash)) return
+    player.seal = data.hash
+    state.last = createdAt
+    if (state[other(data.seat)].seal) enter(state, 'show', createdAt)
+  },
+
+  show(state, { data, createdAt }) {
+    const player = turnOf(state, data, 'show')
+    if (!player || !opens(data, player.seal)) return
+    player.shown = { cards: legalCards(data.cards, state.round), taunt: cleanTaunt(data.taunt) }
+    state.last = createdAt
+    if (didPart(state, state[other(data.seat)])) fight(state, createdAt)
+  },
+
+  late(state, { data, createdAt }) {
+    if (state.status !== 'live' || data.round !== state.round || !SEATS.includes(data.seat)) return
+    const rival = state[other(data.seat)]
+    if (!didPart(state, state[data.seat]) || didPart(state, rival) || createdAt < deadline(state)) return
+    state.last = createdAt
+    if (state.phase === 'show') return finish(state, createdAt, data.seat, 'opponent did not show the sealed cards')
+    rival.passed = true
+    rival.missed++
+    if (rival.missed >= MAX_MISSED) return finish(state, createdAt, data.seat, 'opponent missed two rounds in a row')
+    enter(state, 'show', createdAt)
+  },
+
+  quit(state, { data, createdAt }) {
+    if (state.status === 'waiting') return MOVES.close(state, { data, createdAt })
+    if (SEATS.includes(data.seat)) finish(state, createdAt, other(data.seat), 'forfeit')
+  },
+
+  close(state, { data, createdAt }) {
+    if (state.status === 'waiting' && data.seat === 'a') finish(state, createdAt, null, 'cancelled')
+  },
+}
+
+/** The player of this move, if the match waits for exactly this from them. */
+function turnOf(state, { seat, round }, phase) {
+  if (state.phase !== phase || round !== state.round || !SEATS.includes(seat)) return null
+  return didPart(state, state[seat]) ? null : state[seat]
+}
+
+function opens(data, seal) {
+  try {
+    return sealHash(data) === seal
+  } catch {
+    return false // nested too deep to be cards
+  }
+}
+
+function legalCards(cards, round) {
+  try {
+    return cleanCards(cards, round)
+  } catch {
+    return []
+  }
+}
+
+/** Both sides have played: lay the cards, fight, hand out cheese. */
+function fight(state, at) {
+  const { a, b, round } = state
+  for (const player of [a, b]) {
+    player.board = [...player.board, ...(player.shown?.cards ?? [])]
+    if (!player.passed) player.missed = 0
+  }
+  const result = runRound(a.board, b.board, round, { explain: true })
+  const prize = WEDGES[round - 1] + state.pot
+  const bonus = result.winner && result.ko ? KO_BONUS : 0
+  if (result.winner) state[result.winner].cheese += prize + bonus
+  state.pot = result.winner ? 0 : prize
+  a.dealt += result.dealt[0]
+  b.dealt += result.dealt[1]
+  state.rounds.push({
+    ...result,
+    prize,
+    bonus,
+    taunts: { a: a.shown?.taunt ?? '', b: b.shown?.taunt ?? '' },
+    decks: { a: a.board, b: b.board },
+    cheese: { a: a.cheese, b: b.cheese },
+  })
+  if (round === ROUNDS) return finish(state, at, ...verdict(a, b))
+  Object.assign(a, NOT_PLAYED)
+  Object.assign(b, NOT_PLAYED)
+  state.round++
+  enter(state, 'seal', at)
+}
+
+function verdict(a, b) {
+  if (a.cheese !== b.cheese) return [a.cheese > b.cheese ? 'a' : 'b', 'more cheese']
+  if (a.dealt !== b.dealt) return [a.dealt > b.dealt ? 'a' : 'b', 'cheese tied, more damage dealt']
+  return [null, 'perfect tie, the cheese is shared']
+}
+
+function deadline({ status, phase, since, created }) {
+  if (status === 'waiting') return created + WAIT
+  if (status === 'live') return since + (phase === 'seal' ? TURN : REVEAL)
+  return null
+}
+
+function view(state) {
+  const { a, b } = state
+  const seat = player =>
+    player && {
+      name: player.name,
+      color: player.color,
+      cheese: player.cheese,
+      dealt: player.dealt,
+      ready: state.status === 'live' && didPart(state, player),
+      key: player.key,
+    }
+  const { match, status, round, pot, phase, since, created, ended, rules, rounds, winner, reason } = state
+  return {
+    match,
+    status,
+    round,
+    pot,
+    phase,
+    since,
+    deadline: deadline(state),
+    created,
+    ended,
+    private: state.private,
+    rules,
+    a: seat(a),
+    b: seat(b),
+    boards: { a: a.board, b: b?.board ?? [] },
+    seals: { a: a.seal, b: b?.seal ?? null },
+    rounds,
+    winner,
+    reason,
+  }
+}

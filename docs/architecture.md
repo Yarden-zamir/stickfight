@@ -32,10 +32,11 @@ Data keeps the names it always had in JSON (`jump_kick`, `opponent_hp`); functio
 - `createLedger({ origin, fetch })` returns
 - `post(data)`: the stored row. Retries on 429 after `Retry-After`, and on a lost connection (a repeated move changes nothing, see below)
 - `match(id)`: all rows of a match, oldest first, across pages
-- `recent()`: the rows of the latest matches (named query `recent`, at most 500 rows), grouped by match id, newest match first
+- `recent()`: `[{ match, rows }]`, the latest matches, newest first (named query `recent`, at most 500 rows). Its SQL is `RECENT_SQL`, which the recipe imports. For the lobby: `replay(await verify(rows), { now: ledger.now() })`, which is null for junk
+- `opens(room)`: the `open` rows of the last 5 minutes in a room, oldest first
 - `now()`: the time of the site, estimated from `Date` headers
 
-A row is `{ id, createdAt, data }`.
+A row is `{ id, createdAt, data }`. The recipe needs the indexes `match` and `room`.
 
 ## The protocol (`src/game/protocol.js`)
 
@@ -49,6 +50,7 @@ Every move is `{ match, kind, ..., sig }`. `sig` is an ECDSA P-256 signature (SH
 | `show` | `seat, round, cards, taunt, salt` | opens the seal. Players send it by themselves once both seals are there |
 | `late` | `seat, round` | the other seat did not do its part in time |
 | `quit` | `seat` | gives up |
+| `close` | `seat` | seat a takes its `open` back. Ignored as soon as somebody has joined, so it can never lose a match |
 
 `replay(rows, { now })` is a pure function from verified rows to a match. Rows that are malformed, unsigned, out of turn, repeated or for a finished match are ignored, and never stop a match. **Everything in a row was written by a stranger.** `replay` therefore cleans names, colors, taunts and card names before anybody sees them, and the web code still escapes all of them.
 
@@ -57,23 +59,29 @@ State of a live match: `phase` is `'seal'` or `'show'`, and `since` is the `crea
 - `seal`: both seats owe a seal. The first valid seal of a seat counts. With both seals, the phase becomes `show`.
 - `show`: both seats owe a show. A show that does not match its seal is ignored. Cards that match the seal but are not legal count as no cards. With both, the round is fought and the next one starts.
 - `late` counts only if its `createdAt` is at least `TURN` (300 s) after `since` in `seal`, or `REVEAL` (120 s) in `show`, the sender did its own part, and the other seat did not. In `seal`, the late seat passes this round with no cards, and a second pass in a row loses the match. In `show`, the late seat loses the match, because it has already seen the cards.
-- `quit` loses the match at any time before it is done.
+- `quit` loses the match at any time before it is done. While the match is `waiting`, it is only `cancelled`, without a winner.
 - A `waiting` match is stale 5 minutes after `open`: it is `done` with the reason `nobody came`, and a `join` after that is ignored.
-- A live match without a valid move for 15 minutes is `done` with the reason `both fighters left the ring` and no winner. These two are the only places where `now` matters.
+- A live match without a valid move for 15 minutes is `done`. If exactly one seat had done its part of the phase, that seat wins with the reason `opponent left the ring`: otherwise somebody could save a lost match by not showing, whenever the rival has closed the page. If not, the reason is `both fighters left the ring` and nobody wins. These two are the only places where `now` matters.
+- A match that was opened with other `rules` than today's `VERSION` is `done` with the reason `the rules changed during this match`.
 
-`replay` returns the shape that the arena reads:
+The full table of states and moves is in [protocol.md](protocol.md).
+
+`replay` returns null when the rows hold no valid `open`, otherwise the shape that the arena reads:
 
 ```
-{ match, status: 'waiting' | 'live' | 'done', round, pot, phase, since, deadline, created, private, rules,
+{ match, status: 'waiting' | 'live' | 'done', round, pot, phase, since, deadline, created, ended, private, rules,
   a, b: { name, color, cheese, dealt, ready, key } (b is null while waiting),
   boards: { a: [cards], b: [cards] },              every card shown so far, with its `round`
   rounds: [{ round, beats, winner, ko, hp, dealt, beyond?, prize, bonus, taunts: {a, b}, decks: {a, b}, cheese: {a, b} }],
+  seals: { a: hash | null, b: hash | null },       the seals that count in this round
   winner: 'a' | 'b' | null, reason }
 ```
 
+`ready` means that the seat did its part of the current phase, so a visitor owes cards when `phase` is `'seal'` and they are not `ready`. `phase` is null unless the match is live. `deadline` is null when it is done and in practice.
+
 Rounds carry the beats of `runRound(..., { explain: true })`. Times are milliseconds. Scoring: a round pays `WEDGES[round - 1]` plus the pot and `KO_BONUS` for a knockout, a draw adds its wedges to the pot. Most wedges win, then most damage.
 
-Other exports: `canon`, `sha256`, `createIdentity()`, `sign(identity, data)`, `verify(rows)` (async, drops what is not signed by its seat), `sealHash(...)`, `roomId(name)`, `cleanName`, `cleanColor`, `TURN`, `REVEAL`, `STALE`.
+Other exports: `canon`, `sha256`, `createIdentity()`, `sign(identity, data)`, `verify(rows)` (async, drops what is not signed by its seat), `sealHash({ match, seat, round, cards, taunt, salt })`, `roomId(name)`, `cleanName`, `isName`, `cleanColor`, `TURN`, `REVEAL`, `WAIT` (5 minutes for an `open`), `STALE` (15 minutes). Only `createIdentity`, `sign` and `verify` are async.
 
 ## A player (`src/game/player.js`)
 
@@ -81,16 +89,18 @@ The one way to take part, for people and for agents. A front end only draws and 
 
 `createPlayer({ ledger, store })`. `store` has async `get(key)`, `set(key, value)`, `delete(key)` for JSON: localStorage in the browser, files for agents. It holds the private key of the seat, and the salt and cards of a sealed round, saved **before** the seal is posted. So a closed tab or a stopped script can always go on.
 
-- `start({ name, color, room })`: joins the oldest fresh match that waits in that room, or opens one. Resolves with the match id at once. If somebody else took the seat first, it goes on looking
+A store belongs to one fighter. It keeps one key for all matches, so two tabs of a browser are the same player, and two agents on one machine need two stores: with a shared one they can never meet.
+
+- `start({ name, color, room })`: joins the oldest fresh match that waits in that room, or opens one. Resolves with the match id without waiting for a rival. If somebody else took the seat first, it goes on looking. If this player is still in a live match, or waits in the same room, it returns that match. Throws an Error with a message for the player if `isName(name)` is false
 - `seat(id)`: `'a'`, `'b'` or null
 - `sync(id)`: reads the match, does what is owed without a decision (show after both seals, `late` after the deadline) and returns the replayed match
-- `lock(id, cards, taunt)`: checks the cards, seals them and returns the match. Throws `BadCard` before anything is sent
+- `lock(id, cards, taunt, { round })`: checks the cards, seals them and returns the match. Throws `BadCard` before anything is sent, and an Error if this round is already sealed with other cards. Pass the `round` that the cards were made for: if the match has moved on, nothing is sent
 - `quit(id)`
-- `watch(id, onChange, { every, signal })`: `sync` in a loop, calls back on every change, slower when nothing happens or the page is hidden, stops when the match is done
+- `watch(id, onChange, { every, signal })`: `sync` in a loop, calls back on every change, slower when nothing happens or the page is hidden, stops when the match is done. Resolves with the last state. A lost connection goes to `onError` and it tries again. An unknown match rejects with `error.code === 'missing'`
 
-`createPractice({ store, random })` (`src/game/practice.js`) has the same interface for a match against the house bot. It never leaves the device. Its match ids start with `local-`.
+`createPractice({ store, random })` (`src/game/practice.js`) has the same interface for a match against the house bot. It never leaves the device. Its match ids start with `local-`. There is no clock in practice, and its matches carry `house: true`.
 
-`openSource({ ledger, player, practice, fetch })` (`src/game/source.js`): `watch(id, onChange, options)` finds a match wherever it is: `local-` ids in practice, `/matches/<id>.json` in the archive, everything else in the ledger.
+`openSource({ ledger, player, practice, fetch })` (`src/game/source.js`): `watch(id, onChange, options)` finds a match wherever it is: `local-` ids in practice, then `/matches/<id>.json` in the archive, then the ledger. The archive goes first because anybody can post new moves under the id of a match whose rows were deleted. `read(id)` does the same once.
 
 `report(match, seat)` (`src/game/report.js`): what the last round taught that seat, in the shape of `round_result` in llms.txt.
 

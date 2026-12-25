@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { improvise, runRound } from '../../src/engine/index.js'
+import { createPlayer } from '../../src/game/player.js'
+import { createPractice } from '../../src/game/practice.js'
+import { report } from '../../src/game/report.js'
+import { openSource } from '../../src/game/source.js'
+import { createSite, memoryStore } from './site.js'
+
+const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
+
+test('practice: six rounds against the house, and a reload in between', async () => {
+  for (let n = 0; n < 10; n++) {
+    const store = memoryStore()
+    const id = await createPractice({ store }).start({ name: 'Ann', color: '#ff4d6d' })
+    assert.match(id, /^local-[0-9a-f]{16}$/)
+    for (let round = 1; round <= 6; round++) {
+      const practice = createPractice({ store })
+      const m = await practice.sync(id)
+      assert.deepEqual([m.match, m.status, m.round, m.b.name, m.deadline], [id, 'live', round, 'House Rat', null])
+      const after = await practice.lock(id, improvise(m.boards.a, round, Math.random), 'hi', { round })
+      assert.equal(after.rounds.length, round)
+      assert.ok(after.rounds.at(-1).decks.b.length >= 3 * round, 'the house plays legal cards')
+    }
+    assert.equal((await createPractice({ store }).sync(id)).status, 'done')
+  }
+})
+
+test('practice: refusals, quit, watch, and only the last matches are kept', async () => {
+  const store = memoryStore()
+  const practice = createPractice({ store })
+  const id = await practice.start({ name: 'Ann' })
+  await assert.rejects(practice.lock(id, [{ at: 'Z1' }]), { name: 'BadCard' })
+  await assert.rejects(practice.lock(id, [], '', { round: 2 }), /round 2/)
+  await assert.rejects(practice.sync('local-none'), { code: 'missing' })
+  const seen = []
+  const watching = practice.watch(id, m => seen.push(m.round), { every: 60_000 })
+  await practice.lock(id, JAB)
+  await practice.quit(id)
+  assert.equal((await watching).winner, 'b')
+  assert.equal(await practice.seat(id), 'a')
+  for (let n = 0; n < 10; n++) await practice.start({ name: 'Ann' })
+  assert.equal(await practice.seat(id), null)
+  assert.equal(store.entries.size, 11)
+})
+
+test('report: the same words as the Python server', () => {
+  for (const { seat, round, want } of JSON.parse(readFileSync(new URL('reports.json', import.meta.url)))) {
+    const { beats } = runRound(round.decks.a, round.decks.b, round.round, { explain: true })
+    assert.deepEqual(report({ rounds: [{ ...round, beats }] }, seat), want)
+  }
+  assert.equal(report({ rounds: [] }, 'a'), null)
+})
+
+test('source: practice, then the archive, then the ledger', async () => {
+  const site = createSite()
+  const ledger = site.ledger()
+  const player = createPlayer({ ledger, store: memoryStore() })
+  const practice = createPractice({ store: memoryStore() })
+  const id = await player.start({ name: 'Ann' })
+  const local = await practice.start({ name: 'Ann' })
+  let down = 2
+  const fetch = async url => {
+    if (url === '/matches/demobrie.json') {
+      if (down-- > 0) throw new TypeError('connection lost')
+      return Response.json({ match: 'demobrie', status: 'done' })
+    }
+    return url.includes('f')
+      ? new Response('<html>', { headers: { 'Content-Type': 'text/html' } })
+      : new Response('', { status: 404 })
+  }
+  for (const source of [openSource({ ledger, player, practice, fetch }), openSource({ ledger, practice, fetch })]) {
+    down = 2
+    const errors = []
+    const watch = async match => {
+      const stop = new AbortController()
+      let first
+      await source.watch(match, m => ((first = m), stop.abort()), {
+        signal: stop.signal,
+        every: 5,
+        onError: e => errors.push(e),
+      })
+      return first
+    }
+    assert.equal((await watch(local)).house, true)
+    assert.equal((await watch('demobrie')).match, 'demobrie')
+    assert.equal(errors.length, 2)
+    assert.equal((await watch(id)).status, 'waiting')
+    assert.equal((await source.read(id)).match, id)
+    for (const none of ['f'.repeat(16), 'nothing', '../secret', 'local-none'])
+      await assert.rejects(source.read(none), { code: 'missing' }, none)
+    await assert.rejects(
+      source.watch('nothing', () => {}),
+      { code: 'missing' },
+    )
+  }
+})
