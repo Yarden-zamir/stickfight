@@ -30,13 +30,13 @@ export function compose(b, p, seed) {
   const lands = s => ['hit', 'blocked', 'parried'].includes(b[s].result), attacks = s => ATTACKS.includes(b[s].move)
   const start = s => b[s].move === 'fondue' ? .6 : START + (b[s].move === 'cheese_throw' ? .06 : 0) + (roll() - .5) * .03
   // Who strikes first when both land? The faster attack. The slower one takes it on the chin and answers.
-  const both = S.every(s => b[s].result === 'hit' && attacks(s)), beams = S.every(s => b[s].move === 'fondue'), order = both && !beams ? [...S].sort((x, y) => SPEED[b[y].move] - SPEED[b[x].move] || (roll() < .5 ? -1 : 1)) : S
+  const both = S.every(s => b[s].result === 'hit' && attacks(s)), beams = S.every(s => b[s].move === 'fondue'), late = S.find(s => b[s].calc?.by?.late), order = late ? [other(late), late] : both && !beams ? [...S].sort((x, y) => SPEED[b[y].move] - SPEED[b[x].move] || (roll() < .5 ? -1 : 1)) : S
   let free = 0; for (const s of order) {
-    const e = b[s], o = other(s), v = b[o]; if (!attacks(s)) continue; at[s] = both && !beams && s === order[1] ? Math.max(start(s), free + sec(e.move === 'uppercut' ? .16 : .2)) : start(s)
+    const e = b[s], o = other(s), v = b[o]; if (!attacks(s)) continue; at[s] = both && (late || !beams) && s === order[1] ? Math.max(start(s), free + sec(e.move === 'uppercut' ? .16 : .2)) : start(s)
     if (e.result === 'stuffed') { at[s] = Infinity; continue }
-    const wall = v.splat && e.result === 'hit' ? 5 : 0, total = e.result === 'hit' || e.result === 'blocked' ? e.dmg - wall : 0, plan = e.move === 'jab' ? FLURRY[Math.floor(roll() * FLURRY.length)] : ONE[e.move], slam = e.move === 'grab' && e.result === 'hit'
+    const wall = v.splat && e.result === 'hit' ? 5 : 0, total = e.result === 'hit' || e.result === 'blocked' ? e.dmg - wall : 0, plan = e.move === 'jab' ? FLURRY[Math.floor(roll() * FLURRY.length)] : ONE[e.move], slam = e.move === 'grab' && e.result === 'hit' && s !== late
     const shares = plan.map(q => q[3]).concat(slam ? [7] : []), n = total > 0 ? split(total, shares) : null, skip = n ? shares.length - n.length : 0, blows = e.result === 'parried' && MELEE.includes(e.move) ? plan.slice(0, 1) : n ? plan.slice(Math.min(skip, plan.length - 1)) : plan
-    const launch = e.result === 'hit' && (e.dmg >= BIG && e.move !== 'fondue' || e.move === 'grab' || !!v.splat); let time = at[s]; const tempo = .92 + roll() * .16
+    const launch = e.result === 'hit' && s !== late && (e.dmg >= BIG && e.move !== 'fondue' || e.move === 'grab' || !!v.splat); let time = at[s]; const tempo = .92 + roll() * .16
     blows.forEach(([limb, part, side, , gap], i) => {
       if (i) time += sec(gap * tempo); const last = i === blows.length - 1
       list.push({ t: time, by: s, to: o, move: e.move, limb, part, side, i, of: blows.length, last, kind: e.result === 'hit' ? 'hit' : e.result === 'blocked' ? 'block' : e.result === 'parried' ? 'caught' : 'miss', n: n ? n[i] ?? 0 : 0, total: n ? total : 0, launch: launch && last })

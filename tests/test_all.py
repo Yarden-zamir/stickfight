@@ -9,18 +9,33 @@ beat = lambda a, b, n=0: E.run_round(a, b)["beats"][n]
 
 
 class Engine(unittest.TestCase):
-    def test_triangle(self):
+    def test_who_beats_whom(self):
         close = [C("dash", "beat == 1"), C("charge", "beat == 2")]
         vs = lambda a, b: beat([C(a, "beat == 3")] + close, [C(b, "beat == 3"), C("charge"), C("nibble", "beat == 2")], 2)
-        self.assertEqual(vs("jab", "grab")["b"]["result"], "stuffed")
         self.assertEqual(vs("grab", "block")["a"]["result"], "hit")
-        self.assertEqual(vs("kick", "block")["a"]["result"], "blocked")
-        self.assertEqual(vs("jab", "parry")["a"]["result"], "parried")
-        self.assertEqual((vs("jab", "parry")["a"]["stunned"], vs("jab", "parry")["b"]["dmg"] > 0), (False, True))  # it strikes back, nothing more
+        self.assertEqual((vs("kick", "block")["a"]["result"], vs("kick", "block")["a"]["dmg"]), ("blocked", 0))
+        for move in ("jab", "cheese_throw"):       # whatever it catches, a counter strikes back once, and nothing more
+            k = vs(move, "parry")
+            self.assertEqual((k["a"]["result"], k["a"]["stunned"], k["b"]["calc"]["base"]), ("parried", False, E.COUNTER))
         self.assertEqual(vs("sweep", "parry")["a"]["result"], "hit")
-        self.assertEqual(vs("jab", "uppercut")["b"]["result"], "hit")
-        self.assertEqual([vs("jump_kick", "uppercut")[s]["result"] for s in "ab"], ["stuffed", "hit"])  # the uppercut is faster and reaches high
         self.assertEqual(vs("kick", "dodge")["a"]["result"], "dodged")
+
+    def test_the_faster_blow_lands_first(self):
+        close = [C("dash", "beat == 1"), C("charge", "beat == 2")]
+        k = beat([C("jab", "beat == 3")] + close, [C("sweep", "beat == 3"), C("charge"), C("nibble", "beat == 2")], 2)
+        self.assertEqual((k["a"]["result"], k["b"]["result"], k["b"]["calc"]["by"]["late"]), ("hit", "hit", E.HALF))
+        self.assertNotIn("late", k["a"]["calc"]["by"])
+        self.assertFalse(k["a"]["stunned"])          # a sweep that comes second knocks nobody down
+        import random, grid as G
+        R, seen = random.Random(3), 0
+        for _ in range(600):                         # and it never comes at all when the first one was a knockout
+            r = E.run_round(*(G.Board(G.clean_cards(G.improvise([], 1, R))) for _ in "ab"), 6)
+            k = r["beats"][-1]
+            for s, o in ("ab", "ba"):
+                if k[s]["result"] == "stuffed":
+                    seen += 1
+                    self.assertEqual((k[s]["dmg"], k[s]["hp"], k[o]["hp"] > 0), (0, 0, True))
+        self.assertGreater(seen, 0)
 
     def test_symmetry_and_bounds(self):
         import random
@@ -33,6 +48,14 @@ class Engine(unittest.TestCase):
             for k in x["beats"]:
                 self.assertTrue(0 <= k["a"]["x"] < k["b"]["x"] <= E.ARENA)
                 self.assertTrue(all(0 <= k[s]["hp"] <= 100 for s in "ab"))
+
+    def test_a_loop_longer_than_the_rest_stays_fresh(self):
+        import grid as G
+        ring = lambda ms: [dict(at=a, move=m, out=o, round=1) for m, (a, o) in zip(ms, [("A2", "right"), ("B2", "right"), ("C2", "right"), ("D2", "up"), ("D1", "left"), ("C1", "up")][:len(ms) - 1] + [(["A2", "B2", "C2", "D2", "D1", "C1"][len(ms) - 1], "up" if len(ms) > 4 else "right")])]
+        worn = lambda ms: sum(k["a"].get("calc", {}).get("by", {}).get("wear", 1) < 1 for k in E.run_round(G.Board(ring(ms)), G.Board([]), 1)["beats"])
+        moves = ["jab", "kick", "uppercut", "cheese_throw", "jump_kick", "sweep"]
+        self.assertEqual(worn(moves[:E.FRESH + 1]), 0)
+        self.assertGreater(worn(moves[:E.FRESH]), 0)
 
     def test_no_guard_loop(self):
         r = E.run_round([C("parry"), C("parry"), C("block"), C("dodge")], [C("parry"), C("parry")])
@@ -72,10 +95,10 @@ class Engine(unittest.TestCase):
         self.assertEqual(first("cheese_throw")["a"]["result"], "slipped")
         self.assertEqual((first("cheese_throw")["a"]["z"], beat([wait], [side])["b"]["z"]), (1, -1))
         self.assertEqual(first("kick")["b"]["result"], "hit")
-        self.assertEqual((first("jump_kick")["b"]["result"], first("jump_kick")["b"]["z"]), ("hit", 1))
-        for guard in ("block", "parry"):  # Guards only face forward.
-            r = beat([side, C("kick")], [wait, C(guard)], 1)["a"]
-            self.assertEqual((r["result"], r["flank"], r["dmg"]), ("hit", True, E.MOVES["kick"]["dmg"]))
+        for move in ("jump_kick", "jab", "uppercut", "cheese_throw"):       # a sidestep escapes one beat: the next attack finds the lane
+            self.assertEqual(first(move)["b"]["result"], "whiff")
+            r = beat([side, wait, C("charge")], [C(move)], 1)
+            self.assertEqual(r["a"]["z"], r["b"]["z"])
         r = beat([side, C("dash")], [side, C("dash")], 1)  # Both line up: they meet in the middle.
         self.assertEqual((r["a"]["z"], r["b"]["z"]), (0, 0))
 
@@ -125,12 +148,12 @@ class Engine(unittest.TestCase):
                             seen |= {*c["by"], *c} - {"base", "by"}
                             d = c["base"] * math.prod(c["by"].values())
                             self.assertAlmostEqual(max(1, d), e["dmg"], delta=0.6)
-        self.assertEqual(seen, {"power", "wear", "heat", "guard"})
+        self.assertEqual(seen, {"power", "wear", "late", "heat"})
 
     def test_nothing_costs_anything_and_wear_is_the_only_brake(self):
         r = E.run_round([C("cheese_throw"), C("cheese_throw")], [C("sidestep", "beat > 9"), C("jab", "beat > 9"), C("charge"), C("charge")])["beats"]
         self.assertEqual([k["a"]["move"] for k in r[:4]], ["cheese_throw"] * 4)
-        self.assertEqual([k["a"]["calc"]["by"].get("wear", 1) for k in r[:4]], [1, E.STALE, E.STALE ** 2, E.STALE_MIN])
+        self.assertEqual([k["a"]["calc"]["by"].get("wear", 1) for k in r[:4]], [1, E.HALF, E.TIRED, E.TIRED])
         self.assertFalse(any("cost" in m for m in E.MOVES.values()) or any("stamina" in f for f in E.FIELDS))
 
     def test_double_knockout_says_how_far(self):
@@ -155,7 +178,7 @@ class Engine(unittest.TestCase):
                 continue
             for d, v in E.MOVES.items():
                 for flies in (False, True):
-                    at = {"high"} if flies or d in ("fly", "jump_kick") else {"low", "mid"}
+                    at = {"high"} if flies or d == "fly" else {"low", "mid"}
                     reach = at & set(m["hits"])
                     open_ = reach if a == "grab" else reach - set(v.get("guards", []))
                     want = "whiff" if not reach else "dodged" if d == "dodge" and a not in ("jab", "sweep") else "hit" if open_ else "parried" if d == "parry" else "blocked"
@@ -166,18 +189,19 @@ class Engine(unittest.TestCase):
         r = beat([C("dash", "beat == 1"), C("jab")], [C("charge", "beat == 1"), C("dodge")], 1)
         self.assertEqual((r["a"]["result"], r["b"]["x"] - r["a"]["x"]), ("hit", 2))
 
-    def test_height(self):
+    def test_flying(self):
         up, wait = C("fly", "beat == 1"), C("charge", "beat == 1")
         r = lambda mv: beat([up, C("nibble", "beat == 2")], [wait, C(mv)], 1)
-        self.assertEqual([r(m)["b"]["result"] for m in ("jab", "sweep", "kick", "grab")], ["whiff"] * 4)
-        self.assertEqual([r(m)["b"]["result"] for m in ("jump_kick", "cheese_throw", "fondue")], ["hit"] * 3)
-        self.assertFalse(r("jump_kick")["a"]["air"])
-        d = beat([up, C("uppercut")], [wait, C("charge"), C("charge")], 1)["a"]
-        self.assertEqual((d["result"], d["dive"], d["air"]), ("hit", True, False))
+        self.assertEqual([r(m)["b"]["result"] for m in ("jab", "sweep", "kick", "grab", "jump_kick")], ["whiff"] * 5)
+        self.assertEqual(r("cheese_throw")["b"]["result"], "hit")
+        self.assertFalse(r("cheese_throw")["a"]["air"])
+        for move in ("uppercut", "cheese_throw"):       # any attack ends the flight
+            d = beat([up, C(move)], [wait, C("charge"), C("charge")], 1)["a"]
+            self.assertEqual((d["result"], d["dive"], d["air"]), ("hit", True, False))
 
     def test_power_scales(self):
         hit = lambda n: E.run_round([C("cheese_throw")], [C("sidestep", "beat > 1"), C("dodge", "beat > 1"), C("grab")], n)["beats"][0]["a"]
-        self.assertEqual((hit(1)["dmg"], hit(6)["dmg"], hit(6)["power"]), (8, round(8 * (1 + 5 * E.POWER_HIT)), 5))
+        self.assertEqual((hit(1)["dmg"], hit(6)["dmg"], hit(6)["power"]), (E.MOVES["cheese_throw"]["dmg"], round(E.MOVES["cheese_throw"]["dmg"] * (1 + 5 * E.POWER_HIT)), 5))
         r = E.run_round([C("jab"), C("jab"), C("kick")], [C("charge"), C("charge")], 6)["beats"]
         self.assertEqual(sum(bool(k["b"].get("limit")) for k in r), 1)
         self.assertTrue(all(0 <= k[s]["power"] <= 9 for k in r for s in "ab"))
