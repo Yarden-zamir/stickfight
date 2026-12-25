@@ -20,6 +20,8 @@ export function createSite() {
     /** Called with every request. It may throw instead of an answer, before or after the row is stored. */
     before: async () => {},
     after: async () => {},
+    /** Called when a list was read, before its answer arrives. */
+    read: async () => {},
     append(data) {
       site.time++
       const row = { id: `row${site.rows.length}`, createdAt: site.time, data: JSON.parse(JSON.stringify(data)) }
@@ -44,7 +46,7 @@ export function createSite() {
 
   async function fetch(url, { method = 'GET', headers = {}, body } = {}) {
     const { pathname, searchParams } = new URL(url)
-    const request = { method, pathname, data: body && JSON.parse(body) }
+    const request = { method, pathname, query: searchParams, data: body && JSON.parse(body) }
     const refused = await site.before(request)
     if (refused) return refused
     if (method === 'POST') {
@@ -54,7 +56,11 @@ export function createSite() {
       await site.after(request)
       return answer(row, 201)
     }
-    return answer(pathname.includes('/query/') ? { rows: recent(site.rows), truncated: false } : list(searchParams))
+    const found = answer(
+      pathname.includes('/query/') ? { rows: recent(site.rows), truncated: false } : list(searchParams),
+    )
+    await site.read(request)
+    return found
   }
   site.fetch = fetch
   site.answer = answer
@@ -64,6 +70,8 @@ export function createSite() {
 export function recent(rows) {
   const db = new DatabaseSync(':memory:')
   db.exec('CREATE TABLE rows (collection TEXT, id TEXT, data_json TEXT, created_at INTEGER)')
+  // As on the site. It also refuses JSON that SQLite cannot read.
+  db.exec("CREATE INDEX by_match ON rows (collection, json_extract(data_json, '$.match'), id)")
   const insert = db.prepare("INSERT INTO rows VALUES ('moves', ?, ?, ?)")
   db.exec('BEGIN')
   for (const { id, data, createdAt } of rows)

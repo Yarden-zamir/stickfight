@@ -66,6 +66,7 @@ test('source: practice, then the archive, then the ledger', async () => {
       if (down-- > 0) throw new TypeError('connection lost')
       return Response.json({ match: 'demobrie', status: 'done' })
     }
+    if (url === '/matches/index.json') return Response.json({ matches: [], champions: [], demos: [] })
     return url.includes('f')
       ? new Response('<html>', { headers: { 'Content-Type': 'text/html' } })
       : new Response('', { status: 404 })
@@ -88,7 +89,7 @@ test('source: practice, then the archive, then the ledger', async () => {
     assert.equal(errors.length, 2)
     assert.equal((await watch(id)).status, 'waiting')
     assert.equal((await source.read(id)).match, id)
-    for (const none of ['f'.repeat(16), 'nothing', '../secret', 'local-none'])
+    for (const none of ['f'.repeat(16), 'nothing', 'index', '../secret', 'local-none'])
       await assert.rejects(source.read(none), { code: 'missing' }, none)
     await assert.rejects(
       source.watch('nothing', () => {}),

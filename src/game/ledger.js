@@ -1,28 +1,38 @@
 // The public, append-only list of all moves: a collection of the site.
-import { WAIT, isOpen } from './protocol.js'
+import { WAIT, isMatchId, verify } from './protocol.js'
 
 const COLLECTION = '/_kitshn/data/moves'
 const PAGE = 200
 const TRIES = 6
 const TIMEOUT = 15_000
 
+const FEW = 10 // rows to ask for when most of a match is known
+const KNOWN = 30 // matches whose rows are kept
+const OPEN_PAGES = 3
+const OPENS = 20 // open matches that a player gets to see, the newest ones
+
 /**
- * The named query `recent`: whole matches, newest first, as many as fit in 500 rows. The recipe imports it.
- * It looks at the last 2000 rows and at no more than 60 rows of a match (an honest one has 20 to 26), so that a stranger
- * who floods one match does not push out the others. json_valid is 0 for JSON that is nested too deep for SQLite.
+ * The named query `recent`: the matches with moves among the last 1000 rows, newest first, as many as fit in 500 rows.
+ * The recipe imports it. Every match comes whole or not at all: a list that misses rows could show a wrong winner. One
+ * with more than 60 rows is left out, because an honest match has 20 to 26. The lookups use the site's index on `match`,
+ * which also refuses JSON that is too deep for SQLite.
  */
 export const RECENT_SQL = `
-WITH tail AS (
-  SELECT id, data_json, created_at, CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.match') END AS match
-  FROM rows WHERE collection = 'moves' ORDER BY created_at DESC LIMIT 2000
-), placed AS (
-  SELECT *, MIN(created_at) OVER (PARTITION BY match) AS started,
-    ROW_NUMBER() OVER (PARTITION BY match ORDER BY created_at) AS place
-  FROM tail WHERE typeof(match) = 'text' AND length(match) = 16
-), counted AS (
-  SELECT *, COUNT(*) OVER (ORDER BY started DESC) AS total FROM placed WHERE place <= 60
+WITH latest AS (
+  SELECT json_extract(data_json, '$.match') AS match
+  FROM rows WHERE collection = 'moves' ORDER BY created_at DESC LIMIT 1000
+), matches AS (
+  SELECT DISTINCT match FROM latest WHERE typeof(match) = 'text' AND length(match) = 16
+), sized AS (
+  SELECT matches.match, COUNT(*) AS size, MIN(rows.created_at) AS started
+  FROM matches JOIN rows ON rows.collection = 'moves' AND json_extract(rows.data_json, '$.match') = matches.match
+  GROUP BY matches.match
+), chosen AS (
+  SELECT match, started, SUM(size) OVER (ORDER BY started DESC) AS total FROM sized WHERE size <= 60
 )
-SELECT id, data_json, created_at FROM counted WHERE total <= 500 ORDER BY started DESC, created_at`.trim()
+SELECT rows.id, rows.data_json, rows.created_at
+FROM chosen JOIN rows ON rows.collection = 'moves' AND json_extract(rows.data_json, '$.match') = chosen.match
+WHERE chosen.total <= 500 ORDER BY chosen.started DESC, rows.created_at`.trim()
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -37,6 +47,7 @@ export class LedgerError extends Error {
 
 export function createLedger({ origin, fetch = globalThis.fetch, pause = sleep }) {
   const clock = createClock()
+  const known = new Map() // match id -> all rows seen so far, oldest first. Rows never change
 
   async function request(path, options = {}) {
     const sent = Date.now()
@@ -54,35 +65,44 @@ export function createLedger({ origin, fetch = globalThis.fetch, pause = sleep }
     throw error
   }
 
-  /** Repeats a request that got no answer or was told to come back. A move that arrives twice counts once. */
-  async function persist(send) {
+  /**
+   * Repeats a request that got no answer or was told to come back. A move that arrives twice counts once. After the
+   * site time `until` it is not sent any more.
+   */
+  async function persist(send, until = Infinity) {
     for (let failed = 1; ; failed++) {
+      if (clock.now() >= until) throw tooLate()
       try {
         return await send()
       } catch (error) {
         const temporary = !error.status || error.status === 429 || error.status >= 500
         if (!temporary || failed === TRIES) throw error
-        await pause(Math.max(error.wait ?? 0, 250 * 2 ** failed * (0.5 + Math.random() / 2)))
+        const wait = Math.max(error.wait ?? 0, 250 * 2 ** failed * (0.5 + Math.random() / 2))
+        if (clock.now() + wait >= until) throw tooLate()
+        await pause(wait)
       }
     }
   }
 
-  /** Pages of rows for which these fields are equal. */
-  async function* pages(where, dir) {
+  /** Pages of rows for which these fields are equal, newest first. */
+  async function* pages(where, first = PAGE) {
     let cursor = null
+    let limit = first
     do {
-      const query = new URLSearchParams({ where: JSON.stringify(where), sort: 'createdAt', dir, limit: PAGE })
+      const query = new URLSearchParams({ where: JSON.stringify(where), sort: 'createdAt', dir: 'desc', limit })
       if (cursor) query.set('cursor', cursor)
       const page = await persist(() => request(`${COLLECTION}?${query}`))
       yield page.rows.map(toRow)
       cursor = page.cursor
+      limit = PAGE
     } while (cursor)
   }
 
   return {
     now: clock.now,
+    earliest: clock.earliest,
 
-    async post(data) {
+    async post(data, { until } = {}) {
       let sent
       const row = await persist(() => {
         sent = Date.now()
@@ -91,15 +111,27 @@ export function createLedger({ origin, fetch = globalThis.fetch, pause = sleep }
           headers: { 'Content-Type': 'application/json', 'X-Kitshn-Requested': '1', Origin: new URL(origin).origin },
           body: JSON.stringify(data),
         })
-      })
+      }, until)
       clock.learn(row.createdAt, row.createdAt, sent, Date.now())
       return toRow(row)
     },
 
     async match(id) {
-      const rows = []
-      for await (const page of pages({ match: id }, 'asc')) rows.push(...page)
-      return rows
+      const old = known.get(id) ?? []
+      const last = old.at(-1)
+      const fresh = []
+      let met = false
+      for await (const page of pages({ match: id }, last ? FEW : PAGE)) {
+        const at = page.findIndex(row => row.id === last?.id)
+        met = at >= 0
+        fresh.push(...(met ? page.slice(0, at) : page))
+        if (met) break
+      }
+      const rows = [...(met ? old : []), ...fresh.reverse()]
+      known.delete(id)
+      known.set(id, rows)
+      if (known.size > KNOWN) known.delete(known.keys().next().value)
+      return [...rows]
     },
 
     async recent() {
@@ -108,6 +140,7 @@ export function createLedger({ origin, fetch = globalThis.fetch, pause = sleep }
       for (const { id, created_at: createdAt, data_json: json } of rows) {
         const row = { id, createdAt, data: JSON.parse(json) }
         const { match } = row.data
+        if (!isMatchId(match)) continue
         if (!matches.has(match)) matches.set(match, { match, rows: [] })
         matches.get(match).rows.push(row)
       }
@@ -116,15 +149,20 @@ export function createLedger({ origin, fetch = globalThis.fetch, pause = sleep }
 
     async opens(room) {
       const found = []
-      for await (const page of pages({ kind: 'open', room }, 'desc')) {
+      let pagesLeft = OPEN_PAGES
+      for await (const page of pages({ kind: 'open', room })) {
         const fresh = page.filter(row => row.createdAt > clock.now() - WAIT)
-        found.push(...fresh.filter(isOpen))
-        if (fresh.length < page.length) break
+        for (const row of fresh) {
+          if (found.length < OPENS && (await verify([row])).length) found.push(row)
+        }
+        if (fresh.length < page.length || found.length === OPENS || !--pagesLeft) break
       }
       return found.reverse()
     },
   }
 }
+
+const tooLate = () => Object.assign(new LedgerError('too late to send this'), { code: 'late' })
 
 const toRow = ({ id, createdAt, data }) => ({ id, createdAt, data })
 
@@ -151,5 +189,7 @@ export function createClock(local = Date.now) {
       high = known ? Math.min(high, range[1]) : range[1]
     },
     now: () => Math.round(local() + (Number.isFinite(low) ? (low + high) / 2 : 0)),
+    /** The time that the site had passed for sure when the local clock said this. */
+    earliest: then => Math.floor(then + (Number.isFinite(low) ? low : 0)),
   }
 }

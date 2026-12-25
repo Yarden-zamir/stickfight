@@ -9,6 +9,8 @@ import { promisify } from 'node:util'
 import { ARCHIVE, freeze, indexOf, readArchive } from '../../tools/archive.mjs'
 import { createLedger } from '../../src/game/ledger.js'
 import { createPlayer } from '../../src/game/player.js'
+import { createIdentity, sign } from '../../src/game/protocol.js'
+import { VERSION } from '../../src/engine/index.js'
 import { startSite } from './site.js'
 
 const matches = await readArchive()
@@ -23,12 +25,12 @@ test('the archive holds the old matches and the demos, and nothing private', () 
   assert.equal(index.demos.length, 6)
   for (const m of matches) {
     assert.deepEqual(freeze(m), m)
-    assert.doesNotMatch(JSON.stringify(m), /"(room|login|key|salt|sig)":/)
+    assert.doesNotMatch(JSON.stringify(m), /"(room|door|pass|login|salt|sig)":/)
     assert.ok(m.created > 1e12, 'milliseconds')
   }
 })
 
-test('a match from the ledger loses its room, its keys and its seals', () => {
+test('a match from the ledger loses its room and its seals', () => {
   const fighter = { name: 'A', color: '#ff4d6d', cheese: 1, dealt: 2, ready: true, key: 'K' }
   const live = {
     match: 'f'.repeat(16),
@@ -43,7 +45,7 @@ test('a match from the ledger loses its room, its keys and its seals', () => {
   const frozen = freeze(live)
   assert.equal(frozen.private, true)
   assert.deepEqual(frozen.boards, { a: [], b: [] })
-  assert.doesNotMatch(JSON.stringify(frozen), /secret|key|seals/)
+  assert.doesNotMatch(JSON.stringify(frozen), /secret|seals/)
 })
 
 test('rows are only deleted once the site serves the frozen match', async () => {
@@ -78,7 +80,7 @@ test('rows are only deleted once the site serves the frozen match', async () => 
 
     const frozen = JSON.parse(await readFile(join(dir, 'out', `${over}.json`), 'utf8'))
     assert.deepEqual([frozen.winner, frozen.reason, frozen.private], ['a', 'forfeit', true])
-    assert.doesNotMatch(JSON.stringify(frozen), /hush|"key"/)
+    assert.doesNotMatch(JSON.stringify(frozen), /hush|"(door|pass|seals|salt|sig)"/)
     site.files.set(`/matches/${over}.json`, frozen)
 
     assert.match(await run(), /kitshn op site.rows_mutate/)
@@ -92,6 +94,87 @@ test('rows are only deleted once the site serves the frozen match', async () => 
     site.close()
     await rm(dir, { recursive: true, force: true })
   }
+})
+
+test('what is archived is never written again, and new rows under its id are only deleted', async () => {
+  const site = await startSite()
+  const dir = await mkdtemp(join(tmpdir(), 'archive-'))
+  const tool = fileURLToPath(new URL('../../tools/archive.mjs', import.meta.url))
+  const run = async () =>
+    (await promisify(execFile)(process.execPath, [tool, '--site', site.origin, '--dir', dir])).stdout
+  const people = await Promise.all(Array.from({ length: 4 }, createIdentity))
+  /** A whole match under this id: b gives up. */
+  const play = async (id, [a, b], names) => {
+    const moves = [
+      [a, { kind: 'open', name: names[0], key: a.key, rules: VERSION, room: '' }],
+      [b, { kind: 'join', name: names[1], key: b.key }],
+      [b, { kind: 'quit', seat: 'b' }],
+    ]
+    for (const [me, move] of moves) {
+      const createdAt = Math.max(Date.now() - 5000, (site.rows.at(-1)?.createdAt ?? 0) + 1)
+      site.rows.push({ id: `row${createdAt}`, createdAt, data: await sign(me, { match: id, ...move }) })
+    }
+  }
+  try {
+    const id = 'ab'.repeat(8)
+    const file = join(dir, `${id}.json`)
+    await play(id, people.slice(0, 2), ['Ann', 'Bob'])
+    await run()
+    const first = await readFile(file, 'utf8')
+    assert.equal(JSON.parse(first).a.name, 'Ann')
+
+    site.rows.length = 0 // not deployed yet, and strangers are fast
+    await play(id, people.slice(2), ['Mallory', 'Patsy'])
+    await run()
+    assert.equal(await readFile(file, 'utf8'), first)
+
+    site.files.set(`/matches/${id}.json`, JSON.parse(first))
+    await rm(file) // another checkout, without the file
+    const said = await run()
+    assert.equal(said.match(/kitshn op site.rows_mutate/g).length, 3)
+    await assert.rejects(readFile(file), { code: 'ENOENT' })
+
+    site.rows.length = 2 // a match under this id that is not over is rubbish as well
+    assert.equal((await run()).match(/kitshn op site.rows_mutate/g).length, 2)
+  } finally {
+    site.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+test('champions: three rounds make a fight, and a key makes a fighter', () => {
+  const match = (n, a, b, rounds) => ({
+    match: `m${n}`,
+    status: 'done',
+    created: n,
+    a: { cheese: 1, color: '#fff', ...a },
+    b: { cheese: 0, color: '#fff', ...b },
+    winner: 'a',
+    reason: 'forfeit',
+    rounds: Array(rounds).fill({ ko: false, winner: 'a' }),
+  })
+  const [ann, bob] = [
+    { name: 'Ann', key: 'A' },
+    { name: 'Bob', key: 'B' },
+  ]
+  const farmed = Array.from({ length: 20 }, (_, n) => match(n, ann, bob, 2))
+  assert.deepEqual(indexOf(farmed).champions, [])
+  const { champions, matches } = indexOf([
+    match(1, ann, bob, 3),
+    match(2, { ...ann, name: 'Annie' }, bob, 6),
+    match(3, { name: 'Ann', key: 'other' }, { name: 'ann' }, 6),
+    match(4, { name: 'ANN' }, bob, 6),
+  ])
+  assert.deepEqual(
+    champions.map(row => [row.name, row.big_cheeses, row.fights]),
+    [
+      ['Annie', 2, 2],
+      ['Ann', 1, 1],
+      ['ANN', 1, 2],
+      ['Bob', 0, 3],
+    ],
+  )
+  assert.doesNotMatch(JSON.stringify({ champions, matches }), /"key"/)
 })
 
 function memoryPlayer({ origin }) {

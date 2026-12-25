@@ -2,12 +2,26 @@
 // is in the store before the move is posted, and a move that arrives twice counts once.
 import { BadCard, VERSION, cleanCards } from '../engine/index.js'
 import { isSmall } from './canon.js'
-import { cleanTaunt, createIdentity, isName, cleanColor, replay, roomId, sealHash, sign, verify } from './protocol.js'
+import { tidyCard } from './clean.js'
+import { look } from './look.js'
+import {
+  cleanColor,
+  cleanTaunt,
+  createIdentity,
+  isName,
+  roomDoor,
+  roomId,
+  roomPass,
+  sealHash,
+  sign,
+} from './protocol.js'
 import { createBell, follow, missing } from './watch.js'
 
 const IDENTITY = 'identity'
 const CURRENT = 'current'
 const SETTLE = 60 // two new tabs may both make an identity. After this pause, both use the one that was saved last
+const MAX_LOOKS = 30 // matches that one `start` reads at most, whatever strangers have posted
+const MAX_JOINS = 8 // times that somebody else may be faster before a player waits in a match of their own
 const JOIN_MARGIN = 10_000 // a match that is about to expire is not worth joining
 const LATE_MARGIN = 500 // the clock of the site is only estimated
 const SHOW_MARGIN = 15_000 // so close to the deadline, a show could come after a `late` and reveal cards for nothing
@@ -35,7 +49,7 @@ function createQueue() {
 export function checkFighter({ name, color }) {
   if (!isName(name))
     throw new Error(
-      'name must be 2 to 24 characters: letters, digits, space, _ . - (it starts and ends with a letter, digit or _)',
+      'name must be 2 to 24 characters: letters, digits, single spaces, _ . - (it starts and ends with a letter, digit or _, and is not that of the house)',
     )
   return { name, color: cleanColor(color, name) }
 }
@@ -44,7 +58,7 @@ export function checkFighter({ name, color }) {
 export function cardsToSeal(cards, round) {
   if (!isSmall(cards)) throw new BadCard('these cards are too long or nested too deep')
   const plain = Array.isArray(cards) ? cards.map(withoutRound) : cards
-  return cleanCards(plain, round).map(withoutRound)
+  return cleanCards(plain, round).map(tidyCard).map(withoutRound)
 }
 
 function withoutRound(card) {
@@ -60,10 +74,8 @@ export function createPlayer({ ledger, store }) {
 
   // ---------- reading ----------
 
-  const look = async id => replay(await verify(await ledger.match(id)), { now: ledger.now() })
-
   async function read(id) {
-    const match = await look(id)
+    const match = await look(ledger, id)
     if (!match) throw missing(id)
     return match
   }
@@ -72,12 +84,12 @@ export function createPlayer({ ledger, store }) {
 
   async function seat(id) {
     const me = await store.get(seatKey(id))
-    return me ? seatIn(await look(id), me) : null
+    return me ? seatIn(await look(ledger, id), me) : null
   }
 
   // ---------- writing ----------
 
-  const post = async (me, data) => ledger.post(await sign(me, data))
+  const post = async (me, data, options) => ledger.post(await sign(me, data), options)
 
   async function identity() {
     if (!(await store.get(IDENTITY))) {
@@ -134,7 +146,7 @@ export function createPlayer({ ledger, store }) {
     const current = await store.get(CURRENT)
     if (!current) return null
     const me = await store.get(seatKey(current.match))
-    const match = await look(current.match)
+    const match = await look(ledger, current.match)
     if (!seatIn(match, me) || match.status === 'done') return null
     const fresh = match.deadline - ledger.now() > JOIN_MARGIN
     if (match.status === 'live' || (current.room === room && fresh)) return current.match
@@ -144,14 +156,15 @@ export function createPlayer({ ledger, store }) {
   /** Closes an own open match. False if somebody has joined it before: then it is on. */
   async function takeBack(id, me) {
     await post(me, { match: id, kind: 'close', seat: 'a' })
-    return (await look(id))?.status !== 'live'
+    return (await look(ledger, id))?.status !== 'live'
   }
 
-  /** The oldest match in the room that waits for a rival and has not been tried yet. */
+  /** The oldest match in the room that waits for a rival and has not been tried yet. `tried` is also the budget. */
   async function findOpen(room, tried) {
     for (const { data } of await ledger.opens(room)) {
       if (tried.has(data.match) || data.rules !== VERSION) continue
-      const match = await look(data.match)
+      if (tried.size >= MAX_LOOKS) return null
+      const match = await look(ledger, data.match)
       if (match?.status === 'waiting' && match.deadline - ledger.now() > JOIN_MARGIN) return match
       tried.add(data.match)
     }
@@ -162,12 +175,14 @@ export function createPlayer({ ledger, store }) {
    * Two players who arrive together both find nobody and both open a match. The site gives every row its own place in
    * time, so each looks again after opening: the older open stays, the younger player takes theirs back and joins.
    */
-  async function pairUp(fighter, room) {
+  async function pairUp(fighter, roomName) {
+    const room = roomId(roomName)
     const me = await identity()
     const tried = new Set()
     let mine = null
+    let joins = 0
     for (;;) {
-      const target = await findOpen(room, tried)
+      const target = joins < MAX_JOINS ? await findOpen(room, tried) : null
       if (mine) {
         if (!target || target.match === mine) return mine
         if (!(await takeBack(mine, me))) return mine
@@ -180,27 +195,29 @@ export function createPlayer({ ledger, store }) {
       }
       if (target) {
         tried.add(target.match)
-        if (await join(target.match, me, fighter, room)) return target.match
+        joins++
+        if (await join(target.match, me, fighter, roomName)) return target.match
         continue
       }
       mine = hex(16)
+      const door = room && { door: roomDoor(mine, roomName) }
       await remember(mine, me, room)
-      await post(me, { match: mine, kind: 'open', ...fighter, key: me.key, rules: VERSION, room })
+      await post(me, { match: mine, kind: 'open', ...fighter, key: me.key, rules: VERSION, room, ...door })
     }
   }
 
-  async function join(id, me, fighter, room) {
+  async function join(id, me, fighter, roomName) {
+    const room = roomId(roomName)
     await remember(id, me, room)
-    await post(me, { match: id, kind: 'join', ...fighter, key: me.key })
-    if (seatIn(await look(id), me)) return true
+    await post(me, { match: id, kind: 'join', ...fighter, key: me.key, ...(room && { pass: roomPass(id, roomName) }) })
+    if (seatIn(await look(ledger, id), me)) return true
     await store.delete(seatKey(id))
     return false
   }
 
   async function start({ name, color, room } = {}) {
     const fighter = checkFighter({ name, color })
-    const place = roomId(room)
-    return inOrder('start', async () => (await resume(place)) ?? (await pairUp(fighter, place)))
+    return inOrder('start', async () => (await resume(roomId(room))) ?? (await pairUp(fighter, room)))
   }
 
   // ---------- playing ----------
@@ -226,8 +243,10 @@ export function createPlayer({ ledger, store }) {
     const move = { match: id, seat, round, ...hand, salt }
     const hash = sealHash(move)
     await store.set(sealKey(id, round, hash), { ...hand, salt })
-    const rivalIsBound = match.seals[other(seat)] !== null && ledger.now() < deadline - SHOW_MARGIN
-    await post(me, rivalIsBound ? { ...move, kind: 'show' } : { match: id, kind: 'seal', seat, round, hash })
+    const until = deadline - SHOW_MARGIN
+    const rivalIsBound = match.seals[other(seat)] !== null
+    const shown = rivalIsBound && ledger.now() < until && (await postInTime(me, { ...move, kind: 'show' }, until))
+    if (!shown) await post(me, { match: id, kind: 'seal', seat, round, hash })
 
     const after = await read(id)
     const fought = after.rounds[round - 1]
@@ -239,6 +258,16 @@ export function createPlayer({ ledger, store }) {
     if (fought || after.status !== 'live') return
     if (!after.seals[seat]) throw new Error('too late, this round goes on without your cards')
     if (after.seals[seat] !== hash) await checkSame(id, round, after.seals[seat], hand)
+  }
+
+  /** False if the site did not take the move before that time, for example because it asked to wait. */
+  async function postInTime(me, move, until) {
+    try {
+      return Boolean(await post(me, move, { until }))
+    } catch (error) {
+      if (error.code === 'late') return false
+      throw error
+    }
   }
 
   /** The first cards count. It is fine if it holds the same cards: then an answer was lost, or another tab was faster. */
@@ -260,19 +289,24 @@ export function createPlayer({ ledger, store }) {
     }
   }
 
+  /** Leaves a match. `close` cannot hurt when somebody has just joined, so it is all that a waiting match ever gets. */
+  const leave = (id, { onlyWaiting }) =>
+    act(id, async () => {
+      const me = await store.get(seatKey(id))
+      const match = await read(id)
+      const seat = seatIn(match, me)
+      if (!seat) throw new Error('you do not fight in this match')
+      if (match.status === 'waiting') await post(me, { match: id, kind: 'close', seat })
+      if (match.status === 'live' && !onlyWaiting) await post(me, { match: id, kind: 'quit', seat })
+    })
+
   return {
     start,
     seat,
     sync,
     lock: (id, cards, taunt = '', { round } = {}) => act(id, () => commit(id, cards, taunt, round)),
-    quit: id =>
-      act(id, async () => {
-        const me = await store.get(seatKey(id))
-        const match = await read(id)
-        const seat = seatIn(match, me)
-        if (!seat) throw new Error('you do not fight in this match')
-        if (match.status !== 'done') await post(me, { match: id, kind: 'quit', seat })
-      }),
+    cancel: id => leave(id, { onlyWaiting: true }),
+    quit: id => leave(id, { onlyWaiting: false }),
     watch: (id, onChange, options) => follow({ ...options, id, read: sync, now: ledger.now, bell, onChange }),
   }
 }

@@ -62,6 +62,7 @@ export function createSession({ dir, as, site, command, fetch: request = fetch }
   async function show(id, match, note) {
     const seat = await sideOf(id).seat(id)
     const seen = view(match, seat, { site, now: id.startsWith(BOT) ? Date.now() : await ledger.now() })
+    await own.set('shown', match.status)
     await own.set('boards', { round: match.round, your_board: seen.your_board, opponent_board: seen.opponent_board })
     const { match: name, watch, ...rest } = seen
     return { match: name, ...(watch && { watch }), next: advice(id, match, seat), ...(note && { note }), ...rest }
@@ -98,6 +99,13 @@ export function createSession({ dir, as, site, command, fetch: request = fetch }
     return last
   }
 
+  const begun = (id, match) =>
+    show(
+      id,
+      match,
+      `A rival had already joined, so the match has begun and you are in it. To give it up: ${run('quit')}`,
+    )
+
   return {
     /** Takes a seat and waits for the first turn. A match that is still on goes on instead. */
     async fight({ name, color, room = '', house = false, wait = 0 }) {
@@ -116,7 +124,10 @@ export function createSession({ dir, as, site, command, fetch: request = fetch }
         const note = 'You were still in this match, so no new one was started. To leave it: ' + run('quit')
         return show(before, await follow(before, wait, isYourTurn), note)
       }
-      if (house && open?.status === 'waiting') await player.quit(before)
+      if (house && open?.status === 'waiting') {
+        const left = await player.cancel(before)
+        if (left.status === 'live') return begun(before, left)
+      }
       if (!house) await stillCurrent()
       const id = await (house ? practice : player).start({ name, color, room })
       await own.set('match', id)
@@ -145,8 +156,10 @@ export function createSession({ dir, as, site, command, fetch: request = fetch }
 
     async quit() {
       const id = await current()
-      await sideOf(id).quit(id)
-      return show(id, await sideOf(id).sync(id))
+      // Who gives up waiting does not mean to lose a match that has begun in the meantime.
+      if ((await own.get('shown')) !== 'waiting') return show(id, await sideOf(id).quit(id))
+      const match = await sideOf(id).cancel(id)
+      return match.status === 'live' ? begun(id, match) : show(id, match)
     },
 
     /** Fights boards on this computer, with the boards that `cards` or `look` showed last. */

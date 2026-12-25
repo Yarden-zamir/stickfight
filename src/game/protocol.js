@@ -2,7 +2,7 @@
 // table of every state and move. Everything in a row was written by a stranger.
 import { KO_BONUS, ROUNDS, VERSION, WEDGES, cleanCards, runRound } from '../engine/index.js'
 import { canon, isSmall } from './canon.js'
-import { cleanColor, cleanName, cleanTaunt } from './clean.js'
+import { cleanColor, cleanName, cleanTaunt, tidyCard } from './clean.js'
 import { sha256 } from './sha256.js'
 import { isKey, signatureCheck } from './signing.js'
 
@@ -17,6 +17,7 @@ export const WAIT = 300_000 // an open match waits this long for a rival
 export const STALE = 900_000 // a live match without a move is over
 const MAX_MISSED = 2 // passes in a row that lose the match
 const SEATS = ['a', 'b']
+const SEAT_MOVES = ['seal', 'show', 'late', 'quit', 'close'] // all that the key of a seat may sign after `open` and `join`
 
 export const isMatchId = value => typeof value === 'string' && /^[0-9a-f]{16}$/.test(value)
 const isHash = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
@@ -25,11 +26,20 @@ const other = seat => (seat === 'a' ? 'b' : 'a')
 
 /** The public id of a room. The name itself never leaves the device. */
 export function roomId(name) {
-  const room = String(name ?? '')
-    .trim()
-    .toLowerCase()
+  const room = plainRoom(name)
   return room && sha256(room).slice(0, 16)
 }
+
+const plainRoom = name =>
+  String(name ?? '')
+    .trim()
+    .toLowerCase()
+
+/** What opens the door of a match in a room. Only somebody who knows the name of the room can make it. */
+export const roomPass = (match, name) => sha256(canon({ match, room: plainRoom(name) }))
+
+/** The lock of that door, for the `open`. It is public, differs for every match and does not reveal the pass. */
+export const roomDoor = (match, name) => sha256(roomPass(match, name))
 
 /** What a seal hides. The seat is part of it, so a copied seal cannot be opened by the copier. */
 export const sealHash = ({ match, seat, round, cards, taunt, salt }) =>
@@ -50,14 +60,19 @@ export const isOpen = ({ data }) =>
   isMatchId(data.match) &&
   isKey(data.key) &&
   Number.isSafeInteger(data.rules) &&
-  (data.room === '' || isMatchId(data.room))
+  (data.room === '' || (isMatchId(data.room) && isHash(data.door)))
 
 const isJoin = ({ data, createdAt }, open) =>
-  data.kind === 'join' && isKey(data.key) && data.key !== open.data.key && createdAt < open.createdAt + WAIT
+  data.kind === 'join' &&
+  isKey(data.key) &&
+  data.key !== open.data.key &&
+  createdAt < open.createdAt + WAIT &&
+  (open.data.room === '' || (isHash(data.pass) && sha256(data.pass) === open.data.door))
 
 /**
  * The rows that were signed by the seats they speak for. The first valid `open` decides which match this is and who has
- * seat a, the first valid `join` who has seat b.
+ * seat a, the first valid `join` who has seat b. The result holds one `open`, at most one `join`, and otherwise only
+ * moves that a seat may sign: so nobody can bring a second `join` past this check, and `replay` seats the same two keys.
  */
 export async function verify(rows) {
   const sorted = ordered(rows)
@@ -67,8 +82,12 @@ export async function verify(rows) {
   const later = sorted.slice(sorted.indexOf(open) + 1).filter(row => row.data.match === open.data.match)
   const join = await findFirst(later, async row => isJoin(row, open) && (await signedByItself(row)))
   const checks = { a: await signatureCheck(open.data.key), b: join && (await signatureCheck(join.data.key)) }
+  const isSeated = ({ data }, i) => data.seat === 'a' || (data.seat === 'b' && join && i > later.indexOf(join))
   const signed = await Promise.all(
-    later.map(row => row === join || (SEATS.includes(row.data.seat) && checks[row.data.seat]?.(row.data))),
+    later.map(
+      (row, i) =>
+        row === join || (SEAT_MOVES.includes(row.data.kind) && isSeated(row, i) && checks[row.data.seat](row.data)),
+    ),
   )
   return [open, ...later.filter((_, i) => signed[i])]
 }
@@ -140,6 +159,11 @@ function enter(state, phase, at) {
 }
 
 const didPart = ({ phase }, player) => player.passed || (phase === 'seal' ? player.seal : player.shown) !== null
+
+const BY_TIME = ['nobody came', 'opponent left the ring', 'both fighters left the ring']
+
+/** Whether a match is over only because nobody moved. A reader with a wrong clock can be wrong about that. */
+export const endedByTime = ({ status, reason }) => status === 'done' && BY_TIME.includes(reason)
 
 /** Ends a match that was left alone until this time. */
 function expire(state, time) {
@@ -222,7 +246,7 @@ function hashOf(data) {
 
 function legalCards(cards, round) {
   try {
-    return cleanCards(cards, round)
+    return cleanCards(cards, round).map(tidyCard)
   } catch {
     return []
   }

@@ -74,6 +74,21 @@ test('names, colors, rooms', () => {
   assert.equal(protocol.cleanName('<b>Ann</b> '), 'bAnnb')
   assert.equal(protocol.cleanName('house RAT'), 'Nameless')
   for (const name of [null, {}, [], 5, '', '🧀🧀']) assert.equal(protocol.cleanName(name), 'Nameless')
+  for (const name of ['ㅤㅤ', 'ᅟᅠ', 'ﾠﾠ', 'Ann​Lee', 'Ann  Lee', 'Zoë'.normalize('NFD')])
+    assert.equal(protocol.isName(name), false, JSON.stringify(name))
+  for (const name of [
+    'House  Rat',
+    'Hоuse Rat',
+    'ΗΟUSE RΑΤ',
+    'H0use_R4t',
+    'houserat',
+    'Hóuse Rät',
+    'Ｈｏｕｓｅ Ｒａｔ',
+  ])
+    assert.deepEqual([protocol.isName(name), protocol.cleanName(name)], [false, 'Nameless'], name)
+  for (const name of ['Mouse Rat', 'House Cat', 'Ратмир', 'Ann Lee']) assert.ok(protocol.isName(name), name)
+  assert.equal(protocol.cleanName('  Ann\u200b \u3164  Lee '), 'Ann Lee')
+  assert.equal(protocol.cleanTaunt('ㅤ<img src=x>\n\u202e  hey\u2066 '), 'img srcx hey')
   assert.equal(protocol.cleanColor('#123456'), '#418cd7') // as the Python server did
   assert.equal(protocol.cleanColor('#000000'), '#cb4d4d')
   for (const color of [null, 'red', '#12345', {}, 'x'.repeat(9999)])
@@ -347,6 +362,73 @@ test('seats: a second join, the same key twice and a forged open change nothing'
   )
   const m = replay(kept, { now: g.time })
   assert.deepEqual([m.a.name, m.b.key, m.status], ['Ann', bob.key, 'live'])
+})
+
+test('a seat signs only its own moves: nobody seats a rival, and no later row changes the past', async () => {
+  const at = (row, i) => ({ id: `${i}`, createdAt: T0 + i, data: row })
+  const open = { match: MATCH, kind: 'open', name: 'Ann', key: ann.key, rules: VERSION, room: '' }
+  const join = { match: MATCH, kind: 'join', name: 'Bob', key: bob.key }
+  const rows = await Promise.all([
+    sign(ann, open),
+    sign(ann, { ...join, seat: 'a', name: 'Victim' }), // the key of somebody who is not here
+    sign(ann, { ...join, seat: 'a', name: 'Victim', key: eve.key }),
+    sign(bob, { match: MATCH, kind: 'quit', seat: 'b' }), // before b has joined
+    sign(bob, join),
+    ...['join', 'open', 'win', '__proto__', '', null].flatMap(kind => [
+      sign(ann, { ...join, seat: 'a', key: eve.key, kind }),
+      sign(bob, { ...join, seat: 'b', key: eve.key, kind }),
+    ]),
+    sign(eve, { ...join, key: eve.key }),
+    sign(bob, { match: MATCH, kind: 'quit', seat: 'b' }),
+    sign(ann, { match: MATCH, kind: 'quit', seat: 'a' }),
+  ])
+  const all = rows.map(at)
+  const kept = await verify(all)
+  assert.deepEqual(
+    kept.map(row => row.data.kind),
+    ['open', 'join', 'quit', 'quit'],
+  )
+  let before = []
+  for (let n = 1; n <= all.length; n++) {
+    const now = await verify(all.slice(0, n))
+    assert.deepEqual(now.slice(0, before.length), before, 'what was kept stays')
+    before = now
+    const m = replay(now, { now: T0 + n })
+    assert.deepEqual([m.a.key, m.b?.key], [ann.key, n > 4 ? bob.key : undefined])
+  }
+  assert.deepEqual([replay(kept).winner, replay(kept).b.name], ['a', 'Bob'])
+})
+
+test('a room lets in only who knows its name', async () => {
+  const room = protocol.roomId('Cellar 12')
+  const door = protocol.roomDoor(MATCH, 'Cellar 12')
+  const enter = pass => game().open({ room, door }).join({ pass }).state().status
+  assert.equal(enter(protocol.roomPass(MATCH, ' cellar 12 ')), 'live')
+  for (const pass of [
+    undefined,
+    null,
+    '',
+    room,
+    door,
+    protocol.roomPass(MATCH, 'Cellar 13'),
+    protocol.roomPass('f'.repeat(16), 'Cellar 12'),
+  ])
+    assert.equal(enter(pass), 'waiting')
+  for (const bad of [undefined, '', 'x', 7]) assert.equal(game().open({ room, door: bad }).state(), null)
+  assert.notEqual(door, protocol.roomDoor('f'.repeat(16), 'Cellar 12'))
+  const rows = await Promise.all([
+    sign(ann, { ...game().open({ room, door }).rows[0].data }),
+    sign(eve, { match: MATCH, kind: 'join', key: eve.key, pass: door }),
+    sign(bob, { match: MATCH, kind: 'join', key: bob.key, pass: protocol.roomPass(MATCH, 'Cellar 12') }),
+  ])
+  const m = replay(await verify(rows.map((data, i) => ({ id: `${i}`, createdAt: T0 + i, data }))))
+  assert.equal(m.b.key, bob.key, 'the first who may, not the first who tries')
+})
+
+test('names of cards lose what nobody can see', () => {
+  const card = name => [{ at: 'A2', move: 'jab', out: 'right', name }]
+  const m = game().live().round(1, card('Big\u3164  one\u202e'), card('\u3164\u3164')).state()
+  assert.deepEqual([m.boards.a[0].name, 'name' in m.boards.b[0]], ['Big one', false])
 })
 
 test('moves of another match, and moves of a finished one, change nothing', async () => {

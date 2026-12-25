@@ -1,4 +1,6 @@
 // Following a match: shared by the player, practice and the archive.
+import { endedByTime } from './protocol.js'
+
 const SLOWER = 1.3 // every look that finds nothing new makes the next pause longer
 const LONGEST = 5 // times `every`
 const HIDDEN = 20_000 // a sealed match must still be shown in time while the page is hidden
@@ -39,6 +41,7 @@ export async function follow({ id, read, now, bell, onChange, every = 1500, sign
   let last = null
   let known = null
   let quiet = 0
+  let doubted = false
   while (!signal?.aborted) {
     let match = null
     try {
@@ -51,6 +54,12 @@ export async function follow({ id, read, now, bell, onChange, every = 1500, sign
     quiet++
     if (match) {
       last = match
+      if (endedByTime(match) && !doubted) {
+        // Only the clock says so, and clocks are wrong at times. Nobody hears of it before a second look agrees.
+        doubted = true
+        await bell.wait(id, every, signal)
+        continue
+      }
       if (news(match) !== known) {
         known = news(match)
         quiet = 0

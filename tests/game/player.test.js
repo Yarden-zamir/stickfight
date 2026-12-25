@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { VERSION, improvise } from '../../src/engine/index.js'
 import { createPlayer } from '../../src/game/player.js'
 import { REVEAL, STALE, TURN, WAIT, createIdentity, replay, sign, verify } from '../../src/game/protocol.js'
+import { createBell, follow } from '../../src/game/watch.js'
 import { createSite, memoryStore } from './site.js'
 
 const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
@@ -343,6 +344,172 @@ test('cards that no reader could take are refused like other bad cards', async (
   const { ann, id } = await pair(site)
   for (const cards of [JSON.parse('['.repeat(200_000) + ']'.repeat(200_000)), [{ at: 'x'.repeat(9000) }]])
     await assert.rejects(ann.lock(id, cards), { name: 'BadCard', message: /too long or nested/ })
+})
+
+/** What a stranger with an own client posts. */
+const stranger = async (site, name = 'Eve') => {
+  const me = await createIdentity()
+  const post = async data => site.append(await sign(me, data))
+  return {
+    ...me,
+    post,
+    open: match => post({ match, kind: 'open', name, key: me.key, rules: VERSION, room: '' }),
+    join: (match, more) => post({ match, kind: 'join', name, key: me.key, ...more }),
+  }
+}
+const newId = () => Math.random().toString(16).slice(2).padEnd(16, '0').slice(0, 16)
+
+test('a forged join in the name of a player neither seats them nor keeps them out', async () => {
+  const site = createSite()
+  const [host, friend] = [await stranger(site, 'Host'), await stranger(site, 'Friend')]
+  const id = newId()
+  await host.open(id)
+  const store = memoryStore()
+  const me = await createIdentity()
+  await store.set('identity', me)
+  let once
+  site.before = async ({ data }) => {
+    if (once || data?.kind !== 'join') return
+    once = true
+    await host.join(id, { seat: 'a', name: 'Honest', key: me.key })
+    await friend.join(id)
+  }
+  const honest = newPlayer(site, store)
+  const got = await honest.start({ name: 'Honest' })
+  assert.notEqual(got, id)
+  assert.equal((await state(site, id)).b.name, 'Friend')
+  assert.equal(await honest.seat(got), 'a')
+})
+
+test('a stranger cannot take the place of a friend in a room', async () => {
+  const site = createSite()
+  const [host, friend, eve] = [newPlayer(site), newPlayer(site), await stranger(site)]
+  const room = 'our very long secret 8371'
+  const id = await host.start({ name: 'Host', room })
+  const { door } = site.moves(id, 'open')[0].data
+  await eve.join(id)
+  await eve.join(id, { pass: door })
+  assert.equal((await host.sync(id)).status, 'waiting')
+  assert.equal(await friend.start({ name: 'Friend', room }), id)
+  await eve.join(id, { pass: site.moves(id, 'join').at(-1).data.pass }) // it is public now, and too late
+  assert.equal((await host.sync(id)).b.name, 'Friend')
+})
+
+test('giving up a wait never loses a match that has just begun', async () => {
+  for (const way of ['quit', 'cancel']) {
+    const site = createSite()
+    const [host, eve] = [newPlayer(site), await stranger(site)]
+    const id = await host.start({ name: 'Host' })
+    let once
+    site.before = async ({ method }) => {
+      if (once || method !== 'POST') return
+      once = true
+      await eve.join(id)
+    }
+    assert.equal((await host[way](id)).status, 'live')
+    assert.equal((await host.cancel(id)).status, 'live', 'cancel leaves a live match alone')
+    assert.equal((await host.quit(id)).winner, 'b')
+  }
+})
+
+test('a move that lands while a look is on its way is not overlooked', async t => {
+  const site = createSite()
+  t.mock.method(Date, 'now', () => site.time)
+  const [host, eve] = [newPlayer(site), await stranger(site)]
+  const id = await host.start({ name: 'Host' })
+  site.time = site.rows[0].createdAt + WAIT - 200
+  site.read = async () => {
+    site.read = async () => {}
+    await eve.join(id)
+    site.time += 600_000 // and then the device slept
+  }
+  assert.equal((await host.sync(id)).status, 'waiting', 'the time of the question counts, not that of the answer')
+  assert.equal((await host.sync(id)).status, 'live')
+})
+
+test('watch looks twice before it believes that time is over', async () => {
+  const site = createSite()
+  const { ann, id } = await pair(site)
+  const live = await ann.sync(id)
+  const over = { ...live, status: 'done', phase: null, reason: 'both fighters left the ring' }
+  const follows = async states => {
+    const seen = []
+    const read = async () => states.shift()
+    const bell = createBell()
+    await follow({ id, read, now: () => 0, bell, every: 1, onChange: m => seen.push(m.reason ?? m.status) })
+    return seen
+  }
+  const won = { ...over, reason: 'forfeit' }
+  assert.deepEqual(await follows([over, live, won]), ['live', 'forfeit'])
+  assert.deepEqual(await follows([live, over, over]), ['live', over.reason])
+  assert.deepEqual(await follows([won]), ['forfeit'])
+})
+
+test('strangers cannot make an honest player work without end', async () => {
+  const count = site => {
+    const cost = { gets: 0, posts: 0 }
+    site.before = async ({ method }) => void (method === 'POST' ? cost.posts++ : cost.gets++)
+    return cost
+  }
+  const forged = createSite()
+  const { key } = await createIdentity()
+  for (let i = 0; i < 300; i++) forged.append({ match: newId(), kind: 'open', room: '', rules: VERSION, key })
+  let cost = count(forged)
+  await newPlayer(forged).start({ name: 'Host' })
+  assert.ok(cost.gets < 10, `${cost.gets} reads for unsigned opens`)
+
+  const taken = createSite()
+  const [eve, fay] = [await stranger(taken), await stranger(taken)]
+  const flood = async () => {
+    for (let i = 0; i < 25; i++) {
+      const id = newId()
+      await eve.open(id)
+      await fay.join(id)
+    }
+  }
+  await flood()
+  cost = count(taken)
+  taken.after = flood // and again, right after the own open
+  await newPlayer(taken).start({ name: 'Host' })
+  assert.equal(cost.posts, 1)
+  assert.ok(cost.gets <= 32, `${cost.gets} reads for matches that are on already`)
+
+  const stolen = createSite()
+  const [gil, hal] = [await stranger(stolen), await stranger(stolen)]
+  await gil.open(newId())
+  let posts = 0
+  stolen.before = async ({ method, data }) => {
+    if (method !== 'POST') return
+    if (++posts > 60) throw Object.assign(new Error('without end'), { status: 400 })
+    if (data.kind !== 'join') return
+    await hal.join(data.match)
+    await gil.open(newId())
+  }
+  await newPlayer(stolen).start({ name: 'Host' })
+  assert.ok(posts <= 25, `${posts} moves while others are always faster`)
+})
+
+test('a show that has to wait too long becomes a seal, so its cards stay secret', async t => {
+  const site = createSite()
+  t.mock.method(Date, 'now', () => site.time)
+  const eve = await stranger(site)
+  const id = newId()
+  await eve.open(id)
+  const slow = site.ledger(async ms => void (site.time += ms))
+  const host = createPlayer({ ledger: slow, store: memoryStore() })
+  assert.equal(await host.start({ name: 'Host' }), id)
+  await eve.post({ match: id, kind: 'seal', seat: 'a', round: 1, hash: 'e'.repeat(64) })
+  site.time = site.moves(id, 'join')[0].createdAt + TURN - 20 * SECOND
+  let once
+  site.before = async ({ data }) => {
+    if (once || data?.kind !== 'show') return
+    once = true
+    return site.answer({ error: { message: 'slow down' } }, 429, { 'Retry-After': '60' })
+  }
+  await host.lock(id, JAB)
+  // The seal binds both, so the show may follow. What matters is that nothing was shown after the deadline alone.
+  const [seal] = site.moves(id, 'seal').filter(row => row.data.seat === 'b')
+  assert.ok(seal && site.moves(id, 'show').every(row => row.createdAt > seal.createdAt))
 })
 
 test('quit: gives up a match, or takes a waiting one back', async () => {

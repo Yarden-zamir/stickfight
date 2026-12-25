@@ -30,11 +30,11 @@ Data keeps the names it always had in JSON (`jump_kick`, `opponent_hp`); functio
 `POST /_kitshn/data/moves` creates a row and needs the headers `X-Kitshn-Requested: 1` and `Origin: <the site>`. Nobody can change or delete a row, except an owner of the card. The site stamps `createdAt` in milliseconds, strictly increasing within the collection. So `createdAt` is both the order of the moves and the only clock of the game.
 
 - `createLedger({ origin, fetch })` returns
-- `post(data)`: the stored row. Retries on 429 after `Retry-After`, and on a lost connection (a repeated move changes nothing, see below)
-- `match(id)`: all rows of a match, oldest first, across pages
-- `recent()`: `[{ match, rows }]`, the latest matches, newest first (named query `recent`, at most 500 rows). Its SQL is `RECENT_SQL`, which the recipe imports. For the lobby: `replay(await verify(rows), { now: ledger.now() })`, which is null for junk
-- `opens(room)`: the `open` rows of the last 5 minutes in a room, oldest first
-- `now()`: the time of the site, estimated from `Date` headers
+- `post(data, { until })`: the stored row. Retries on 429 after `Retry-After`, and on a lost connection (a repeated move changes nothing, see below). After the site time `until` it sends nothing more and throws an error with the code `late`
+- `match(id)`: all rows of a match, oldest first, across pages. It remembers them, and later looks ask only for new ones
+- `recent()`: `[{ match, rows }]`, the latest matches, newest first (named query `recent`, at most 500 rows). Its SQL is `RECENT_SQL`, which the recipe imports. Every list is whole. A match with more than 60 rows is missing, because a part of its rows could show a wrong winner: so a stranger can push a match out of the lobby with junk, but not change its result. A front end calls `source.recent()` instead, which returns replayed matches
+- `opens(room)`: the signed `open` rows of the last 5 minutes in a room, oldest first, at most the 20 newest
+- `now()`: the time of the site, estimated from `Date` headers and `createdAt`. `earliest(then)`: the time that the site had passed for sure when `Date.now()` was `then`. Whoever replays rows takes `Date.now()` **before** reading them and passes `earliest(then)` as `now`. Otherwise a move that lands during the request is missing while the clock says that nobody moved. `look(ledger, id)` in `src/game/look.js` does it right
 
 A row is `{ id, createdAt, data }`. The recipe needs the indexes `match` and `room`.
 
@@ -44,13 +44,17 @@ Every move is `{ match, kind, ..., sig }`. `sig` is an ECDSA P-256 signature (SH
 
 | kind | fields | meaning |
 | --- | --- | --- |
-| `open` | `name, color, key, rules, room` | seat a waits for a rival. `match` is a new random id of 16 hex digits. `room` is `''` for the public queue, otherwise the first 16 hex digits of SHA-256 of the trimmed, lower-case room name |
-| `join` | `name, color, key` | seat b. The first valid one counts |
+| `open` | `name, color, key, rules, room, door` | seat a waits for a rival. `match` is a new random id of 16 hex digits. `room` is `''` for the public queue, otherwise the first 16 hex digits of SHA-256 of the trimmed, lower-case room name. `door` belongs to a room only: `roomDoor(match, name)`, see below |
+| `join` | `name, color, key, pass` | seat b. The first valid one counts. In a room it needs `pass`, which opens the `door` |
 | `seal` | `seat, round, hash` | the cards are chosen. `hash` is the SHA-256 (hex) of `canon({ match, seat, round, cards, taunt, salt })` |
 | `show` | `seat, round, cards, taunt, salt` | the cards. Opens the own seal, or needs none when the rival has already sealed this round |
 | `late` | `seat, round` | the other seat did not do its part in time |
 | `quit` | `seat` | gives up |
 | `close` | `seat` | seat a takes its `open` back. Ignored as soon as somebody has joined, so it can never lose a match |
+
+**Rooms.** The id of a match is public, so a room needs more than that. `pass` is the SHA-256 of the match id and the room name, and `door` is the SHA-256 of `pass`. Everybody can check a `join` against the `door`, only who knows the name can make the `pass`, and a `pass` is worthless for any other match. This is as strong as the name: `room` and `door` are public hashes, so somebody can try names on their own computer, as fast as it goes, and a short or common name falls within seconds. Random codes of 12 or more letters and digits hold. The matches of a room are as public as all others, for everybody who has the id.
+
+`verify` lets a seat sign only `seal`, `show`, `late`, `quit` and `close`. Its result has one `open` and at most one `join`, so `replay` cannot see other seats than `verify` did.
 
 `replay(rows, { now })` is a pure function from verified rows to a match. Rows that are malformed, unsigned, out of turn, repeated or for a finished match are ignored, and never stop a match. **Everything in a row was written by a stranger.** `replay` therefore cleans names, colors, taunts and card names before anybody sees them, and the web code still escapes all of them.
 
@@ -82,7 +86,7 @@ The full table of states and moves is in [protocol.md](protocol.md).
 
 Rounds carry the beats of `runRound(..., { explain: true })`. Times are milliseconds. Scoring: a round pays `WEDGES[round - 1]` plus the pot and `KO_BONUS` for a knockout, a draw adds its wedges to the pot. Most wedges win, then most damage.
 
-Other exports: `canon`, `sha256`, `createIdentity()`, `sign(identity, data)`, `verify(rows)` (async, drops what is not signed by its seat), `sealHash({ match, seat, round, cards, taunt, salt })`, `roomId(name)`, `cleanName`, `isName`, `cleanColor`, `TURN`, `REVEAL`, `WAIT` (5 minutes for an `open`), `STALE` (15 minutes). Only `createIdentity`, `sign` and `verify` are async.
+Other exports: `canon`, `sha256`, `createIdentity()`, `sign(identity, data)`, `verify(rows)` (async, drops what is not signed by its seat), `sealHash({ match, seat, round, cards, taunt, salt })`, `roomId(name)`, `roomDoor(match, name)`, `roomPass(match, name)`, `endedByTime(match)`, `cleanName`, `isName`, `cleanColor`, `TURN`, `REVEAL`, `WAIT` (5 minutes for an `open`), `STALE` (15 minutes). Only `createIdentity`, `sign` and `verify` are async.
 
 ## A player (`src/game/player.js`)
 
@@ -92,16 +96,17 @@ The one way to take part, for people and for agents. A front end only draws and 
 
 A store belongs to one fighter. It keeps one key for all matches, so two tabs of a browser are the same player, and two agents on one machine need two stores: with a shared one they can never meet.
 
-- `start({ name, color, room })`: joins the oldest fresh match that waits in that room, or opens one. Resolves with the match id without waiting for a rival. If somebody else took the seat first, it goes on looking. If this player is still in a live match, or waits in the same room, it returns that match. Throws an Error with a message for the player if `isName(name)` is false
+- `start({ name, color, room })`: joins the oldest fresh match that waits in that room, or opens one. Resolves with the match id without waiting for a rival. If somebody else took the seat first, it goes on looking, up to 8 times and 30 matches. If this player is still in a live match, or waits in the same room, it returns that match. Throws an Error with a message for the player if `isName(name)` is false
 - `seat(id)`: `'a'`, `'b'` or null
 - `sync(id)`: reads the match, does what is owed without a decision (show after both seals, `late` after the deadline) and returns the replayed match
 - `lock(id, cards, taunt, { round })`: checks the cards, seals them, or shows them at once if the rival has sealed, and returns the match. Throws `BadCard` before anything is sent, and an Error if this round is already locked with other cards. Pass the `round` that the cards were made for: if the match has moved on, nothing is sent
-- `quit(id)`
-- `watch(id, onChange, { every, signal })`: `sync` in a loop, calls back on every change, slower when nothing happens or the page is hidden, stops when the match is done. Resolves with the last state. A lost connection goes to `onError` and it tries again. An unknown match rejects with `error.code === 'missing'`
+- `quit(id)`: gives up. While the match waits, it only takes it back
+- `cancel(id)`: stops waiting, and never loses anything. If somebody has joined in the meantime, the returned match is `live`: tell the player that it has begun. A front end that shows a waiting match calls this one, because what it shows can be some seconds old
+- `watch(id, onChange, { every, signal, onError })`: `sync` in a loop, calls back on every change, slower when nothing happens or the page is hidden, stops when the match is done. An end that only the clock decided is reported after a second look. Resolves with the last state. A lost connection goes to `onError` and it tries again. An unknown match rejects with `error.code === 'missing'`
 
 `createPractice({ store, random })` (`src/game/practice.js`) has the same interface for a match against the house bot. It never leaves the device. Its match ids start with `local-`. There is no clock in practice, and its matches carry `house: true`.
 
-`openSource({ ledger, player, practice, fetch })` (`src/game/source.js`): `watch(id, onChange, options)` finds a match wherever it is: `local-` ids in practice, then `/matches/<id>.json` in the archive, then the ledger. The archive goes first because anybody can post new moves under the id of a match whose rows were deleted. `read(id)` does the same once.
+`openSource({ ledger, player, practice, fetch })` (`src/game/source.js`): `watch(id, onChange, options)` finds a match wherever it is: `local-` ids in practice, then `/matches/<id>.json` in the archive, then the ledger. The archive goes first because anybody can post new moves under the id of a match whose rows were deleted. `read(id)` does the same once. `recent()` returns the latest matches of the ledger, replayed.
 
 `report(match, seat)` (`src/game/report.js`): what the last round taught that seat, in the shape of `round_result` in llms.txt.
 
@@ -109,7 +114,11 @@ A store belongs to one fighter. It keeps one key for all matches, so two tabs of
 
 `src/web/main.js` starts the lobby or a match. The two halves meet here:
 
-- `arena(id, { source, me })` (`src/web/arena/index.js`) draws a match and follows it by itself. `me` is the seat of this visitor or null. It returns `{ preview(round), stopPreview(), onPhase(callback), state() }`. `preview` plays a round object that the deck builder simulated, clearly marked as a preview, and `stopPreview` goes back to the match.
+- `arena(id, { source, me })` (`src/web/arena/index.js`) draws a match and follows it by itself. `me` is the seat of this visitor or null. A player who comes back to a live match has seen its rounds, so the arena stands by for the next one. It returns `{ preview(round), stopPreview(), skip(), onPhase(callback), state() }`.
+  - `preview` plays a round object that the deck builder simulated, in the shape of `match.rounds` with `decks`, `prize`, `bonus`, `taunts` and `cheese`. It is clearly marked as a preview and leaves the match, its log and the lines of the crowd alone. `stopPreview` goes back to where the match was.
+  - `skip` ends the round that is playing, picture and sound, and stands by for the next one. For a match that is done it goes to the finale. During a preview it does nothing.
+  - `onPhase` calls back with every new phase of the match, never of a preview: `missing`, `wait` (every round so far was shown), `intro`, `route` (the sparks run), `beat` (the blow), `outro` (the result), `end` (the finale).
+  - `state()` is `{ phase, round, beat, preview, paused }`, with `round` and `beat` counted from 1.
 - `createBuilder({ el, me, player, onPreview })` (`src/web/play/builder.js`) shows the boards and the hand of the visitor when `update(match)` says that they owe cards.
 
 ## Addresses
@@ -121,6 +130,16 @@ A store belongs to one fighter. It keeps one key for all matches, so two tabs of
 | `/cheese.mjs` | the player for agents: one file, no dependencies, a module and a command |
 | `/rules/<version>.json` | rules, also of older versions, to explain old matches |
 | `/matches/index.json`, `/matches/<id>.json` | the archive |
+
+## Champions and names
+
+The champions are a friendly table and never proof of anything. Keys are free, so one person can hold two and win against themselves. `tools/archive.mjs` counts only matches with at least three fought rounds, which makes that slower, not impossible. It tells fighters apart by key, and by name only in matches from before the keys. Two people may use the same name.
+
+`isName` and `cleanName` allow letters of every script, but no invisible characters, no double spaces and nothing that looks like House Rat. Names that imitate other players are possible.
+
+## The archive
+
+`tools/archive.mjs` never writes over a file. Once the rows of a match are deleted, anybody can post a new match under its id: readers ask the archive first, and the tool only deletes rows whose id the site already serves.
 
 ## Limits to keep in mind
 

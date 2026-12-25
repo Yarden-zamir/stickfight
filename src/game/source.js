@@ -1,5 +1,6 @@
 // Finds a match wherever it is: on this device, in the archive or in the ledger.
-import { isMatchId, replay, verify } from './protocol.js'
+import { look, lookRecent } from './look.js'
+import { isMatchId } from './protocol.js'
 import { isPractice } from './practice.js'
 import { createBell, follow, missing } from './watch.js'
 
@@ -17,13 +18,15 @@ export function openSource({ ledger, player, practice, origin = '', fetch = glob
     const answer = await fetch(`${origin}/matches/${id}.json`)
     if (answer.status === 404) return null
     if (!answer.ok) throw new Error(`the archive answered ${answer.status}`)
-    return (answer.headers.get('Content-Type') ?? '').includes('json') ? answer.json() : null
+    if (!(answer.headers.get('Content-Type') ?? '').includes('json')) return null
+    const match = await answer.json()
+    return match?.match === id ? match : null // other files live there too, like the index
   }
 
   async function live(id) {
     if (!isMatchId(id)) throw missing(id)
     if (player) return player.sync(id)
-    const match = replay(await verify(await ledger.match(id)), { now: ledger.now() })
+    const match = await look(ledger, id)
     if (!match) throw missing(id)
     return match
   }
@@ -50,5 +53,5 @@ export function openSource({ ledger, player, practice, origin = '', fetch = glob
     return follow({ ...options, id, read: live, now: ledger.now, bell, onChange })
   }
 
-  return { read, watch }
+  return { read, watch, recent: () => lookRecent(ledger) }
 }

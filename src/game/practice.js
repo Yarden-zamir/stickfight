@@ -135,6 +135,7 @@ export function createPractice({ store, random = Math.random }) {
     sync,
     lock,
     quit,
+    cancel: sync, // nobody ever waits here
     seat: async id => ((await store.get(id)) ? 'a' : null),
     watch: (id, onChange, options) => follow({ ...options, id, read: sync, now: Date.now, bell, onChange }),
   }

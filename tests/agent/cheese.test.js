@@ -57,6 +57,20 @@ test('a wait ends at its limit and says how to go on', async () => {
   assert.equal((await run(dir, ['quit'], { env })).reason, 'cancelled')
 })
 
+test('who gives up waiting does not lose a match that has just begun', async () => {
+  for (const [n, leave] of [['quit'], ['fight', '--house', '--name', 'Host']].entries()) {
+    const env = { CHEESE_DIR: join(dir, `host${n}`) }
+    const friend = { CHEESE_DIR: join(dir, `friend${n}`) }
+    const start = (name, env) => run(dir, ['fight', '--name', name, '--room', `begun${n}`, '--wait', '0'], { env })
+    const { match } = await start('Host', env)
+    assert.equal((await start('Friend', friend)).match, match)
+    const answer = await run(dir, leave, { env })
+    assert.deepEqual([answer.match, answer.status], [match, 'live'])
+    assert.match(answer.note, n ? /still in this match|already joined/ : /already joined/)
+    assert.equal((await run(dir, ['quit'], { env })).result, 'lost', 'the second time they mean it')
+  }
+})
+
 test('keys stay in files that only the owner can read, and off the screen', async () => {
   const home = join(dir, 'secret')
   const env = { CHEESE_DIR: home }
