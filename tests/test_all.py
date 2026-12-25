@@ -76,6 +76,25 @@ class Engine(unittest.TestCase):
         r = beat([C("fly", "beat == 1"), C("sidestep")], [C("charge", "beat == 1"), C("jab")], 1)
         self.assertEqual((r["b"]["result"], r["a"]["result"]), ("whiff", None))
 
+    def test_meltdown_multiplies_and_ends_rounds(self):
+        self.assertEqual([E.heat(n) for n in (1, 12, 13, 16, 17, 20)], [1, 1, 1.5, 3, 4, 4])
+        r = E.run_round([C("charge"), C("charge")], [C("fly", "beat == 1"), C("sidestep"), C("sidestep"), C("dodge")])
+        self.assertLessEqual(len(r["beats"]), E.BEATS + E.OVERTIME)
+        self.assertEqual({k["beat"]: k.get("heat") for k in r["beats"] if k["beat"] in (12, 13)}.get(12), None)
+        r = E.run_round([C("block"), C("dodge"), C("nibble")], [C("block"), C("dodge"), C("nibble")])
+        self.assertFalse(any(k[s].get("boo", 0) not in (0, *(round(E.BOO * E.heat(k["beat"])) for _ in "x")) for k in r["beats"] for s in "ab"))
+
+    def test_double_knockout_has_a_winner(self):
+        import random, grid as G
+        R, seen = random.Random(2), 0
+        for _ in range(500):
+            b = [G.clean_cards(G.improvise([], 1, R)) for _ in "ab"]
+            r = E.run_round(G.Board(b[0]), G.Board(b[1]), 6)
+            if r["hp"] == [0, 0]:
+                seen += 1
+                self.assertEqual(r["ko"], r["winner"] is not None)
+        self.assertGreater(seen, 0)
+
     def test_loops_wear_out(self):
         dmg = [k["a"]["dmg"] for k in E.run_round([C("cheese_throw", "beat in 1,3,5"), C("charge")], [C("charge"), C("dash", "distance < 1"), C("charge")])["beats"][:5]]
         self.assertGreater(dmg[0], 0)

@@ -2,12 +2,15 @@
 import functools, operator, re
 
 ROUNDS, BEATS, HP, MAX_ST, START_ST, REGEN = 6, 16, 100, 10, 4, 2
+HEAT = [1.5, 2, 2.5, 3]  # meltdown: every blow, counter and boo of the last beats is multiplied
+OVERTIME, OVERHEAT = 4, 4  # nobody down after the last beat: up to this many more, at this multiplier
+HOT_PATIENCE = 0       # the crowd wants a finish: during the meltdown it throws at the first passive beat
 CARDS_PER_ROUND, MAX_CONDS, ARENA = 3, 3, 12
 WEDGES = [1, 1, 2, 2, 3, 3]
 KO_BONUS = 1
 WALL_SPLAT = 5
 NIBBLE = 18
-PATIENCE, BOO = 2, 8  # the crowd allows this many passive beats in a row, then throws cheese for this much damage
+PATIENCE, BOO = 2, 5  # the crowd allows this many passive beats in a row, then throws cheese for this much damage
 WASTED_REGEN = 0      # stamina regained on a beat where a parry catches nothing
 STALE = 0.75
 MAX_POWER, POWER_HIT = 9, 0.07  # every power level adds 7% damage; a round starts at power round - 1
@@ -48,7 +51,7 @@ WORKED = {"hit", "parry", "slipped", "healed"}  # any other move worked if it to
 CARDS = [k for k, v in MOVES.items() if not v.get("auto")]
 STATUS = {"none", "stunned"}
 FIELDS = {
-    "beat": "1 to 16", "round": "1 to 6", "distance": "1 to 12, fighters start 4 apart",
+    "beat": "1 to 16, up to 20 in overtime", "round": "1 to 6", "distance": "1 to 12, fighters start 4 apart",
     "lane_gap": "0 to 2 lanes between you, 0 is the same lane", "my_air": "true while you fly", "opp_air": "true while the opponent flies",
     "my_hp": "0 to 100", "opp_hp": "0 to 100", "hp_lead": "my_hp - opp_hp",
     "my_stamina": "0 to 10", "opp_stamina": "0 to 10",
@@ -254,13 +257,18 @@ def land(att, df, move, dmove):
     return "hit", 1.5 if d.get("kind") == "exposed" else 1
 
 
+def heat(beat):
+    return 1 if beat <= BEATS - len(HEAT) else HEAT[beat - BEATS + len(HEAT) - 1] if beat <= BEATS else OVERHEAT
+
+
 def run_round(deck_a, deck_b, rnd=1, explain=False):
     """Fight one round. Decks are top-first lists. Returns {start, beats, winner, ko, hp, dealt}."""
     f = [getattr(d, "fighter", Fighter)(d, x, face, rnd) for d, x, face in ((deck_a, 4, 1), (deck_b, 8, -1))]  # a grid.Board brings its own
     for me in f:
         me.explain = explain
     beats = []
-    for beat in range(1, BEATS + 1):
+    for beat in range(1, BEATS + OVERTIME + 1):
+        hot = heat(beat)
         picks = [f[0].choose(f[1], beat, rnd), f[1].choose(f[0], beat, rnd)]
         mv = [p[0] for p in picks]
         ev = [dict(move=p[0], card=p[1], result=None, dmg=0) for p in picks]
@@ -347,8 +355,8 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             o, m = 1 - i, MOVES[mv[i]]
             ev[i]["result"] = res[i][0]
             if res[i][0] in ("hit", "blocked"):
-                bonus = (FLANK if f[0].z != f[1].z else 1) * (DIVE_HIT if dive[i] else 1) * (1 + POWER_HIT * f[i].power)
-                d = min(MAX_HIT, max(1, round(m["dmg"] * res[i][1] * bonus * max(0.4, STALE ** f[i].wear[mv[i]][1]))))
+                bonus = (FLANK if f[0].z != f[1].z else 1) * (DIVE_HIT if dive[i] else 1) * (1 + POWER_HIT * f[i].power) * hot
+                d = min(MAX_HIT if hot == 1 else HP, max(1, round(m["dmg"] * res[i][1] * bonus * max(0.4, STALE ** f[i].wear[mv[i]][1]))))
                 hurt[o] += d
                 ev[i]["dmg"] += d
                 if res[i][0] == "hit":
@@ -359,7 +367,7 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 else:
                     f[o].st += 2
             elif res[i][0] == "parried":
-                back = round((MOVES["cheese_throw"]["dmg"] if mv[i] == "cheese_throw" else 14) * (1 + POWER_HIT * f[o].power))
+                back = round((MOVES["cheese_throw"]["dmg"] if mv[i] == "cheese_throw" else 14) * (1 + POWER_HIT * f[o].power) * hot)
                 hurt[i] += back
                 ev[o]["dmg"] += back
                 ev[o]["result"] = "parry"
@@ -376,16 +384,16 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
                 me.passive = 0  # an attack that reached the opponent, or a parry that worked
             elif mv[i] != "stunned":
                 me.passive += 1
-                if me.passive > PATIENCE:
-                    hurt[i] += BOO
-                    ev[i]["boo"] = BOO
+                if me.passive > (PATIENCE if hot == 1 else HOT_PATIENCE):
+                    ev[i]["boo"] = round(BOO * hot)
+                    hurt[i] += ev[i]["boo"]
             me.hp -= hurt[i]
             me.total += ev[i]["dmg"]
             if mv[i] == "nibble":
                 ev[i]["result"] = "interrupted" if hurt[i] else "healed"
                 if not hurt[i]:
                     me.hp = min(HP, me.hp + NIBBLE)
-            me.hp = max(0, me.hp)
+            me.raw, me.hp = me.hp, max(0, me.hp)   # raw settles a double knockout
             me.air = me.air and not hurt[i] and mv[i] != "stunned"
             me.st = min(MAX_ST, max(0, me.st - me.air) + (WASTED_REGEN if mv[i] == "parry" and ev[i]["result"] != "parry" else REGEN) + (3 if mv[i] == "charge" else 0))
             me.power = min(MAX_POWER, me.power + (mv[i] == "charge"))
@@ -404,11 +412,12 @@ def run_round(deck_a, deck_b, rnd=1, explain=False):
             me.stunned = stun[i] and not was and me.immune == 0
             me.immune = 2 if was else max(0, me.immune - 1)
             ev[i].update(hp=me.hp, st=me.st, x=me.x, z=me.z, air=me.air, power=me.power, stunned=me.stunned)
-        beats.append(dict(beat=beat, a=ev[0], b=ev[1]))
+        beats.append(dict(beat=beat, a=ev[0], b=ev[1]) | (dict(heat=hot) if hot > 1 else {}))
         if min(f[0].hp, f[1].hp) <= 0:
             break
     ko = min(f[0].hp, f[1].hp) <= 0
-    w = None if f[0].hp == f[1].hp else ("a" if f[0].hp > f[1].hp else "b")
+    a, b = (f[0].raw, f[1].raw) if ko else (f[0].hp, f[1].hp)
+    w = None if a == b else ("a" if a > b else "b")
     return dict(round=rnd, beats=beats, winner=w, ko=ko and w is not None, hp=[f[0].hp, f[1].hp], dealt=[f[0].total, f[1].total])
 
 
@@ -419,4 +428,5 @@ def rules():
         wedges_by_round=WEDGES, ko_bonus=KO_BONUS, wall_splat=WALL_SPLAT, patience=PATIENCE, boo=BOO,
         start=dict(hp=HP, stamina=START_ST, max_stamina=MAX_ST, regen_per_beat=REGEN, distance=4, arena=ARENA + 1, lanes=2 * LANE + 1),
         power=dict(start="round - 1", max=MAX_POWER, damage_per_level=POWER_HIT, limit_break_hp=LIMIT_HP, limit_break_power=LIMIT_POWER, limit_break_stamina=LIMIT_ST), max_hit=MAX_HIT,
+        meltdown=dict(first_beat=BEATS - len(HEAT) + 1, damage=HEAT, patience=HOT_PATIENCE, overtime_beats=OVERTIME, overtime_damage=OVERHEAT),
         moves=MOVES, fields=FIELDS, operators=["==", "!=", "<", "<=", ">", ">=", "in"])

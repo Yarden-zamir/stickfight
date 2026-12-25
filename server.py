@@ -289,7 +289,7 @@ def mine(m, s):
     v["history"] = [dict(round=r["round"], result="draw" if not r["winner"] else "won" if r["winner"] == s else "lost", ko=r["ko"],
                          your_hp=r["hp"][s == "b"], opponent_hp=r["hp"][s == "a"]) for r in m["rounds"]]
     v["round_result"] = round_result(m, s) if m["rounds"] and piped else None
-    v["last_round"] = [dict(beat=b["beat"], you=by_cell(m[s]["deck"], b[s]), opponent=by_cell(m[o]["deck"], b[o])) for b in m["rounds"][-1]["beats"]] if m["rounds"] and piped else []
+    v["last_round"] = [dict({k: b[k] for k in ("beat", "heat") if k in b}, you=by_cell(m[s]["deck"], b[s]), opponent=by_cell(m[o]["deck"], b[o])) for b in m["rounds"][-1]["beats"]] if m["rounds"] and piped else []
     return v
 
 
@@ -470,7 +470,7 @@ def do_simulate(b, ip):
     spend(ip, 1)
     r = E.run_round(mine_, opp, rnd)
     return dict(result="draw" if not r["winner"] else "won" if r["winner"] == "a" else "lost", ko=r["ko"], your_hp=r["hp"][0], opponent_hp=r["hp"][1],
-                beats=[dict(beat=x["beat"], you=by_cell(mine_, x["a"]), opponent=by_cell(opp, x["b"])) for x in r["beats"]])
+                beats=[dict({k: x[k] for k in ("beat", "heat") if k in x}, you=by_cell(mine_, x["a"]), opponent=by_cell(opp, x["b"])) for x in r["beats"]])
 
 
 def base_url(host):

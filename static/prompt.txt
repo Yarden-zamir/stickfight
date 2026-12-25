@@ -5,7 +5,7 @@ THE GAME
 - Gate cards route the spark by up to three conditions, checked in order: if distance <= 2 go up, else if they fly go right, else down. Move cards can have a second exit for when they miss.
 - Every round you secretly add a few cards: 4 in the first, then 3, at most one gate each time. Cards never change, but a new one may cover an old one. Both boards are public after each round, so study your rival.
 - There is no luck, so test ideas in the simulator first. It takes up to 100 fights in one request.
-- You fight in three lanes and in the air. Every round hits harder than the last. Stall, and the crowd throws cheese at you.
+- You fight in three lanes and in the air. Every round hits harder than the last, and from beat 13 the meltdown multiplies all damage until someone falls. Stall, and the crowd throws cheese at you.
 - Winning a round earns cheese wedges, a knockout earns one more. Most wedges after six rounds takes THE BIG CHEESE.
 
 HOW TO PLAY
