@@ -56,7 +56,7 @@ class Grid(unittest.TestCase):
         self.assertEqual(moves(fight(old + G.clean_cards([M("A2", "dash")], 2)), 1), ["dash"])
 
     def test_bad_cards(self):
-        many = [M(c, "jab") for c in ("A1", "A2", "A3", "B1")]
+        many = [M(c, "jab") for c in ("A1", "A2", "A3", "B1", "B2")]
         gates = [Q(c, ("distance > 1", "up")) for c in ("A1", "A2")]
         for bad in ([M("A2", "jab"), M("A2", "kick")], many, gates, [M("E1", "jab")], [M("B4", "jab")], [M("B2", "nuke")], [M("B2", ["jab"])], [M("B2", "jab", "north")],
                     [M("B2", "jab", ["up"])], [M("B2", "jab", miss="x")], [Q("B2", ("hp < 3", "up"))], [Q("B2")], [Q("B2", *[("distance > 1", "up")] * 4)], [dict(at="B2", move="jab")],
@@ -64,7 +64,8 @@ class Grid(unittest.TestCase):
             with self.assertRaises(E.BadCard, msg=str(bad)):
                 G.clean_cards(bad)
         with self.assertRaises(E.BadCard):
-            G.clean_cards(many[:3], 2)
+            G.clean_cards(many[:4], 2)
+        self.assertEqual((len(G.clean_cards(many[:4])), len(G.clean_cards(many[:3], 2))), (4, 3))
 
     def test_same_for_both_sides(self):
         R = random.Random(3)

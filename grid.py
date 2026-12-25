@@ -10,14 +10,14 @@ import re
 import engine as E
 
 COLS, ROWS, START = 4, 3, "A2"
-MOVES_FIRST, GATES_FIRST = 3, 1      # cards in round one
-MOVES_EACH, GATES_EACH = 2, 1        # cards in every later round
+FIRST, EACH, GATES = 4, 3, 1          # cards in round one, cards in every later round, gates among them
 MAX_BRANCHES = 3
 SIDES = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
 def budget(rnd):
-    return (MOVES_FIRST, GATES_FIRST) if rnd == 1 else (MOVES_EACH, GATES_EACH)
+    """How many cards a player may lay this round. At most GATES of them can be gates."""
+    return FIRST if rnd == 1 else EACH
 
 
 def cell(name):
@@ -35,9 +35,9 @@ def side(value, what):
 
 def clean_cards(cards, rnd=1):
     """Checks the new cards of one round. They go on empty cells or cover older cards, which never move or change."""
-    moves, gates = budget(rnd)
-    if not isinstance(cards, list) or len(cards) > moves + gates:
-        raise E.BadCard(f"cards must be a list with up to {moves} moves and {gates} gates this round")
+    limit = budget(rnd)
+    if not isinstance(cards, list) or len(cards) > limit:
+        raise E.BadCard(f"cards must be a list of up to {limit} cards this round, at most {GATES} of them a gate")
     out, taken = [], set()
     for i, c in enumerate(cards):
         try:
@@ -73,16 +73,16 @@ def clean_cards(cards, rnd=1):
             out.append(dict(card, round=rnd))
         except E.BadCard as e:
             raise E.BadCard(f"card {i}: {e}")
-    if sum("move" in c for c in out) > moves or sum("if" in c for c in out) > gates:
-        raise E.BadCard(f"up to {moves} moves and {gates} gates this round")
+    if sum("if" in c for c in out) > GATES:
+        raise E.BadCard(f"at most {GATES} gate per round")
     return out
 
 
 def clean_board(board):
     """Checks a whole board, for the simulator: oldest cards first, later ones cover earlier ones."""
-    moves, gates = MOVES_FIRST + MOVES_EACH * (E.ROUNDS - 1), GATES_FIRST + GATES_EACH * (E.ROUNDS - 1)
-    if not isinstance(board, list) or len(board) > moves + gates:
-        raise E.BadCard(f"a board is a list of up to {moves + gates} cards")
+    limit = FIRST + EACH * (E.ROUNDS - 1)
+    if not isinstance(board, list) or len(board) > limit:
+        raise E.BadCard(f"a board is a list of up to {limit} cards")
     out = []
     for i, c in enumerate(board):
         try:
@@ -176,7 +176,8 @@ TESTS = ["distance <= 2", "distance > 3", "my_hp < opp_hp", "my_stamina >= 6", "
 
 def improvise(board, rnd, rand):
     """A random but sensible set of new cards: they go where pipes already point, or cover an old card."""
-    new, taken, (moves, gates) = [], set(), budget(rnd)
+    new, taken, gates = [], set(), rand.choice([0, GATES])
+    moves = budget(rnd) - gates
     names = [chr(65 + x) + str(y + 1) for x in range(COLS) for y in range(ROWS)]
 
     def aim(at):

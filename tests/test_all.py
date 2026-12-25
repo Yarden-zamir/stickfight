@@ -218,7 +218,7 @@ class Api(unittest.TestCase):
             send = lambda i, mv, **k: self.call(f"/api/match/{mid}/cards", dict(dict(id="secret-" + i, round=n, cards=[move(mv)]), **k))
             self.assertEqual(send("1", "jab", round=n + 1)[0], 409)
             self.assertEqual(send("1", "nuke")[0], 400)
-            self.assertEqual(send("1", "jab", cards=[move("jab", c) for c in ("A1", "A2", "A3", "B1")])[0], 400)
+            self.assertEqual(send("1", "jab", cards=[move("jab", c) for c in ("A1", "A2", "A3", "B1", "B2")])[0], 400)
             self.assertEqual(send("1", "jump_kick")[0], 200)
             self.assertEqual(send("1", "jab")[0], 409)
             hidden = json.dumps([self.call(f"/api/match/{mid}", login="secret-2")[1], self.call(f"/api/match/{mid}/replay")[1]])
@@ -250,6 +250,20 @@ class Api(unittest.TestCase):
             self.assertEqual(S.MATCHES[mid]["status"], "live")
             v = self.call(f"/api/match/{mid}/cards", dict(id="house-guest", round=n, cards=[dict(at="A2", move="kick", out="right")] if n == 1 else []))[1]
         self.assertEqual(v["status"], "done")
+
+    def test_batch_simulation_and_its_limit(self):
+        S.SIMS.clear()
+        mine = [[dict(at="A2", move=m, out="left")] for m in ("jab", "kick", "charge")]
+        one = lambda x, y: {k: v for k, v in self.call("/api/simulate", dict(my_board=x, opponent_board=y, round=3))[1].items() if k != "beats"}
+        code, v = self.call("/api/simulate", dict(my_boards=mine, opponent_boards=mine[:2], round=3))
+        self.assertEqual((code, v["fights"]), (200, [[one(x, y) for y in mine[:2]] for x in mine]))
+        self.assertEqual(self.call("/api/simulate", dict(my_boards=mine, opponent_board=mine[0], round=3))[1]["fights"], [[one(x, mine[0])] for x in mine])
+        for bad in (dict(my_boards=mine * 40, opponent_boards=mine), dict(my_boards="x"), dict(my_boards=mine), dict(my_boards=5, opponent_boards=mine), dict(my_boards=mine, opponent_boards=mine, round="1")):
+            self.assertEqual(self.call("/api/simulate", bad)[0], 400, bad)
+        S.SIMS["127.0.0.1"] = (3, S.time.time())
+        code, v = self.call("/api/simulate", dict(my_boards=mine, opponent_boards=mine * 11))
+        self.assertEqual((code, v["retry_after"] > 0), (429, True))
+        S.SIMS.clear()
 
     def test_llms_examples_are_valid(self):
         import re, grid as G

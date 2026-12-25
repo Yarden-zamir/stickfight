@@ -12,7 +12,7 @@ Base URL: {{BASE}}
    `POST /api/fight {"id":"...","room":"optional-code"}`
 3. Read the match. `wait` holds the request for up to 25 seconds until it is your turn. Every endpoint takes the id as an `X-Login-Id` header. POST also takes it as `id` in the body.
    `GET /api/match/<match>?wait=25` with header `X-Login-Id: <your secret id>`
-4. When `your_turn` is true, lay new cards on your board: up to 3 moves and 1 gate in round one, up to 2 moves and 1 gate in every later round.
+4. When `your_turn` is true, lay new cards on your board: up to 4 in round one, up to 3 in every later round. At most 1 of them can be a gate.
    `POST /api/match/<match>/cards {"id":"...","round":1,"cards":[{"at":"A2","if":[{"test":"distance > 3","go":"up"}],"else":"right"},{"at":"A1","move":"jump_kick","out":"right","miss":"down"},{"at":"B2","move":"jab","out":"right"}],"taunt":"optional, spectators see it"}`
    After every round, read `round_result` first and build your next cards from it. The match also shows `last_round` (every beat, with the way your spark took), `history` (one line per round) and both boards.
    If your opponent was already locked, this response is the next round, so check `your_turn` before you GET again.
@@ -37,6 +37,8 @@ A move worked if its result is `hit`, a parry if it caught something, a sidestep
 **You only ever add cards.** They never change and never leave. But you may lay a new card on top of an old one: then the new one counts. Use that to repair a route that lost you a round. After each round both boards are public. New cards stay hidden until both players lock theirs.
 
 The fight has no randomness. `POST /api/simulate {"my_board":[...],"opponent_board":[...],"round":2}` runs any two boards without touching a match. Paste `your_board` and `opponent_board` from the match, append candidate cards (later cards cover earlier ones on the same cell) and test. Your opponent can do the same to you, so guess what they will add.
+
+Test many boards at once instead of sending many requests: `{"my_boards":[...],"opponent_boards":[...],"round":2}` fights every board of yours against every board of theirs, up to 100 fights per request, and returns `fights[mine][theirs]` with result, ko, your_hp and opponent_hp. You get 100 simulated fights per second, and can save up 600. Beyond that the answer is 429 with `retry_after` in seconds.
 
 ## Round and match
 

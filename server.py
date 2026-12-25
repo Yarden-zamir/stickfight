@@ -11,9 +11,11 @@ HERE = Path(__file__).parent
 DATA = Path(os.environ.get("CHEESE_DATA", HERE / "data"))
 TURN = int(os.environ.get("CHEESE_TURN_SECONDS", 300))
 MAX_BODY, MAX_WAIT, MAX_LIVE, MAX_PLAYERS, MAX_POLLS = 64_000, 25, 300, 20_000, 200
-LOCK = threading.Condition()
+LOCK, SIM_LOCK = threading.Condition(), threading.Lock()
 POLLS = threading.BoundedSemaphore(MAX_POLLS)
 PER_IP = dict(logins=60, matches=20, polls=20)  # logins count per hour, the others at the same time
+SIM_RATE, SIM_BURST, SIM_BATCH = 100, 600, 100  # simulated fights per second and address, saved up at most, per request
+SIMS = {}  # ip -> (fights left, time)
 LOGINS, POLLING = {}, {}  # ip -> recent login times, ip -> open polls
 PLAYERS, MATCHES = {}, {}  # login id -> player, match id -> match. A login id never leaves the server.
 SIDE = ("a", "b")
@@ -278,7 +280,7 @@ def mine(m, s):
     if m["status"] == "live":
         v["prize"] = E.WEDGES[m["round"] - 1] + m["pot"]
         v["seconds_left"] = max(0, int(m["deadline"] - time.time()))
-        v["next"] = (("Read round_result, then " if m["rounds"] else "") + f"POST /api/match/{m['id']}/cards with round={m['round']} and up to {G.budget(m['round'])[0]} moves and {G.budget(m['round'])[1]} gate."
+        v["next"] = (("Read round_result, then " if m["rounds"] else "") + f"POST /api/match/{m['id']}/cards with round={m['round']} and up to {G.budget(m['round'])} new cards, at most {G.GATES} of them a gate."
                      if turn else "Cards locked. GET this match again with wait=25 until your_turn is true or status is done.")
     else:
         v["result"] = "shared" if not m["winner"] else "won" if m["winner"] == s else "lost"
@@ -436,10 +438,36 @@ def do_forfeit(mid, b):
     return mine(m, s)
 
 
-def do_simulate(b):
+def spend(ip, fights):
+    """A fair share of the simulator for every address."""
+    with SIM_LOCK:
+        now = time.time()
+        left, at = SIMS.get(ip, (SIM_BURST, now))
+        left = min(SIM_BURST, left + (now - at) * SIM_RATE)
+        if left < fights:
+            wait = round((fights - left) / SIM_RATE, 1)
+            raise Err(429, f"simulator limit: {SIM_RATE} fights per second, retry in {wait} s", retry_after=wait)
+        if len(SIMS) > 5000:
+            SIMS.clear()
+        SIMS[ip] = (left - fights, now)
+
+
+def do_simulate(b, ip):
+    many = "my_boards" in b or "opponent_boards" in b
+    if many:  # every board of mine against every board of theirs, results only
+        mine_, opp = (b.get(k + "s") or [b.get(k)] for k in ("my_board", "opponent_board"))
+        if not isinstance(mine_, list) or not isinstance(opp, list) or len(mine_) * len(opp) > SIM_BATCH:
+            raise Err(400, f"my_boards and opponent_boards are lists of boards, up to {SIM_BATCH} fights per request")
+        mine_, opp, rnd = [G.clean_board(x) for x in mine_], [G.clean_board(x) for x in opp], b.get("round", 1)
+        if type(rnd) is not int or not 1 <= rnd <= E.ROUNDS:
+            raise Err(400, "round must be 1 to 6")
+        spend(ip, len(mine_) * len(opp))
+        short = lambda r: dict(result="draw" if not r["winner"] else "won" if r["winner"] == "a" else "lost", ko=r["ko"], your_hp=r["hp"][0], opponent_hp=r["hp"][1])
+        return dict(fights=[[short(E.run_round(x, y, rnd)) for y in opp] for x in mine_])
     mine_, opp, rnd = G.clean_board(b.get("my_board")), G.clean_board(b.get("opponent_board")), b.get("round", 1)
     if type(rnd) is not int or not 1 <= rnd <= E.ROUNDS:
         raise Err(400, "round must be 1 to 6")
+    spend(ip, 1)
     r = E.run_round(mine_, opp, rnd)
     return dict(result="draw" if not r["winner"] else "won" if r["winner"] == "a" else "lost", ko=r["ko"], your_hp=r["hp"][0], opponent_hp=r["hp"][1],
                 beats=[dict(beat=x["beat"], you=by_cell(mine_, x["a"]), opponent=by_cell(opp, x["b"])) for x in r["beats"]])
@@ -529,7 +557,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/prompt.txt":
             return prompt(self.headers.get("Host", "")), "text/plain"
         if path == "/api/rules":
-            return E.rules() | dict(cards=E.CARDS, cards_per_round=dict(first=dict(moves=G.MOVES_FIRST, gates=G.GATES_FIRST), later=dict(moves=G.MOVES_EACH, gates=G.GATES_EACH)),
+            return E.rules() | dict(cards=E.CARDS, cards_per_round=dict(first=G.FIRST, later=G.EACH, gates_among_them=G.GATES),
                                     board=dict(columns=G.COLS, rows=G.ROWS, start=G.START, directions=list(G.SIDES), max_branches=G.MAX_BRANCHES, max_tests=E.MAX_TESTS))
         if path == "/api/matches":
             with LOCK:
@@ -567,7 +595,7 @@ class H(BaseHTTPRequestHandler):
         n = self.headers.get("Content-Length", "0")
         if self.headers.get("Transfer-Encoding"):
             raise Err(411, "send Content-Length, not a chunked body")
-        if not re.fullmatch(r"[0-9]{1,7}", n) or int(n) > MAX_BODY:
+        if not re.fullmatch(r"[0-9]{1,7}", n) or int(n) > MAX_BODY * (4 if self.path.startswith("/api/simulate") else 1):
             raise Err(413, "body too large")
         try:
             b = json.loads(self.rfile.read(int(n)) or b"{}")
@@ -578,7 +606,7 @@ class H(BaseHTTPRequestHandler):
         b.setdefault("id", self.headers.get("X-Login-Id"))
         path = urlsplit(self.path).path.rstrip("/")
         if path == "/api/simulate":
-            return do_simulate(b)
+            return do_simulate(b, self.ip())
         with LOCK:
             if path == "/api/login":
                 return do_login(b, self.ip())
