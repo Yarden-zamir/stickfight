@@ -41,11 +41,35 @@ def save_match(m):
     save(DATA / "matches" / f"{m['id']}.json", m)
 
 
+def renamed(m):
+    """Recordings from before the START card call its move "instinct", and it hit for 5 without giving stamina back.
+    They are translated when they are read, so nothing after this point knows the old name. Players' own words stay."""
+    old = False
+
+    def walk(x, rule=False):
+        nonlocal old
+        if isinstance(x, dict):
+            return {k: walk(v, rule or k in ("move", "when", "if", "my_last", "opp_last")) for k, v in x.items()}
+        if isinstance(x, list):
+            return [walk(v, rule) for v in x]
+        if rule and isinstance(x, str) and re.search(r"\binstinct\b", x):
+            old = True
+            return re.sub(r"\binstinct\b", "scrap", x)
+        return x
+    m["rounds"] = walk(m["rounds"])
+    for s in SIDE:
+        if m[s]:
+            m[s]["deck"] = walk(m[s]["deck"])
+    if old:
+        m["start"] = dict(dmg=5, stamina=0)
+    return m
+
+
 def load():
     if (DATA / "players.json").exists():
         PLAYERS.update(json.loads((DATA / "players.json").read_text()))
     for p in (DATA / "matches").glob("*.json"):
-        m = json.loads(p.read_text())
+        m = renamed(json.loads(p.read_text()))
         if m["status"] == "live":
             m["deadline"] = time.time() + TURN  # downtime does not cost anyone a turn
             try:
@@ -194,6 +218,8 @@ def public(m, full=True):
              winner=m["winner"], reason=m["reason"], deadline=m["deadline"], created=m["created"], rounds_played=len(m["rounds"]))
     if full:
         v["rounds"] = m["rounds"]
+        if m.get("start"):
+            v["start"] = m["start"]  # what the START card did when this match was fought
     return v
 
 

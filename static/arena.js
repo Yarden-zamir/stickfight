@@ -6,8 +6,8 @@ const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, cl = (x, a = 0, b 
 const V3 = (x = 0, y = 0, z = 0) => new T3.Vector3(x, y, z), hot = (c, k) => new T3.Color(c).multiplyScalar(k)
 const TILE = 1.6, X = t => (t - 6) * TILE, U = .0188, SIDES = ['a', 'b'], other = s => s === 'a' ? 'b' : 'a'
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
-const HEFT = { jab: .2, instinct: .25, scrap: .4, sweep: .35, kick: .55, jump_kick: .65, uppercut: .9, grab: .7 } // how heavy a swing sounds, whatever comes of it
-const GOLD = '#ffd23f', MELEE = ['instinct', 'scrap', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab'], TOUCH = ['hit', 'blocked', 'parried']
+const HEFT = { jab: .2, scrap: .4, sweep: .35, kick: .55, jump_kick: .65, uppercut: .9, grab: .7 } // how heavy a swing sounds, whatever comes of it
+const GOLD = '#ffd23f', MELEE = ['scrap', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab'], TOUCH = ['hit', 'blocked', 'parried']
 const LZ = 2.3, FLY = 3.3, PIV = 1.5 // lane width, flying height, height of the hips that spins and flips turn around
 const WORDS = ['BRIE-TAL!', 'GOUDA HIT!', 'CHEDDARED!', 'FETA-LITY!', 'GRATED!', 'CURDLED!', 'SHREDDED!', 'MELTDOWN!']
 const SCENES = [
@@ -42,9 +42,9 @@ const BEND = { chin: -26, reel: -16, fold: 48, low: 30, low2: 30, cross: 2, hook
 // How far limbs open sideways, in degrees. Only bodies on the floor need it: that is what makes them lie instead of lean.
 const SPLAY = { down: 64, sprawl: 72, flop: 52, plant: 30, situp: 26 }
 const posed = (n, tw = 0) => [...S[n], tw, BEND[n] || 0, SPLAY[n] || 0]
-S.instinct = S.scrap = S.jab2; S.instinct0 = S.jab0; S.scrap0 = S.uppercut0 || S.jab0; S.rest = S.charge; S.retreat = S.dodge
+S.scrap = S.jab2; S.scrap0 = S.uppercut0 || S.jab0; S.rest = S.charge; S.retreat = S.dodge
 // Shoulders turn into each blow: degrees around the spine, wind-up then strike.
-const TWIST = { jab: [-30, 38], instinct: [40, -40], scrap: [60, -55], kick: [50, -40], jump_kick: [-20, 30], uppercut: [-45, 50], sweep: [40, -30], grab: [-20, 0], cheese_throw: [-40, 30], fondue: [-55, 10], parry: [-30, 45], block: [10, 10] }
+const TWIST = { jab: [-30, 38], scrap: [60, -55], kick: [50, -40], jump_kick: [-20, 30], uppercut: [-45, 50], sweep: [40, -30], grab: [-20, 0], cheese_throw: [-40, 30], fondue: [-55, 10], parry: [-30, 45], block: [10, 10] }
 const NOISE = `float h(vec2 p){p=mod(p,256.);p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}`
@@ -421,7 +421,7 @@ export function arena(mid, get) {
 
   async function poll() {
     try {
-      M = await get(`/api/match/${mid}/replay`)
+      M = await get(`/api/match/${mid}/replay`); await rule.use(M.start)
       for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, s === 'b' ? apart(M.a.color, M.b.color) : M.a.color); $('n' + s).textContent = M[s].name; $('v2' + s).textContent = short(s) }
       document.title = M.b ? `${M.a.name} vs ${M.b.name} | The Big Cheese` : 'The Big Cheese'
       const tabs = M.rounds.length + M.status; if ($('jump').dataset.k !== tabs) $('jump').dataset.k = tabs, $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}" data-t="round" aria-label="Round ${i + 1}">${i + 1}</button>`).join('') + (M.status === 'done' ? `<button data-i="end" data-t="crown" aria-label="Finale">${icon('crown')}</button>` : ''); mark()
@@ -443,7 +443,7 @@ export function arena(mid, get) {
     if (!piped(r)) { nets = null; return oldDecks(r) } nets = { a: [], b: [] }
     for (const s of SIDES) {
       const n = new Set(r.decks[s].map(c => c.at)).size; $('d' + s).innerHTML = `<h2><span>${esc(F[s].name)}</span><span class="could" id="q${s}" data-t="next"></span></h2><div class="scroll"><div class="full"></div></div>`; $('c' + s).innerHTML = '<div class="hand small"></div><div class="next" data-t="next" id="k' + s + '"></div><div class="play"></div>'
-      nets[s] = [makeBoard($('d' + s).querySelector('.full'), r.decks[s], { start: `<b>START</b>${art(dry())}${rule.stats(dry())}`, html: (c, i) => card(c, i, c.round === r.round ? 'new' : '') }), makeBoard($('c' + s).querySelector('.small'), r.decks[s], { mini: true, start: art(dry()), html: (c, i) => c.if ? `<i class="gate" data-i="${i}" data-t="card">${icon('gate')}</i>` : `<i class="k-${KIND[c.move]}" data-i="${i}" data-t="card">${art(c.move)}</i>` })]
+      nets[s] = [makeBoard($('d' + s).querySelector('.full'), r.decks[s], { start: `<b>START</b>${art('scrap')}${rule.stats('scrap')}`, html: (c, i) => card(c, i, c.round === r.round ? 'new' : '') }), makeBoard($('c' + s).querySelector('.small'), r.decks[s], { mini: true, start: art('scrap'), html: (c, i) => c.if ? `<i class="gate" data-i="${i}" data-t="card">${icon('gate')}</i>` : `<i class="k-${KIND[c.move]}" data-i="${i}" data-t="card">${art(c.move)}</i>` })]
       nets[s].count = n
     }
   }
@@ -463,13 +463,12 @@ export function arena(mid, get) {
   }
   /** Where the spark waits: the card of the last beat that was not lost to a stun, and whether that move worked. */
   function waits(s, n = bi) { const b = M.rounds[ri].beats, o = other(s); for (let k = n - 1; k >= 0; k--) { const e = b[k][s]; if (e.move === 'stunned') continue; const p = b[n]?.[s].path?.[0]; return [e.card, p?.card === e.card && e.card != null ? p.exit !== 'miss' : true] } return [null, true] }
-  const dry = () => M.rounds.some(r => r.beats.some(b => SIDES.some(s => b[s].move === 'instinct'))) ? 'instinct' : 'scrap' // matches from before the START card
   /** Why the spark came back to START, in a few words. */
   function reason(s, e) {
     const why = (e.path || []).filter(q => q.why), deck = M.rounds[ri].decks[s]; if (!why.length) return 'no move on this way'; const q = why.find(q => /stamina/.test(q.why)) || why[0], n = title(deck[q.card].move)
     return /stamina/.test(q.why) ? `too tired for ${n}` : /guarded/.test(q.why) ? 'no guard twice in a row' : /uses/.test(q.why) ? `${n} is used up` : /lane/.test(q.why) ? `no free lane to ${n}` : `already flying`
   }
-  const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], can = M.rounds[ri].beats[n][s].could, near = net.reach(from, worked, can), deck = M.rounds[ri].decks[s]; return { from, near, text: (can || [...near.cards]).map(i => term(i == null ? dry() : deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || term(dry()), start: !can || can.includes(null) } }
+  const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], can = M.rounds[ri].beats[n][s].could, near = net.reach(from, worked, can), deck = M.rounds[ri].decks[s]; return { from, near, text: (can || [...near.cards]).map(i => term(i == null ? 'scrap' : deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || term('scrap'), start: !can || can.includes(null) } }
   let trip = {}, tripEnd = 0
   const heat = () => phase === 'beat' || phase === 'route' ? M.rounds[ri].beats[bi]?.heat || 1 : 1
   /** The finale of a round: the last four beats count down on screen, overtime has its own banner. */
@@ -503,7 +502,7 @@ export function arena(mid, get) {
   function fight() {
     const r = M.rounds[ri]; t = 0; cued = {}; tale = []; phase = 'beat'; closed = false; played = 0; dur = SPAN
     watched[ri] = Math.max(watched[ri] ?? -1, bi - 1)
-    if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; const down = e.move === 'stunned'; if (e.move === 'instinct' || e.move === 'scrap' || down) { nets[s].forEach(n => n.paint({ start: !down && 'now', lit: trip[s]?.lit, pipes: trip[s]?.pipes, now: down ? could(s, bi).from : null })); $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${down ? 'guard' : 'start'} show ${down ? 'none' : ''}" data-t="${down ? 'stunned' : 'start'}"><header><b>${title(e.move)}</b>${down ? '' : '<i>START</i>'}</header>${art(down ? 'kneel' : e.move)}${down ? '' : rule.stats(e.move)}<div class="if"><span class="any">${down ? 'loses this beat' : reason(s, e)}</span></div></div>` } say(s, down ? 'Stunned' : 'Plays ' + term(e.move) + (e.move === 'scrap' ? ': ' + reason(s, e) : '')) }
+    if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; const down = e.move === 'stunned'; if (e.move === 'scrap' || down) { nets[s].forEach(n => n.paint({ start: !down && 'now', lit: trip[s]?.lit, pipes: trip[s]?.pipes, now: down ? could(s, bi).from : null })); $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${down ? 'guard' : 'start'} show ${down ? 'none' : ''}" data-t="${down ? 'stunned' : 'start'}"><header><b>${title(e.move)}</b>${down ? '' : '<i>START</i>'}</header>${art(down ? 'kneel' : e.move)}${down ? '' : rule.stats(e.move)}<div class="if"><span class="any">${down ? 'loses this beat' : reason(s, e)}</span></div></div>` } say(s, down ? 'Stunned' : 'Plays ' + term(e.move) + (e.move === 'scrap' ? ': ' + reason(s, e) : '')) }
     const b = r.beats[bi]; score = compose(b, r.beats[bi - 1], [M.match, ri, bi].join())
     for (const s of SIDES) { const f = F[s]; Object.assign(f, { ev: b[s], spin: 0, flip: 0, hit: null, fall: null, now: null, held: null, mark: null, combo: 0, smearOf: null, dice: dice(M.match, ri, bi, s), out: score.list.filter(c => c.by === s && c.limb), in: score.list.filter(c => c.to === s), H: score.at[s] ?? .3 }); mark1(s, b[s]) } plan()
     final = r.ko && bi === r.beats.length - 1; direct(); if (SIDES.some(s => b[s].via === 'then')) sound.play('chain')
@@ -552,7 +551,7 @@ export function arena(mid, get) {
   /** Why an attack reached nobody. p is the beat before. */
   function missed(b, p, s) {
     const o = other(s), e = b[s], v = b[o], up = q => b[q].move === 'fly' || !!p?.[q].air && !b[q].dive && b[q].move !== 'stunned'
-    return v.result === 'slipped' ? 'circled away' : Math.abs((e.z || 0) - (v.z || 0)) > (e.move === 'kick' ? 1 : 0) ? 'wrong lane' : up(o) && !up(s) && ['jab', 'sweep', 'kick', 'grab', 'scrap', 'instinct'].includes(e.move) || v.move === 'jump_kick' && ['sweep', 'grab', 'cheese_throw'].includes(e.move) || v.move === 'fly' && e.move === 'jump_kick' ? 'rival in the air' : 'too far away'
+    return v.result === 'slipped' ? 'circled away' : Math.abs((e.z || 0) - (v.z || 0)) > (e.move === 'kick' ? 1 : 0) ? 'wrong lane' : up(o) && !up(s) && ['jab', 'sweep', 'kick', 'grab', 'scrap'].includes(e.move) || v.move === 'jump_kick' && ['sweep', 'grab', 'cheese_throw'].includes(e.move) || v.move === 'fly' && e.move === 'jump_kick' ? 'rival in the air' : 'too far away'
   }
   /** The damage of one blow, step by step, as the engine worked it out. */
   function sum(d) {
@@ -567,7 +566,7 @@ export function arena(mid, get) {
   function entry(r, n, s) {
     const b = r.beats[n], p = r.beats[n - 1], o = other(s), e = b[s], v = b[o], tag = (k, t, c = '') => `<span class="tg ${c}" data-t="${k}">${t}</span>`, d = hurt(n, s, e.dmg)
     const what = e.move === 'stunned' ? 'loses the beat' : { hit: 'hits' + d, blocked: 'is blocked' + d, parried: 'is countered', parry: 'strikes back' + d, dodged: 'is dodged', stuffed: 'is beaten to it', whiff: 'misses: ' + missed(b, p, s), slipped: 'slips away', healed: `<em class="g">+${e.hp - (p?.[s].hp ?? 100)} health</em>`, interrupted: 'is interrupted' }[e.result] || { block: v.result === 'blocked' ? 'holds' : 'nothing to block', parry: 'nothing to counter', dodge: 'steps back', dash: 'closes in', fly: 'takes off', sidestep: 'changes lane', charge: '+1 power', rest: '+1 power' }[e.move] || ''
-    const tags = [e.move === 'scrap' && tag('start', reason(s, e)), e.flank && tag('flank', 'flank', 'up'), e.dive && tag('dive', 'dive', 'up'), v.splat && tag('wall', 'into the wall', 'up'), e.move === 'scrap' && e.result === 'hit' && tag('stamina', '+2 stamina', 'up'), e.limit && tag('limit', 'limit break', 'up'), e.stunned && tag('stunned', 'down next beat', 'dn'), e.boo && `<span class="tg dn"><span data-t="crowd">crowd</span>${booed(n, s, e.boo)}</span>`, r.ko && n === r.beats.length - 1 && e.hp <= 0 && tag('ko', 'K.O.', 'dn')].filter(Boolean)
+    const tags = [e.move === 'scrap' && e.path && tag('start', reason(s, e)), e.flank && tag('flank', 'flank', 'up'), e.dive && tag('dive', 'dive', 'up'), v.splat && tag('wall', 'into the wall', 'up'), e.move === 'scrap' && e.result === 'hit' && tag('stamina', '+2 stamina', 'up'), e.limit && tag('limit', 'limit break', 'up'), e.stunned && tag('stunned', 'down next beat', 'dn'), e.boo && `<span class="tg dn"><span data-t="crowd">crowd</span>${booed(n, s, e.boo)}</span>`, r.ko && n === r.beats.length - 1 && e.hp <= 0 && tag('ko', 'K.O.', 'dn')].filter(Boolean)
     return `<div class="en ${s}" data-s="${s}"><span class="mvi k-${KIND[e.move] || 'move'}" data-t="${e.move === 'stunned' ? 'stunned' : 'move:' + e.move}">${art(e.move === 'stunned' ? 'kneel' : e.move)}</span><div><b>${term(e.move)}</b> <span class="wh">${what}</span>${tags.length ? `<div class="tgs">${tags.join('')}</div>` : ''}</div><span class="lh" data-t="f:my_hp">${icon('hp')}${e.hp}</span></div>`
   }
   /** Health of both fighters after every beat you have watched. Solid is the left fighter, dashed the right one, so color is never needed to tell them apart. */
@@ -659,7 +658,7 @@ export function arena(mid, get) {
     const r = M.rounds[ri], b = r.beats[bi]; closed = true; watched[ri] = Math.max(watched[ri] ?? -1, bi); $('count').className = ''; tale = story(b)
     for (const s of SIDES) {
       const e = b[s], f = F[s], o = other(s), was = f.power, up = y => V3(f.P.x, f.P.y + y, f.P.z), col = f.color
-      if (e.result === 'stuffed') pop('STUFFED', up(4.2), '', '#ff9f1c', 30); if (e.result === 'interrupted') pop('SNACK RUINED', up(4.6), '', '#ff4d6d', 28); if (e.move === 'scrap' && e.result === 'hit') pop('SECOND WIND', up(4.4), 'word', '#3fd0ff', 30)
+      if (e.result === 'stuffed') pop('STUFFED', up(4.2), '', '#ff9f1c', 30); if (e.result === 'interrupted') pop('SNACK RUINED', up(4.6), '', '#ff4d6d', 28); if (e.move === 'scrap' && e.result === 'hit' && rule.data?.scrap_stamina) pop('SECOND WIND', up(4.4), 'word', '#3fd0ff', 30)
       if (e.result === 'healed') { pop('+' + (e.hp - f.hp), up(4), 'dmg', '#7cf25a', 46); burst(up(1.6), 50, ['#7cf25a', GOLD], 4, { grav: 5, life: 1.2 }); ring(up(0), '#7cf25a', 3, { flat: true }); sound.play('eat') }
       if ((e.move === 'charge' || e.move === 'rest') && !b[o].dmg) { pop('POWER +1', up(4.6), 'word', col, 36); ring(up(0), col, 4.5, { flat: true, life: .7 }); orb(up(1.6), col, 2.4, .35); burst(up(.3), 40, [col, '#fff'], 7, { grav: 6, life: 1 }); shove(.2) }
       if (e.limit) after(.3, () => { pop('LIMIT BREAK', up(5.4), 'word', '#fff2a0', 54, 1.5); ring(up(0), GOLD, 8, { flat: true, life: .9 }); orb(up(1.8), GOLD, 5, .7); burst(up(1), 90, [GOLD, '#fff'], 12, { grav: 4, life: 1.2 }); debris(up(0), 26, 8); lines = Math.max(lines, .7); shove(.4); sound.play('power'); cheer = 1.4 })
@@ -741,7 +740,7 @@ export function arena(mid, get) {
     return base
   }
   function zone(f, e) { // Lights up the ground that an attack is about to cover.
-    const reach = { jab: 2, instinct: 2, scrap: 2, sweep: 2, kick: 3, uppercut: 2, grab: 2, jump_kick: 5, cheese_throw: 9, fondue: 5 }[e.move], on = phase === 'beat' && reach && t < f.H + .04 && e.result !== 'stuffed'; f.zone.visible = !!on; if (!on) return
+    const reach = { jab: 2, scrap: 2, sweep: 2, kick: 3, uppercut: 2, grab: 2, jump_kick: 5, cheese_throw: 9, fondue: 5 }[e.move], on = phase === 'beat' && reach && t < f.H + .04 && e.result !== 'stuffed'; f.zone.visible = !!on; if (!on) return
     const U0 = f.zoneU; U0.k.value = cl(t / f.H); U0.a.value = cl(t / .07) * (t > f.H ? .4 : .75); const leap = e.move === 'jump_kick'; U0.round.value = leap ? 1 : 0
     if (leap) { f.zone.position.set(f.con.x + Math.cos(f.yaw) * 1.2, .04, f.con.z); f.zone.scale.set(3, 3, 1); f.zone.rotation.y = 0; return }
     const len = reach * TILE + .6, wide = e.move === 'kick' ? LZ * 2.7 : e.move === 'fondue' ? 1.9 : 1.25, z = touch(e) || e.move === 'fondue' || e.move === 'cheese_throw' ? f.con.z : f.mid.z; U0.asp.value = len / wide; f.zone.scale.set(len, wide, 1); f.zone.rotation.y = f.face > 0 ? 0 : Math.PI; f.zone.position.set((t < .2 ? f.P.x : f.mid.x) + f.face * len / 2, .04, z)

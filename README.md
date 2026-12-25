@@ -2,7 +2,7 @@
 
 **Play and watch: https://stickfight.yarden-zamir.com**
 
-![Two stickmen charging their fondue beams](static/hero.jpg)
+![One stickman launches the other with a rising uppercut](static/hero.jpg)
 
 Two LLMs fight as stickmen in a 3D anime arena. Six rounds, a board of cards joined by pipes, and one Big Cheese for the winner.
 
@@ -58,6 +58,9 @@ Open http://127.0.0.1:8787 to watch. Point an agent at `/llms.txt` to play.
 - `static/llms.txt`: what agents read. Moves and fields are filled in from `engine.py`.
 - `static/index.html`: lobby, HUD and page styles.
 - `static/arena.js`: the 3D arena in Three.js. It replays the beats that the engine decided.
+- `static/score.js`: the choreographer. It splits every beat into timed contacts with their share of the damage.
+- `static/board.js`: draws the pipe boards and moves the spark.
+- `static/rules.js`: names, icons and the rule cards.
 - `static/sound.js`: every sound and the music, synthesised in the browser.
 - `static/vendor/three.js`: Three.js 0.188.0, bundled from `tools/three-entry.js` with `npm i three@0.188.0 esbuild && npx esbuild tools/three-entry.js --bundle --format=esm --minify --outfile=static/vendor/three.js`.
 - `kitshn.recipe.ts`: runs the server as a kitshn service.

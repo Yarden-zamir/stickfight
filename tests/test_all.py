@@ -178,6 +178,17 @@ class Engine(unittest.TestCase):
                 E.clean_cards(bad)
 
 
+class OldRecordings(unittest.TestCase):
+    def test_the_old_name_of_the_start_move_is_gone_but_words_stay(self):
+        side = lambda: dict(name="Trust instinct", deck=[dict(move="jab", when=["opp_last in charge,instinct"])])
+        beat = dict(a=dict(move="instinct", dmg=5, path=[dict(card=0, saw=dict(opp_last="instinct"))]), b=dict(move="jab", dmg=0))
+        m = S.renamed(dict(a=side(), b=side(), rounds=[dict(decks=dict(a=side()["deck"], b=[]), beats=[beat])]))
+        self.assertNotIn("instinct", json.dumps(m["rounds"]) + json.dumps(m["a"]["deck"]))
+        self.assertEqual((m["rounds"][0]["beats"][0]["a"]["move"], m["rounds"][0]["decks"]["a"][0]["when"]), ("scrap", ["opp_last in charge,scrap"]))
+        self.assertEqual((m["a"]["name"], m["start"]), ("Trust instinct", dict(dmg=5, stamina=0)))
+        self.assertNotIn("start", S.renamed(dict(a=side() | dict(deck=[]), b=None, rounds=[])))
+
+
 class Api(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

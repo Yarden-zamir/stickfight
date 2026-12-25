@@ -5,8 +5,8 @@
 export const SPAN = 1.35                              // seconds of the fight's own clock in one unit of beat time
 export const sec = x => x / SPAN
 const START = .3, BIG = 18, LAND = .37                // first contact, a blow that throws people, flight time of a throw
-const SPEED = { jab: 5, sweep: 4, kick: 3, jump_kick: 3, grab: 2, cheese_throw: 2, uppercut: 1, scrap: 1, instinct: 1, fondue: 0 }
-export const ATTACKS = Object.keys(SPEED), MELEE = ['instinct', 'scrap', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab']
+const SPEED = { jab: 5, sweep: 4, kick: 3, jump_kick: 3, grab: 2, cheese_throw: 2, uppercut: 1, scrap: 1, fondue: 0 }
+export const ATTACKS = Object.keys(SPEED), MELEE = ['scrap', 'jab', 'kick', 'jump_kick', 'uppercut', 'sweep', 'grab']
 export function dice(...key) { // a small seeded random source
   let h = 2166136261; for (const c of key.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 }
@@ -21,7 +21,7 @@ const L = 'h1', R = 'h2', H = 'head', B = 'chest', FLURRY = [
   [[L, H, 1, 2, 0], [L, H, -1, 1, .09], [R, B, -1, 3, .12], [L, H, 1, 4, .19]],
   [[R, B, -1, 2, 0], [L, B, 1, 2, .1], [R, H, -1, 2, .1], [L, H, 1, 1, .08], [R, H, -1, 4, .21]],
   [[L, H, 1, 3, 0], [R, H, -1, 3, .13], [R, B, -1, 4, .22]]]
-const ONE = { scrap: [[R, H, -1, 1, 0]], instinct: [[R, H, -1, 1, 0]], kick: [['f1', B, 1, 1, 0]], jump_kick: [['f1', H, 1, 1, 0]], uppercut: [[L, H, 0, 1, 0]], sweep: [['f1', 'f1', 1, 1, 0]], grab: [[L, B, 0, 3, 0]],
+const ONE = { scrap: [[R, H, -1, 1, 0]], kick: [['f1', B, 1, 1, 0]], jump_kick: [['f1', H, 1, 1, 0]], uppercut: [[L, H, 0, 1, 0]], sweep: [['f1', 'f1', 1, 1, 0]], grab: [[L, B, 0, 3, 0]],
   cheese_throw: [[L, B, 1, 3, 0], [R, H, -1, 3, .1], [L, B, -1, 4, .13]], fondue: [[L, B, 0, 1, 0], [L, B, 1, 1, .13], [L, B, -1, 1, .13], [L, B, 1, 1, .13], [L, B, 0, 5, .16]] }
 
 /** b: the beat, p: the beat before. Gives contacts in order, when each fighter first strikes, and when the beat is over. */

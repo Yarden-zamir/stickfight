@@ -65,7 +65,6 @@ export function createSound(ctx) {
   const snap = (x, f = 2300) => { const v = x * 1.5; hiss(vary(f), 700, .032, { type: 'bandpass', q: .6, v, a: .001 }); hiss(1100, 300, .055, { type: 'lowpass', v: v * .9, a: .001 }) }
   const FLAVOUR = {
     jab(h) { snap(.5 + h * .3, 2600) },
-    instinct(h) { snap(.5 + h * .3, 2000) },
     scrap(h) { snap(.55 + h * .3, 1700); tone(210, 60, .12, { type: 'triangle', v: .35, a: .001 }) },
     kick(h) { snap(.75, 1900); tone(300, 70, .1, { type: 'triangle', v: .5, a: .001 }); hiss(700, 120, .22, { type: 'lowpass', v: .55, a: .002 }) },
     jump_kick(h) { snap(.85, 2300); tone(380, 60, .13, { type: 'triangle', v: .5, a: .001 }); hiss(1600, 200, .24, { v: .4, q: .8, a: .002 }) },
