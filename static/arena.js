@@ -104,8 +104,54 @@ export function arena(mid, get) {
     if (i === 0 || i === 3 || i === 5 || i === 4) for (let k = 0; k < 9; k++) add(mesa((k - 4) * 21 + seeded(k + i) * 8, -46 - seeded(k * 3 + i) * 26, 5 + seeded(k) * 4, 11 + seeded(k + i * 7) * 19, ['#a8572c', 0, 0, '#2f8f6a', '#b38f2a', '#4a1f18'][i]))
     // Cliffs at both ends of the arena: this is the wall that fighters splat into.
     for (const q of [-1, 1]) for (let k = 0; k < 5; k++) { const r = new T3.Mesh(rockGeo, toon(SCENES[i].spot === '#ff7a10' ? '#57302a' : SCENES[i].ground)); r.scale.set(1.5 + seeded(k + i), 1.3 + seeded(k * 2 + i) * 2.4, 1.5); r.position.set(q * (12.4 + seeded(k) * .8), .7, -5 + k * 1.7); r.rotation.set(k, k * 2, 0); r.castShadow = true; add(r) }
-    scene.add(g); return g
+    dressUp(i, g, add, box); scene.add(g); return g
   }
+  // What makes each arena its own place. Everything stands behind the crowd or above it, moves slowly, and never crosses the fight.
+  const alive = []
+  function sign(text, color, w = 9, h = 2.6) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 148; const g = c.getContext('2d'); g.font = 'italic 900 104px ui-sans-serif,system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.strokeStyle = color; g.lineWidth = 16; g.shadowColor = color; g.shadowBlur = 22; g.strokeText(text, 256, 78, 480); g.shadowBlur = 0; g.fillStyle = '#fff'; g.fillText(text, 256, 78, 480)
+    const t = new T3.CanvasTexture(c); t.colorSpace = T3.SRGBColorSpace; return new T3.Mesh(new T3.PlaneGeometry(w, h), new T3.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false }))
+  }
+  function dressUp(i, g, add, box) {
+    const cyl = (a, b, h, c, x, y, z, n = 10) => { const m = new T3.Mesh(new T3.CylinderGeometry(a, b, h, n), c); m.position.set(x, y, z); add(m); return m }, ball = (r, c, x, y, z) => { const m = new T3.Mesh(new T3.SphereGeometry(r, 14, 10), c); m.position.set(x, y, z); add(m); return m }, live = fn => (alive[i] = alive[i] || []).push(fn)
+    if (i === 0) { // Lanterns on sagging ropes, barrels, and a wheel being rolled along the back.
+      const rope = toon('#2a160c'); for (let k = 0; k < 7; k++) { const x = (k - 3) * 5.2, y = 8.4 - Math.abs(k - 3) % 2 * .9, l = new T3.Group(); const lamp = new T3.Mesh(new T3.CylinderGeometry(.42, .55, .95, 8), glow('#ffb347', 2.4)), cap = new T3.Mesh(new T3.ConeGeometry(.62, .4, 8), rope), cord = new T3.Mesh(new T3.CylinderGeometry(.03, .03, 5, 4), rope); lamp.position.y = -2.6; cap.position.y = -1.95; l.add(lamp, cap, cord); l.position.set(x, y + 2.4, -13.5); add(l); live(t => l.rotation.z = Math.sin(t * .9 + k * 1.7) * .09) }
+      for (let k = 0; k < 6; k++) { const x = (k < 3 ? -1 : 1) * (15.5 + (k % 3) * 2.3); cyl(1, .85, 2.3, toon('#7b4522'), x, 1.1, -13.5 - (k % 2), 12); for (const y of [.5, 1.7]) cyl(1.03, 1.03, .16, toon('#2b1a12'), x, y, -13.5 - (k % 2), 12) }
+      const w = wheel(2.4, 1); add(w); live(t => { const x = ((t * 1.6) % 60) - 30; w.position.set(x, 2.3, -17.5); w.rotation.z = -x / 2.4 })
+    }
+    if (i === 1) { // Neon, searchlights and traffic in the sky.
+      const a = sign('FROMAGE', '#ff3d8f', 12, 3.5), b = sign('24H FONDUE', '#29d3ff', 9.5, 2.7); a.position.set(-10.5, 10.4, -19); b.position.set(12, 8.6, -18.5); add(a, b); box(12.8, 4.2, .4, toon('#0e1230'), -10.5, 10.4, -19.5); box(10.2, 3.3, .4, toon('#0e1230'), 12, 8.6, -19); live(t => { a.material.opacity = .86 + .14 * Math.sin(t * 1.3); b.material.opacity = .86 + .14 * Math.sin(t * 1.1 + 2) })
+      for (const q of [-1, 1]) { const beam = new T3.Mesh(new T3.CylinderGeometry(3.2, .25, 46, 14, 1, true).translate(0, 23, 0), new T3.MeshBasicMaterial({ color: hot('#9fc4ff', .5), transparent: true, opacity: .1, depthWrite: false, side: T3.DoubleSide, blending: T3.AdditiveBlending, fog: false })); beam.position.set(q * 24, 0, -40); add(beam); live(t => beam.rotation.set(-.2, 0, q * -.3 + Math.sin(t * .22 + q) * .34)) }
+      for (let k = 0; k < 7; k++) { const c = new T3.Group(), d = k % 2 ? 1 : -1, y = 14 + (k * 2.3) % 9, z = -30 - k * 3, v = 5 + k % 3 * 2; const b1 = new T3.Mesh(new T3.BoxGeometry(1.5, .3, .6), toon('#20264f')), l1 = new T3.Mesh(new T3.SphereGeometry(.2, 6, 5), glow('#fff2b0', 3)), l2 = new T3.Mesh(new T3.SphereGeometry(.17, 6, 5), glow('#ff3d5c', 3)); l1.position.x = d * .8; l2.position.x = -d * .8; c.add(b1, l1, l2); add(c); live(t => c.position.set(d * (((t * v + k * 17) % 90) - 45), y + Math.sin(t + k) * .3, z)) }
+      box(1.1, 3, 1.1, toon('#4a5180'), -19, 1.5, -14); box(3.4, 1.8, 2.4, toon('#4a5180'), 18, .9, -14); cyl(1.6, 1.6, 3, toon('#3c4270'), 22, 5, -15, 14)
+    }
+    if (i === 2) { // Cherry trees, banners in the wind and a gong.
+      for (const q of [-1, 1]) { const x = q * 18.5; cyl(.35, .6, 5.4, toon('#5b3a30'), x, 2.7, -13.8, 7); for (let k = 0; k < 6; k++) { const b = ball(1.5 + seeded(k + 3) * .8, toon(k % 2 ? '#ffb3cc' : '#ff94b8'), x + (seeded(k) - .5) * 4.6, 5.6 + seeded(k + 8) * 2.2, -13.8 + (seeded(k + 5) - .5) * 2.6); live(t => b.position.y += Math.sin(t * .8 + k) * .0016) } }
+      for (const x of [-7.6, 7.6]) { const f = sign('🧀', '#c4281c', 2, 2); cyl(.09, .09, 8, toon('#3a2630'), x, 4, -13.2, 6); const geo = new T3.PlaneGeometry(2.1, 5, 6, 10), b = new T3.Mesh(geo, toon('#c4281c', { side: T3.DoubleSide })); b.position.set(x + 1.15, 5.3, -13.2); add(b); f.position.set(x + 1.15, 5.7, -12.85); add(f); const at = geo.attributes.position, home = at.array.slice(); live(t => { for (let n = 0; n < at.count; n++) at.setZ(n, Math.sin(t * 2 + home[n * 3] * 1.3 + home[n * 3 + 1] * .7) * .2 * (home[n * 3] + 1.05)); at.needsUpdate = true }) }
+      const gong = new T3.Mesh(new T3.CylinderGeometry(1.5, 1.5, .22, 28).rotateX(Math.PI / 2), toon('#e0a526', { emissive: '#6b4300' })); gong.position.set(0, 4.9, -14.4); add(gong); box(.35, 7, .35, toon('#3a2630'), -2.2, 3.5, -14.6); box(.35, 7, .35, toon('#3a2630'), 2.2, 3.5, -14.6); box(5.6, .4, .6, toon('#d6402a'), 0, 7, -14.6); live(() => gong.rotation.x = Math.sin(clock * 9) * .1 * cl(cheer))
+    }
+    if (i === 3) { // Giant mushrooms, a cotton reel and a lit hole in the wall.
+      for (const [x, z, h, c] of [[-17.5, -14, 5.6, '#ff6a5b'], [-14, -15.5, 3.6, '#ffb84d'], [17, -14, 6.4, '#ff6a5b'], [20.5, -15, 4, '#c78bff'], [13.4, -15.8, 3, '#ffb84d']]) { cyl(.5, .75, h, toon('#fff0d8'), x, h / 2, z, 9); const cap = new T3.Mesh(new T3.SphereGeometry(h * .42, 18, 9, 0, TAU, 0, Math.PI / 2), toon(c)); cap.position.set(x, h - .2, z); add(cap); for (let k = 0; k < 5; k++) { const a = k * 1.3 + x, e = .5 + seeded(k + x) * .6; ball(.28 + seeded(k) * .2, glow('#fff7d0', 1.15), x + Math.cos(a) * Math.sin(e) * h * .42, h - .2 + Math.cos(e) * h * .42, z + Math.abs(Math.sin(a)) * Math.sin(e) * h * .42) } live(t => cap.scale.y = 1 + Math.sin(t * 1.1 + x) * .03) }
+      cyl(2, 2, 2.4, toon('#ff5f8f'), -23, 1.9, -17, 20); cyl(2.6, 2.6, .5, toon('#d8a15e'), -23, .45, -17, 20); cyl(2.6, 2.6, .5, toon('#d8a15e'), -23, 3.35, -17, 20); const lit = new T3.Mesh(new T3.CircleGeometry(4.6, 28), glow('#ffd27a', .9)); lit.position.set(0, 2.6, -34.6); add(lit)
+    }
+    if (i === 4) { // A blue planet, drifting rocks and a curious saucer.
+      const e = new T3.Mesh(new T3.SphereGeometry(9, 32, 20), toon('#3f8dff', { emissive: '#0b2a66', fog: false })); e.position.set(34, 27, -95); add(e); for (let k = 0; k < 7; k++) { const c = new T3.Mesh(new T3.SphereGeometry(2 + seeded(k) * 2.4, 12, 8), toon('#6fdc8c', { fog: false })); c.position.set(34 + (seeded(k + 2) - .5) * 12, 27 + (seeded(k + 7) - .5) * 11, -88.5); c.scale.z = .22; add(c) } live(t => e.rotation.y = t * .04)
+      for (let k = 0; k < 12; k++) { const m = new T3.Mesh(rockGeo, toon(k % 3 ? '#8f7a3a' : '#5b5a86')), x = (k - 5.5) * 6.4, y = 11 + seeded(k) * 9, z = -22 - seeded(k + 4) * 14; m.scale.setScalar(.5 + seeded(k + 1) * 1.3); add(m); live(t => { m.position.set(x + Math.sin(t * .09 + k) * 2.2, y + Math.sin(t * .23 + k * 2) * .8, z); m.rotation.set(t * .12 + k, t * .17, 0) }) }
+      const u = new T3.Group(), disc = new T3.Mesh(new T3.SphereGeometry(2.1, 22, 10), toon('#aab6d8')), dome = new T3.Mesh(new T3.SphereGeometry(1, 16, 10), toon('#7ff0ff', { emissive: '#1c8fa0' })); disc.scale.y = .26; dome.position.y = .45; u.add(disc, dome); const spots = [0, 1, 2, 3, 4, 5].map(k => { const l = new T3.Mesh(new T3.SphereGeometry(.17, 6, 5), glow('#ffd23f', 2.6)); l.position.set(Math.cos(k * 1.05) * 1.75, -.12, Math.sin(k * 1.05) * 1.75); u.add(l); return l }); add(u); live(t => { u.position.set(Math.sin(t * .16) * 17, 11.4 + Math.sin(t * .7) * .6, -17); u.rotation.set(Math.sin(t * .7) * .1, t * .8, Math.cos(t * .5) * .12) }); void spots
+    }
+    if (i === 5) { // Lava falls down the cliffs and fondue in the cracks of black rock.
+      const fall = { t: clockU }, mat = new T3.ShaderMaterial({ uniforms: fall, fog: false, vertexShader: VUV, fragmentShader: `varying vec2 vUv;uniform float t;${NOISE}void main(){float f=fbm(vec2(vUv.x*5.,vUv.y*7.+t*1.5));vec3 c=mix(vec3(.75,.1,.01),vec3(1.7,.95,.22),smoothstep(.3,.75,f));gl_FragColor=vec4(c*(1.1+.3*sin(t+vUv.y*4.)),1.);}` })
+      for (const [x, z, w, h] of [[-21, -24, 4.4, 15], [22, -26, 5.4, 18], [-33, -34, 6, 22]]) { const m = new T3.Mesh(new T3.PlaneGeometry(w, h), mat); m.position.set(x, h / 2 - .5, z); add(m); const q = mesa(x, z - 4.6, w * .95, h + 1.4, '#2b1210'); add(q); const pool = new T3.Mesh(new T3.CircleGeometry(w * 1.2, 22), glow('#ff8a1a', 1.7)); pool.rotation.x = -Math.PI / 2; pool.scale.y = .5; pool.position.set(x, .3, z + 1.4); add(pool) }
+      for (let k = 0; k < 9; k++) { const x = (k < 5 ? -1 : 1) * (13.5 + (k % 5) * 2.5), h = 2.5 + seeded(k) * 4; const m = new T3.Mesh(new T3.ConeGeometry(.75 + seeded(k + 2) * .6, h, 5), toon('#1d0e10')); m.position.set(x, h / 2 - .2, -13.6 - seeded(k + 5) * 2.4); m.rotation.set(seeded(k) * .3 - .15, k, seeded(k + 3) * .4 - .2); add(m) }
+    }
+  }
+  // The ring: a dark floor with a lit edge under the lanes, and the fondue that floods in around it during the meltdown.
+  const ringFloor = new T3.Mesh(new T3.PlaneGeometry(TILE * 13.4, LZ * 3.5), new T3.MeshStandardMaterial({ color: '#000', transparent: true, opacity: .2, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 })); ringFloor.rotation.x = -Math.PI / 2; ringFloor.position.y = .01; ringFloor.receiveShadow = true; scene.add(ringFloor)
+  const edge = new T3.MeshBasicMaterial({ color: '#ffd23f', fog: false }), RX = TILE * 6.7, RZ = LZ * 1.75; for (const [w, d, x, z] of [[RX * 2, .13, 0, RZ], [RX * 2, .13, 0, -RZ], [.13, RZ * 2, RX, 0], [.13, RZ * 2, -RX, 0]]) { const m = new T3.Mesh(new T3.BoxGeometry(w, .07, d), edge); m.position.set(x, .035, z); scene.add(m) }
+  for (const x of [-RX, RX]) for (const z of [-RZ, RZ]) { const post = new T3.Mesh(new T3.CylinderGeometry(.17, .24, z > 0 ? .5 : 1.7, 8), toon('#2a1f3a')), lamp = new T3.Mesh(new T3.SphereGeometry(.24, 12, 8), edge); post.position.set(x, z > 0 ? .25 : .85, z); lamp.position.set(x, z > 0 ? .62 : 1.85, z); scene.add(post, lamp) }
+  const floodU = { t: clockU, a: { value: 0 } }, floodShape = new T3.Shape([[-60, -40], [60, -40], [60, 24], [-60, 24]].map(q => new T3.Vector2(...q))); floodShape.holes.push(new T3.Path([[-RX, -RZ], [-RX, RZ], [RX, RZ], [RX, -RZ]].map(q => new T3.Vector2(q[0], -q[1]))))
+  const flood = new T3.Mesh(new T3.ShapeGeometry(floodShape).rotateX(-Math.PI / 2), new T3.ShaderMaterial({ uniforms: floodU, transparent: true, depthWrite: false, fog: false, vertexShader: 'varying vec2 q;void main(){q=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 q;uniform float t,a;${NOISE}
+    void main(){vec2 d=max(abs(q)-vec2(${RX.toFixed(2)},${RZ.toFixed(2)}),0.);float far=length(d),f=fbm(q*.55+vec2(t*.25,-t*.4)),b=smoothstep(.62,.7,fbm(q*1.1-vec2(t*.3,t*.2)));vec3 c=mix(vec3(.95,.36,.02),vec3(1.35,.95,.28),smoothstep(.3,.72,f))+b*.35;float rise=smoothstep(26.*(1.-a)+1.,26.*(1.-a)-3.,26.-far*1.3);gl_FragColor=vec4(c,a*rise*smoothstep(34.,14.,far)*.95);}` })); flood.position.y = .05; flood.visible = false; scene.add(flood); let melt = 0
   // Mice in the stands. They bounce when something lands and throw cheese at anyone who stalls.
   const CROWD = 96, crowd = ['body', 'ear', 'ear'].map((k, i) => { const m = new T3.InstancedMesh(new T3.SphereGeometry(i ? .27 : .5, 10, 8), toon('#fff'), CROWD); m.frustumCulled = false; scene.add(m); return m }), seats = []
   for (let i = 0; i < CROWD; i++) { const row = i % 3, x = (Math.floor(i / 3) - 15.5) * 1.05 + row * .4; seats.push({ x, y: .45 + row * .75, z: -8.4 - row * 1.3, k: seeded(i) }); const c = new T3.Color(['#e8d8c8', '#b7a7c8', '#8f8aa8', '#f0c9a0'][i % 4]); crowd.forEach(m => m.setColorAt(i, c)) }
@@ -183,7 +229,7 @@ export function arena(mid, get) {
     f.tether = new T3.Mesh(new T3.CylinderGeometry(.02, .02, 1, 5), add('#fff', { opacity: .35 })); f.spot = new T3.Mesh(new T3.RingGeometry(.5, .6, 28), add('#fff', { opacity: .6 })); f.spot.rotation.x = -Math.PI / 2; scene.add(f.tether, f.spot)
     Object.assign(f, { q: [...S.idle, 0], v: new Array(CH).fill(0), P: V3(X(s === 'a' ? 4 : 8), 0, 0), yaw: s === 'a' ? 0 : Math.PI, spin: 0, flip: 0, nod: 0, nodV: 0, jolt: V3(), joltV: V3(), feet: [1, 2].map(() => ({ p: V3(), from: V3(), to: V3(), k: 1, w: 0 })), reach: 0, limp: 0, lay: null, muscle: [15, 6], rag: { w: 0, p: null, v: {} }, hp: 100, st: 4, power: 0, sup: 0, glow: 0, fly: false, limit: false, z: 0, x: s === 'a' ? 4 : 8, j: {} })
   }
-  function paint(s, color) { const f = F[s]; if (f.color === color) return; f.color = color; f.skin.color.set(color).lerp(new T3.Color('#ffffff'), .25); f.skin.emissive.set(color).multiplyScalar(.22); f.gi.color.set(color).multiplyScalar(.62); f.gi.emissive.set(color).multiplyScalar(.1); f.tail.forEach(t => t.material.color.set(color)); f.zoneU.c.value.set(color); f.spot.material.color.set(color); stage.style.setProperty('--' + s, color); for (const k of ['d', 'c']) $(k + s).style.setProperty('--c', color) }
+  function paint(s, color) { const f = F[s]; if (f.color === color) return; f.color = color; f.skin.color.set(color).lerp(new T3.Color('#ffffff'), .25); f.skin.emissive.set(color).multiplyScalar(.22); f.gi.color.set(color).multiplyScalar(.62); f.gi.emissive.set(color).multiplyScalar(.1); f.tail.forEach(t => t.material.color.set(color)); f.zoneU.c.value.set(color); f.spot.material.color.set(color); $('player').style.setProperty('--' + s, color); for (const k of ['d', 'c']) $(k + s).style.setProperty('--c', color) }
   // Two fighters may pick nearly the same colour. Then b gets the opposite hue, in the arena only.
   function apart(a, b) { const x = {}, y = {}, c = new T3.Color(b); new T3.Color(a).getHSL(x); c.getHSL(y); const d = Math.abs(x.h - y.h); return Math.min(d, 1 - d) < .14 ? '#' + c.setHSL((x.h + .5) % 1, Math.max(.75, y.s), cl(y.l, .5, .65)).getHexString() : b }
   const DEG = Math.PI / 180
@@ -302,7 +348,7 @@ export function arena(mid, get) {
   get('/api/rules').then(r => { for (const k in r.moves) { tips[k] = r.moves[k].text; costs[k] = r.moves[k].cost } if (M && M.rounds[ri] && phase !== 'wait') decks(M.rounds[ri]) }).catch(() => { })
   const after = (sec, fn) => timers.push({ l: sec, fn }), cue = (k, at, fn) => { if (!cued[k] && t >= at) { cued[k] = 1; fn() } }
   function pop(s, p, cls = '', color = '#fff', size = 34, life = 1) { const el = document.createElement('div'); el.className = 'pop ' + cls; el.textContent = s; el.style.color = color; $('pops').append(el); if (pops.length > 22) pops.shift().el.remove(); pops.push({ el, p: p.clone(), l: life, life, size, rot: rnd(5, -5), rise: rnd(1.5, .8) }) }
-  function clear() { pops.forEach(p => p.el.remove()); pops = []; timers = []; tale = []; pp.forEach(p => p.l = 0); rk.forEach(r => r.l = 0);[...rings.list, ...orbs.list, ...F.a.ghosts, ...F.b.ghosts].forEach(r => { r.l = 0; r.m.visible = false }); craters.list.forEach(c => c.m.visible = false); shake = flash = inv = punch = lines = stop = 0 }
+  function clear() { pops.forEach(p => p.el.remove()); pops = []; $('count').className = ''; melt = 0; timers = []; tale = []; pp.forEach(p => p.l = 0); rk.forEach(r => r.l = 0);[...rings.list, ...orbs.list, ...F.a.ghosts, ...F.b.ghosts].forEach(r => { r.l = 0; r.m.visible = false }); craters.list.forEach(c => c.m.visible = false); shake = flash = inv = punch = lines = stop = 0 }
   const put = (id, h) => { const el = $(id); if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h } }, line = (a, b = '') => put('msg', a ? `<b>${esc(a)}</b>${b ? `<span>${esc(b)}</span>` : ''}` : '')
 
   async function poll() {
@@ -310,12 +356,13 @@ export function arena(mid, get) {
       M = await get(`/api/match/${mid}/replay`)
       for (const s of SIDES) if (M[s]) { F[s].name = M[s].name; paint(s, s === 'b' ? apart(M.a.color, M.b.color) : M.a.color); $('n' + s).textContent = M[s].name }
       document.title = M.b ? `${M.a.name} vs ${M.b.name} | The Big Cheese` : 'The Big Cheese'
-      const tabs = M.rounds.length + M.status; if ($('jump').dataset.k !== tabs) $('jump').dataset.k = tabs, $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}">R${i + 1}</button>`).join('') + (M.status === 'done' ? '<button data-i="end" aria-label="Finale">🧀</button>' : ''); mark()
+      const tabs = M.rounds.length + M.status; if ($('jump').dataset.k !== tabs) $('jump').dataset.k = tabs, $('jump').innerHTML = M.rounds.map((r, i) => `<button data-i="${i}" aria-label="Round ${i + 1}">${i + 1}</button>`).join('') + (M.status === 'done' ? '<button data-i="end" aria-label="Finale">🧀</button>' : ''); mark()
       if (phase === 'wait') { if (M.rounds.length > ri) begin(ri); else if (M.status === 'done') ending() }
     } catch (e) { if (e.message === '404') { phase = 'missing'; return } }
     if (!M || M.status !== 'done') setTimeout(poll, 1500)
   }
-  const mark = () => document.querySelectorAll('#jump button').forEach(b => b.classList.toggle('on', phase === 'end' ? b.dataset.i === 'end' : phase !== 'wait' && +b.dataset.i === ri))
+  const done = {}
+  const mark = () => document.querySelectorAll('#jump button').forEach(b => { const q = M.rounds[+b.dataset.i], known = q && done[b.dataset.i]; b.classList.toggle('wa', !!known && q.winner === 'a'); b.classList.toggle('wb', !!known && q.winner === 'b'); b.classList.toggle('ko', !!known && q.ko); if (known) b.title = q.winner ? `${F[q.winner].name} won${q.ko ? ' by knockout' : ' on health'}` : 'Draw'; b.classList.toggle('on', phase === 'end' ? b.dataset.i === 'end' : phase !== 'wait' && +b.dataset.i === ri) })
   function reset(s, x) { const f = F[s]; Object.assign(f, { ev: null, stunned: false, limit: false, x, z: 0, fly: false, air: false, spin: 0, flip: 0, nod: 0, nodV: 0, reach: 0, sup: 0, limp: 0, lay: null, rag: { w: 0, p: null, v: {} }, yaw: s === 'a' ? 0 : Math.PI }); f.P.set(X(x), 0, 0); f.jolt.set(0, 0, 0); f.joltV.set(0, 0, 0); f.q = [...S.idle, 0]; f.v.fill(0); f.feet.forEach(q => { q.w = 0; q.k = 1 }) }
   function begin(i) {
     ri = i; bi = -1; t = 0; skip = held = false; phase = 'intro'; slow = 1; cued = {}; bubbles = []; clear(); setScene(i % 6); big.visible = dragon.visible = rays.visible = false; const r = M.rounds[i]
@@ -343,13 +390,21 @@ export function arena(mid, get) {
   const ATT = e => ['hit', 'blocked', 'parried', 'dodged', 'stuffed', 'whiff'].includes(e.result), melee = e => MELEE.includes(e.move), touch = e => melee(e) && TOUCH.includes(e.result)
   function next() {
     const r = M.rounds[ri]; bi++; t = 0; skip = held = false; hitDone = false; slow = 1; cued = {}; tale = []
-    if (bi >= r.beats.length) { phase = 'outro'; dur = 1; mark1('a'); mark1('b'); best(r); for (const s of SIDES) { const f = F[s]; f.ev = null; f.spin = f.flip = 0 } sound.play(r.winner ? 'cheer' : 'gong'); if (r.winner) for (let i = 0; i < r.prize + r.bonus; i++) after(.3 + i * .16, () => { sound.play('wedge'); burst(V3(F[r.winner].P.x, 5, 0), 16, [GOLD, '#ff9f1c'], 5) }); return }
-    if (nets) { for (const s of SIDES) { F[s].ev = null; F[s].spin = F[s].flip = 0 } return ways() } fight()
+    if (bi >= r.beats.length) { phase = 'outro'; dur = 1; mark1('a'); mark1('b'); best(r); done[ri] = 1; mark(); for (const s of SIDES) { const f = F[s]; f.ev = null; f.spin = f.flip = 0 } sound.heat(0); if (r.ko) sound.play('cheer'); else { sound.music(0); sound.play('decision'); after(1.55, () => { sound.play(r.winner ? 'cheer' : 'gong') }) } if (r.winner) for (let i = 0; i < r.prize + r.bonus; i++) after((r.ko ? .3 : 1.7) + i * .16, () => { sound.play('wedge'); burst(V3(F[r.winner].P.x, 5, 0), 16, [GOLD, '#ff9f1c'], 5) }); return }
+    if (nets) { for (const s of SIDES) { F[s].ev = null; F[s].spin = F[s].flip = 0 } ways(); tripEnd = Math.max(tripEnd, countdown()); return } fight()
   }
   /** Where the spark waits: the card of the last beat that was not lost to a stun, and whether that move worked. */
   function waits(s, n = bi) { const b = M.rounds[ri].beats, o = other(s); for (let k = n - 1; k >= 0; k--) { const e = b[k][s]; if (e.move === 'stunned') continue; const p = b[n]?.[s].path?.[0]; return [e.card, p?.card === e.card && e.card != null ? p.exit !== 'miss' : true] } return [null, true] }
   const could = (s, n) => { const [from, worked] = waits(s, n), net = nets[s][0], can = M.rounds[ri].beats[n][s].could, near = net.reach(from, worked, can), deck = M.rounds[ri].decks[s]; return { from, near, text: (can || [...near.cards]).map(i => i == null ? 'Instinct' : title(deck[i].move)).filter((x, i, a) => a.indexOf(x) === i).join(' or ') || 'Instinct' } }
   let trip = {}, tripEnd = 0
+  const heat = () => phase === 'beat' || phase === 'route' ? M.rounds[ri].beats[bi]?.heat || 1 : 1
+  /** The finale of a round: the last four beats count down on screen, overtime has its own banner. */
+  function countdown() {
+    const n = bi + 1, h = heat(); if (h <= 1) { sound.heat(0); return 0 } const over = n > 16, left = 17 - n, first = n === 13 || n === 17
+    $('count').innerHTML = over ? `<small>${first ? 'Nobody fell' : 'Still standing'}</small><b class="ot">OVERTIME</b><i>damage ×${h}</i>` : `<small>${first ? 'MELTDOWN' : left === 1 ? 'Last beat' : 'Finish it'}</small><b>${left}</b><i>damage ×${h}</i>`
+    $('count').className = ''; void $('count').offsetWidth; $('count').className = first ? 'go long' : 'go'; sound.heat(over ? 4 : 5 - left); if (first) sound.play(over ? 'overtime' : 'alarm'); else sound.play('count', over ? 4 : 4 - left); cheer = Math.max(cheer, .9); if (!calm) { shake = Math.max(shake, first ? .4 : .18); punch = Math.max(punch, .4) }
+    return first ? 1.7 : .85
+  }
   function ways() { // The sparks run through the pipes before the blow: gates first, then the move.
     phase = 'route'; t = 0; tripEnd = Math.max(0, ...SIDES.map(s => F[s].lay != null && !F[s].stunned && F[s].hp > 0 ? .78 - F[s].lay : 0)); const b = M.rounds[ri].beats[bi]
     for (const s of SIDES) { const e = b[s], c = could(s, bi); if (e.move === 'stunned') { trip[s] = null; say(s, 'Stunned: loses this beat'); nets[s].forEach(n => { n.paint({ now: c.from }); n.go(c.from == null ? n.home : n.mid(c.from)) }); continue } say(s, 'Next: ' + c.text); trip[s] = { done: 0, lit: new Map, pipes: new Set, near: c.near, get r() { return nets[s].map(n => n.route(e.path || [], c.from)) } }; const legs = trip[s].r[0]; let at = legs.some(q => q.exit != null && !q.why) ? .14 : .05; trip[s].at = legs.map((q, i) => i ? at += HOP : at); trip[s].go = trip[s].at.slice()
@@ -371,13 +426,22 @@ export function arena(mid, get) {
   }
   function fight() {
     const r = M.rounds[ri]; t = 0; hitDone = false; cued = {}; tale = []; phase = 'beat'
+    watched[ri] = Math.max(watched[ri] ?? -1, bi - 1)
     if (nets) for (const s of SIDES) { const e = r.beats[bi][s]; if (e.move === 'instinct' || e.move === 'stunned') $('c' + s).querySelector('.play').innerHTML = `<div class="cd k-${e.move === 'stunned' ? 'guard' : 'move'} show none"><header><b>${title(e.move)}</b></header>${art(e.move === 'stunned' ? 'kneel' : e.move)}<div class="if"><span class="any">${e.move === 'stunned' ? 'loses this beat' : 'no move on the route'}</span></div></div>`; say(s, e.move === 'stunned' ? 'Stunned' : 'Plays ' + title(e.move)) }
     const b = r.beats[bi]; for (const s of SIDES) { const f = F[s]; f.was = f.stunned; f.ev = b[s]; f.spin = f.flip = 0; mark1(s, b[s]) } plan()
-    const loud = SIDES.some(s => b[s].dmg || b[s].boo || ATT(b[s])); dur = SIDES.some(s => b[s].move === 'fondue') ? 2.7 : SIDES.some(s => b[s].dmg >= 18) ? 1.7 : loud ? 1.35 : 1.1
+    const loud = SIDES.some(s => b[s].dmg || b[s].boo || ATT(b[s])); dur = SIDES.some(s => b[s].move === 'fondue') ? 2.7 : SIDES.some(s => b[s].dmg >= 18) ? 1.7 : SIDES.some(s => b[s].dmg || b[s].boo) ? 1.35 : loud ? 1.12 : .92
     shot = SIDES.some(s => b[s].move === 'fondue') ? 9 : Math.floor(seeded(ri * 31 + bi) * 5); if (SIDES.some(s => b[s].via === 'then')) sound.play('chain')
     if (r.ko && bi === r.beats.length - 1) { slow = .5; dur = Math.max(dur, 1.9) }
   }
   /** Round result on screen: the card that did the most damage for each side. */
+  /** The beats of this round. Only beats you have watched show what happened, so nothing is given away. */
+  const watched = {}
+  function track() {
+    const r = M.rounds[ri], n = Math.max(16, r.beats.length > 16 && (watched[ri] ?? -1) >= 15 ? 20 : 16), seen = watched[ri] ?? -1, key = [ri, n, seen, bi, phase === 'outro', phase === 'intro'].join(); if ($('track').dataset.k === key) return; $('track').dataset.k = key
+    $('track').style.setProperty('--n', n); $('track').innerHTML = Array.from({ length: n }, (_, i) => {
+      const b = r.beats[i], known = b && i <= seen, bar = s => known && b[s].dmg ? `<i class="${s}" style="height:${Math.min(46, 9 + b[s].dmg * .8)}%"></i>` : known && b[other(s)].boo ? `<i class="${s} crowd" style="height:${Math.min(46, 9 + b[other(s)].boo * .8)}%"></i>` : '', ko = known && r.ko && i === r.beats.length - 1, tip = known ? `Beat ${i + 1}: ${SIDES.map(s => `${F[s].name} ${title(b[s].move)}${b[s].dmg ? ' −' + b[s].dmg : ''}${b[s].boo ? ' (booed −' + b[s].boo + ')' : ''}`).join(' · ')}` : `Beat ${i + 1}`
+      return `<button data-b="${i}" class="${i === bi && phase !== 'intro' && phase !== 'outro' ? 'now' : ''} ${known ? 'seen' : ''} ${i > 11 ? 'melt' : ''} ${i > 15 ? 'extra' : ''}" ${seen >= r.beats.length - 1 && !b ? 'disabled' : ''} title="${esc(tip)}" aria-label="${esc(tip)}">${bar('a')}${bar('b')}${ko ? '<em>K.O.</em>' : ''}<u>${i + 1}</u></button>` }).join('')
+  }
   function best(r) {
     if (nets) for (const s of SIDES) { say(s, 'Round result'); nets[s].forEach(n => n.paint()) }
     for (const s of SIDES) {
@@ -429,7 +493,7 @@ export function arena(mid, get) {
     kick.forEach((v, i) => f.v[i] += v * k * rnd(1.15, .85))
   }
   function impact() {
-    const r = M.rounds[ri], b = r.beats[bi]; hitDone = true; tale = story(b)
+    const r = M.rounds[ri], b = r.beats[bi]; hitDone = true; watched[ri] = Math.max(watched[ri] ?? -1, bi); $('count').className = ''; tale = story(b)
     for (const s of SIDES) {
       const o = other(s), e = b[s], me = F[s], op = F[o], col = me.color, res = e.result, p = chest(op).lerp(world(me, e.move === 'kick' || e.move === 'jump_kick' || e.move === 'sweep' ? 'f1' : 'h1'), touch(e) ? .4 : 0), top = V3(op.P.x, op.P.y + 4, op.P.z), mine = y => V3(me.P.x, me.P.y + y, me.P.z)
       if (res === 'hit') { const strong = e.dmg >= 18, ki = e.move === 'fondue' || e.move === 'cheese_throw'; slam(p, strong ? 1 : .2, ki ? GOLD : col); react(op, me, e.move, cl(e.dmg / 40)); pop('-' + e.dmg, top, 'dmg', '#fff', 36 + Math.min(40, e.dmg)); if (e.flank) pop('FLANKED', V3(op.P.x, op.P.y + 5, op.P.z), 'word', '#9ff', 34); if (e.dive) pop('DIVE!', V3(op.P.x, op.P.y + 5.6, op.P.z), 'word', '#9ff', 34); if (strong && (s === 'a' || !(b.a.result === 'hit' && b.a.dmg >= 18))) pop(WORDS[(bi + ri + e.dmg) % 8], V3(op.P.x, op.P.y + 5.1, op.P.z), 'word', GOLD, 58, 1.3) }
@@ -441,7 +505,7 @@ export function arena(mid, get) {
       else if (res === 'whiff') { pop('miss', mine(3.6), '', '#ffffffb0', 22); if (e.move !== 'fondue') sound.play('swing') }
       else if (res === 'healed') { pop('+' + (e.hp - me.hp), mine(4), 'dmg', '#7cf25a', 46); burst(mine(1.6), 50, ['#7cf25a', GOLD], 4, { grav: 5, life: 1.2 }); ring(mine(0), '#7cf25a', 3, { flat: true }); sound.play('eat') }
       else if (res === 'interrupted') pop('SNACK RUINED', mine(4.6), '', '#ff4d6d', 28)
-      if (e.boo) { pop('BOO! -' + e.boo, mine(4.9), 'word', GOLD, 44, 1.2); burst(mine(2.6), 26, [GOLD, '#ff9f1c', '#e8a90c'], 7); me.nodV += 10; me.joltV.z += 4; shake = Math.max(shake, .2); cheer = 1; sound.play('boo') }
+      if (e.boo) { pop('BOO! -' + e.boo, mine(4.9), 'word', GOLD, 44, 1.2); burst(mine(2.6), 26, [GOLD, '#ff9f1c', '#e8a90c'], 7); me.nodV += 10; me.joltV.z += 4; shake = Math.max(shake, .2); cheer = 1; sound.play('boo'); if (e.hp <= 0) { pop('BURIED IN CHEESE', mine(3), 'word', '#fff2a0', 46, 1.8); for (let k = 0; k < 5; k++) after(k * .07, () => { burst(mine(3.4 - k * .5), 34, [GOLD, '#ff9f1c', '#e8a90c'], 6); debris(mine(1), 7, 6) }) } }
       if (e.splat) after(.3, () => { const q = V3(X(e.x) - me.face * .9, 1.6, me.P.z); pop('WALL SPLAT', V3(X(e.x), 5.4, me.P.z), 'word', '#ff4d6d', 42, 1.1); burst(q, 60, [GOLD, '#fff'], 12); debris(q, 34, 10); ring(q, '#fff', 4.5); me.joltV.x += me.face * 7; me.nodV += 12; shake = Math.max(shake, .8); sound.play('wall') })
       if ((e.move === 'charge' || e.move === 'rest') && !b[o].dmg) { pop(me.rich ? 'POWER +1' : 'POWER UP', mine(4.6), 'word', col, 36); ring(mine(0), col, 4.5, { flat: true, life: .7 }); orb(mine(1.6), col, 2.4, .35); burst(mine(.3), 40, [col, '#fff'], 7, { grav: 6, life: 1 }); shake = Math.max(shake, .22) }
       if (e.move === 'fly') { ring(V3(me.P.x, 0, me.P.z), '#fff', 4, { flat: true }); debris(V3(me.P.x, .1, me.P.z), 8, 5) }
@@ -459,10 +523,11 @@ export function arena(mid, get) {
   /** Back on the feet: lie, sit up, one knee, stand. Runs on its own clock, so it carries over from beat to beat. */
   const getUp = f => f.lay < .22 ? [S.down, 13, 0] : f.lay < .5 ? [S.situp, 9, 14] : f.lay < .8 ? [S.kneel, 9.5, -10] : [S.crouch, 11, 0]
   function falling(f, o, s, dt) {
-    const e = f.ev, beaten = phase === 'beat' && e && t >= HIT && hurtBy(o), over = beaten && (thrown(o) || f.stunned || f.hp <= 0) && !(o.ev.move === 'fondue' && t < .84), air = beaten && thrown(o)
+    const e = f.ev, beaten = phase === 'beat' && e && t >= HIT && hurtBy(o), buried = phase === 'beat' && e?.boo && t >= HIT && f.hp <= 0, over = buried || beaten && (thrown(o) || f.stunned || f.hp <= 0) && !(o.ev.move === 'fondue' && t < .84), air = beaten && thrown(o)
     if (phase === 'beat' && e && t < HIT && t > .02 && e.move !== 'stunned') f.lay = null
     if (over && f.lay == null && t > (air ? HIT + .5 * FALL : o.ev.move === 'fondue' ? .88 : HIT + .2)) { f.lay = 0; if (!paused) { sound.play('thud'); shake = Math.max(shake, calm ? 0 : f.hp <= 0 ? .5 : .22); ring(V3(f.P.x, 0, f.P.z), '#fff', f.hp <= 0 ? 5 : 2.6, { flat: true, life: .45 }); for (let i = 0; i < 16; i++) { const a = rnd(TAU); spark(V3(f.P.x + Math.cos(a) * .5, .12, f.P.z + Math.sin(a) * .5), V3(Math.cos(a) * rnd(5, 2), rnd(1.4, .3), Math.sin(a) * rnd(4, 1)), '#b9a88f', rnd(.9, .4), rnd(.8, .4), 0, 3) } } }
-    if (f.lay != null && f.hp > 0 && !f.stunned) { const was = f.lay; f.lay += dt; if (was < .22 && f.lay >= .22) sound.play('rise'); if (f.lay > .98) f.lay = null }
+    if (f.lay != null && !f.stunned && (f.hp > 0 || phase === 'outro' && M.rounds[ri].winner === s && t > .7)) { // the winner of a double knockout gets up again
+      const was = f.lay; f.lay += dt; if (was < .22 && f.lay >= .22) sound.play('rise'); if (f.lay > .98) f.lay = null }
     f.limp = f.lay != null ? f.lay < .22 ? 1 : 0 : over ? 1 : beaten && t < .66 ? .5 : phase === 'beat' && e?.boo && t >= HIT && t < .6 ? .4 : 0
     f.muscle = f.hp <= 0 ? f.lay == null ? [11, 4] : [5, 1.6] : f.lay != null ? [9, 4] : air ? [15, 6] : over ? [12, 6] : [24, 12]
   }
@@ -489,12 +554,12 @@ export function arena(mid, get) {
     if (phase === 'intro') return [t < 2.7 ? S.face : base, 9, 0]
     if (f.lay != null) return getUp(f)
     if (phase === 'route') return [f.stunned ? S.down : base, 10, 0]
-    if (phase === 'outro') { const r = M.rounds[ri], w = r.winner; return !w ? [base, 9, 0] : w === s ? [S.win, 9, 0] : [r.ko ? S.down : S.sad, 8, 0] }
+    if (phase === 'outro') { const r = M.rounds[ri], w = r.winner; if (!r.ko && t < 1.5) return [base, 9, 0]; return !w ? [base, 9, 0] : w === s ? [S.win, 9, 0] : [r.ko ? S.down : S.sad, 8, 0] }
     if (phase !== 'beat' || !f.ev) return [base, 10, 0]
     const e = f.ev, m = e.move, tw = TWIST[m] || [0, 0], hit = t >= HIT && hurtBy(o)
     if (m === 'stunned' && !hit) return [base, 10, 0]
     if (hit) { const down = f.stunned || f.hp <= 0; if (o.ev.move === 'fondue' && t < .84) return [S.burn, 14, Math.sin(clock * 50) * 8]; if (thrown(o)) return [S.fly, 15, 20]; if (down) return t < .5 ? [S.hurt, 16, 0] : [S.down, 12, 0]; return t < .64 ? [['kick', 'grab', 'sweep'].includes(o.ev.move) ? S.gut : S.hurt, 10, 15] : [base, 10, 0] }
-    if (e.boo && t >= HIT && t < .66) return [S.gut, 12, 20]
+    if (e.boo && t >= HIT && (t < .66 || f.hp <= 0)) return [f.hp <= 0 && t > .56 ? S.down : S.gut, 12, 20]
     if (e.dive && t < HIT - .08) return [t < .16 ? S.hover : S.jump_kick0, 18, 0]
     if (m === 'fly') return t < .16 ? [S.fly0, 24, 0] : t < .5 ? [S.rise, 16, 0] : [S.hover, 9, 0]
     if (m === 'sidestep') return t < .4 ? [S.sidestep, 18, 0] : [base, 11, 0]
@@ -567,7 +632,7 @@ export function arena(mid, get) {
         }
       }
     }
-    dark = lerp(dark, storm, cl(dt * 9)); skyU.dark.value = dark; sun.intensity = 2.6 - dark * 1.7; hemi.intensity = 1.5 - dark * .8
+    dark = lerp(dark, storm, cl(dt * 9)); dark = Math.max(dark, melt * .42); skyU.dark.value = dark; sun.intensity = 2.6 - dark * 1.7; hemi.intensity = 1.5 - dark * .8
   }
   function finale(dt) {
     const w = M.winner, land = 1.5; big.visible = dragon.visible = rays.visible = true; rays.material.uniforms.a.value = .5 * ease((t - land) / .8); dark = lerp(dark, .75, cl(dt * 3)); skyU.dark.value = dark; hideBeams()
@@ -595,6 +660,7 @@ export function arena(mid, get) {
     wantP.set(wantL.x + Math.sin(ang) * dist, high + (phase === 'beat' || phase === 'route' ? up * .35 : 0), wantL.z + Math.cos(ang) * dist); go(dt, k)
   }
   function go(dt, k) { const q = cl(1 - Math.exp(-k * dt)); camP.lerp(wantP, q); camL.lerp(wantL, cl(1 - Math.exp(-k * 1.5 * dt))); camera.position.copy(camP); camera.fov = 38 - punch * 5; camera.updateProjectionMatrix(); if (shake > .01) camera.position.add(V3(rnd(shake, -shake) * .5, rnd(shake, -shake) * .4, 0)); camera.lookAt(camL); if (shake > .01) camera.rotation.z += rnd(shake, -shake) * .025; camera.updateMatrixWorld() }
+  const PETAL = [[GOLD, .05], ['#8fd0ff', .06], ['#ff9ec2', .5], ['#eaff9a', .3], ['#cfd6ff', .08], ['#ff8a1a', .4]]
   const worldI = () => M && phase !== 'end' ? ri % 6 : phase === 'end' ? 5 : 0
   const M4 = new T3.Matrix4(), Q4 = new T3.Quaternion(), E4 = new T3.Euler()
   function simulate(dt) { // Particles, rocks, rings and the crowd.
@@ -606,18 +672,27 @@ export function arena(mid, get) {
     for (const s of SIDES) for (const g of F[s].ghosts) { g.m.visible = g.l > 0; if (g.l > 0) { g.l -= dt; g.m.material.opacity = cl(g.l / g.life) * .7 } }
     seats.forEach((q, i) => { const y = q.y + Math.abs(Math.sin(clock * (5 + q.k * 4) + q.k * 9)) * (.06 + cl(cheer, 0, 1.4) * .5);[[0, 0], [-.32, .42], [.32, .42]].forEach(([dx, dy], k) => crowd[k].setMatrixAt(i, M4.makeTranslation(q.x + dx, y + dy, q.z))) }); crowd.forEach(m => m.instanceMatrix.needsUpdate = true)
     if (worldI() === 5 && !calm && Math.random() < dt * 24) spark(V3(rnd(3, -3), 30, -76), V3(rnd(5, -5), rnd(15, 7), 0), '#ff8a1a', 2.6, 2.4, -9, .2)
+    const w = worldI(); alive[w]?.forEach(fn => fn(clock)); edge.color.copy(hot(melt > .3 ? '#ff5a1a' : [GOLD, '#3fd0ff', '#ff5a4d', '#7dffa6', '#b9a4ff', '#ff8a1a'][w], 1.25 + melt * (1.2 + Math.sin(clock * 6) * .5)))
+    if (!calm) { // One kind of weather per arena: dust, drizzle of light, petals, fireflies, moon dust, embers.
+      if (w === 0 && Math.random() < dt * 7) spark(V3(rnd(12, -12), rnd(6, 1), rnd(2, -8)), V3(rnd(.4, -.4), rnd(.3, -.1), 0), '#ffce8a', .1, 4, 0, .2)
+      if (w === 2 && Math.random() < dt * 11) spark(V3(rnd(20, -16), 9, rnd(4, -13)), V3(-rnd(1.8, .8), -rnd(1.5, .8), rnd(.5, -.5)), '#ff9ec2', .2, 7, 0, 0)
+      if (w === 3 && Math.random() < dt * 6) spark(V3(rnd(16, -16), rnd(5, .6), rnd(1, -13)), V3(rnd(.7, -.7), rnd(.6, -.3), 0), '#eaff9a', .26, 3.6, 0, .1)
+      if (w === 4 && Math.random() < dt * .35) spark(V3(rnd(40, 0), 34, -85), V3(-34, -11, 0), '#ffffff', 2, 1.5, 0, 0)
+    }
+    melt = lerp(melt, heat() > 1 ? 1 : 0, cl(dt * 1.1)); floodU.a.value = melt; flood.visible = melt > .02; if (melt > .4 && !calm && Math.random() < dt * 26) { const side = Math.random() < .5 ? -1 : 1; spark(V3(side * rnd(13, RX + .3), .1, rnd(4, -5)), V3(0, rnd(4.5, 2), 0), '#ffb02e', .34, 1.3, -3, .3) }
     if (worldI() === 5 && !calm && Math.random() < dt * 14) spark(V3(rnd(14, -14), 0, rnd(4, -7)), V3(rnd(.6, -.6), rnd(2, .8), 0), '#ff7a1a', .16, 3, 0, 0)
   }
 
   function hud() {
     $('nx').classList.toggle('go', held); const fighting = phase === 'beat' || phase === 'route', show = phase === 'intro' || fighting || phase === 'outro', r = M?.rounds[ri]; $('hud').hidden = !show; $('msg').classList.toggle('low', phase === 'end' || phase === 'outro'); $('msg').classList.toggle('top', phase === 'intro' && t < 2.7); $('ca').hidden = $('cb').hidden = !fighting && !(phase === 'outro' && stage.clientWidth > 700); put('cap', fighting ? tale.map(x => `<p>${x}</p>`).join('') : '')
-    if (show) {
+    $('track').hidden = !show; if (show) {
+      track()
       const prior = ri ? M.rounds[ri - 1].cheese : { a: 0, b: 0 }, c = phase === 'outro' ? r.cheese : prior
       for (const s of SIDES) { const f = F[s]; $('hp' + s).style.width = f.hp + '%'; $('hq' + s).style.width = f.hp + '%'; $('v' + s).textContent = f.hp; $('ki' + s).style.setProperty('--n', f.st * 10 + '%'); const pw = $('pw' + s); pw.textContent = f.rich ? `STAMINA ${f.st} · POWER ${(f.power + 1) * 1000}` : ''; pw.classList.toggle('max', f.limit || f.power >= 7); const w = $('w' + s), n = String(c[s]); if (w.dataset.n !== n) { w.dataset.n = n; w.textContent = n < 1 ? '' : n <= 6 ? '🧀'.repeat(n) : `🧀×${n}`; w.setAttribute('aria-label', `${n} wedges`) }
         const l = $('m' + s), name = phase === 'beat' && f.ev ? NAMES[f.ev.move] ?? '' : ''; if (l.textContent !== name) l.textContent = name; if (name) place(l, V3(f.P.x, f.P.y - .35, f.P.z + .5), -50); const b = bubbles.find(q => q.s === s), u = $('u' + s), on = phase === 'intro' && b && (s === 'a' ? t < 1.35 : t >= 1.35 && t < 2.7); u.hidden = !on; if (on) { if (u.textContent !== b.text) u.textContent = b.text; place(u, V3(f.P.x + f.face * 1.6, 3.5, 0), -50) } }
       const la = $('ma'), lb = $('mb'); if (la.textContent && lb.textContent) { const p = la.getBoundingClientRect(), q = lb.getBoundingClientRect(), left = p.left <= q.left, over = (left ? p.right - q.left : q.right - p.left) + 10; if (over > 0 && Math.abs(p.top - q.top) < p.height) { la.style.transform = `translateX(${(left ? -over : over) / 2}px) ` + la.style.transform; lb.style.transform = `translateX(${(left ? over : -over) / 2}px) ` + lb.style.transform } }
-      $('rn').textContent = 'ROUND ' + r.round; $('bt').textContent = fighting ? `beat ${bi + 1} / 16` : SCENES[ri % 6].name; $('pr').textContent = `${r.prize} wedge${r.prize > 1 ? 's' : ''} at stake`
-      if (phase === 'intro') { const s = t < 1.35 ? 'a' : 'b'; line(t < 2.7 ? F[s].name : 'FIGHT!'); put('deal', t < 2.7 ? r.decks[s].map((c, i) => [c, i]).filter(([c]) => c.round === r.round).map(([c, i]) => card(c, i, 'dealt')).join('') || '<p>passes: no new cards</p>' : ''); $('deal').dataset.s = s } else if (phase === 'outro') { const n = r.prize + r.bonus; line(r.winner ? `${F[r.winner].name} takes the round` : 'Draw', r.winner ? `+${n} cheese wedge${n > 1 ? 's' : ''}${r.bonus ? ' (K.O. bonus)' : ''}` : ri === 5 ? 'Nobody gets the wedges' : 'Wedges carry over') }
+      $('rn').textContent = 'ROUND ' + r.round; stage.classList.toggle('hot', heat() > 1); $('bt').textContent = fighting ? bi > 15 ? `overtime ${bi - 15} / 4 · ×${heat()}` : heat() > 1 ? `beat ${bi + 1} / 16 · ×${heat()}` : `beat ${bi + 1} / 16` : SCENES[ri % 6].name; $('pr').textContent = `${r.prize} wedge${r.prize > 1 ? 's' : ''} at stake`
+      if (phase === 'intro') { const s = t < 1.35 ? 'a' : 'b'; line(t < 2.7 ? F[s].name : 'FIGHT!'); put('deal', t < 2.7 ? r.decks[s].map((c, i) => [c, i]).filter(([c]) => c.round === r.round).map(([c, i]) => card(c, i, 'dealt')).join('') || '<p>passes: no new cards</p>' : ''); $('deal').dataset.s = s } else if (phase === 'outro') { const n = r.prize + r.bonus; if (!r.ko && t < 1.5) line('TIME!', `${r.hp[0]} HP against ${r.hp[1]} HP`); else line(r.winner ? `${F[r.winner].name} takes the round` : 'Draw', r.winner ? `${r.ko ? '' : `${Math.max(...r.hp)} to ${Math.min(...r.hp)} HP · `}+${n} cheese wedge${n > 1 ? 's' : ''}${r.bonus ? ' (K.O. bonus)' : ''}` : ri === 5 ? 'Nobody gets the wedges' : 'Wedges carry over') }
     } else if (phase === 'missing') line('No such fight', 'This match does not exist.'); else if (!M) { if (renderer) line('Loading', 'Warming up the fondue') }
     else if (phase === 'wait') M.b ? line(`Round ${M.round}: decks are cooking`, SIDES.map(s => `${M[s].name}: ${M[s].ready ? 'locked in' : 'choosing cards'}`).join(' · ')) : line('Waiting for a rival', `${M.a.name} is warming up`)
     if (phase !== 'intro') put('deal', ''); if (!show) for (const s of SIDES) { $('u' + s).hidden = true; $('m' + s).textContent = '' }
@@ -631,12 +706,12 @@ export function arena(mid, get) {
   const pv = V3(); function place(el, p, off) { pv.copy(p).project(camera); const w = stage.clientWidth, h = stage.clientHeight, half = el.offsetWidth / 2 + 4; el.style.transform = `translate(${cl((pv.x * .5 + .5) * w, half, Math.max(half, w - half))}px,${cl((-pv.y * .5 + .5) * h, h * .2, h - 34 - ($('cap').offsetHeight || 0))}px) translate(${off}%,-50%)` }
   function step(dt) {
     clock += dt; clockU.value = clock; const real = dt; if (stop > 0) { stop -= dt; dt *= .06 }
-    if (phase === 'intro' || phase === 'route' || phase === 'beat' || phase === 'outro' || phase === 'end') t += dt * (phase === 'beat' ? slow / dur : 1); const end = phase === 'beat' ? 1 : phase === 'outro' ? 3.21 : 0; held = turns && !skip && end > 0 && t >= end; if (held) t = end - .001 // Turn by turn: hold the last pose until the viewer asks for more.
+    if (phase === 'intro' || phase === 'route' || phase === 'beat' || phase === 'outro' || phase === 'end') t += dt * (phase === 'beat' ? slow / dur : 1); const stay = phase === 'outro' && !M.rounds[ri].ko ? 5 : 3.6, end = phase === 'beat' ? 1 : phase === 'outro' ? stay + .01 : 0; held = turns && !skip && end > 0 && t >= end; if (held) t = end - .001 // Turn by turn: hold the last pose until the viewer asks for more.
     if (phase === 'beat' && slow < 1 && hitDone) slow = Math.min(1, slow + dt * .5)
     if (phase === 'intro') { cue('deal1', .05, () => sound.play('deal')); cue('deal2', 1.35, () => sound.play('deal')); cue('fight', 2.7, () => { sound.play('fight'); punch = calm ? 0 : .8 }); if (t > 3.4) { line(''); next() } }
     else if (phase === 'route') { if (travelSpark()) fight() }
     else if (phase === 'beat') { if (!hitDone && t >= HIT) impact(); if (nets && t > .74 && !cued.near && M.rounds[ri].beats[bi + 1]) { cued.near = 1; for (const s of SIDES) if (!M.rounds[ri].beats[bi][s].stunned) { const c = could(s, bi + 1); say(s, 'Next: ' + c.text); nets[s].forEach(n => n.paint({ near: c.near, now: c.from })) } } if (t >= 1) { for (const s of SIDES) F[s].P.copy(F[s].to); next() } }
-    else if (phase === 'outro' && t > 3.2) { if (ri + 1 < M.rounds.length) begin(ri + 1); else if (M.status === 'done') ending(); else { phase = 'wait'; ri++; mark(); sound.music(0) } }
+    else if (phase === 'outro' && t > stay) { if (ri + 1 < M.rounds.length) begin(ri + 1); else if (M.status === 'done') ending(); else { phase = 'wait'; ri++; mark(); sound.music(0) } }
     timers.forEach(q => q.l -= dt); const due = timers.filter(q => q.l <= 0); timers = timers.filter(q => q.l > 0); due.forEach(q => q.fn())
     wn = 0; boltN = 0; wedges.forEach(w => w.visible = false)
     if (phase === 'end') finale(dt); else { fighters(dt); kiAttacks(dt) }
@@ -644,7 +719,7 @@ export function arena(mid, get) {
     simulate(dt); view(real)
     for (const p of pops) { p.p.y += p.rise * dt; p.l -= dt } pops = pops.filter(p => p.l > 0 || p.el.remove())
     shake *= Math.exp(-6.5 * real); flash *= Math.exp(-9 * real); inv -= real; punch *= Math.exp(-5 * real); lines *= Math.exp(-4.5 * real); cheer *= Math.exp(-1.6 * real); flashLight.intensity *= Math.exp(-9 * real)
-    sound.aura(paused || phase === 'wait' ? 0 : cl((F.a.glow + F.b.glow) / 2.2))
+    sound.crowd(paused ? 0 : .25 + cheer * .7 + melt * .6); sound.aura(paused || phase === 'wait' ? 0 : cl((F.a.glow + F.b.glow) / 2.2))
   }
   function draw() {
     if (!renderer) return; const p = pv.copy(camL).project(camera); FX.c.value.set(cl(p.x * .5 + .5), cl(p.y * .5 + .5)); FX.blur.value = calm ? 0 : cl(punch * .13, 0, .2); FX.ca.value = calm ? 0 : cl(punch * .014 + shake * .006, 0, .02); FX.inv.value = inv > 0 && !calm ? 1 : 0; FX.flash.value = flash * .4; FX.lines.value = cl(lines); composer.render()
@@ -657,25 +732,38 @@ export function arena(mid, get) {
   }
 
   /* ---------- controls ---------- */
-  const pause = v => { paused = v; $('pp').textContent = v ? 'Play' : 'Pause'; if (v) { sound.aura(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') sound.music(ri + 1) }
-  $('pp').onclick = () => pause(!paused); const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } }
+  const keep = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v) } catch { return null } }
+  const pause = v => { paused = v; $('player').classList.toggle('paused', v); $('pp').setAttribute('aria-label', v ? 'Play' : 'Pause'); $('pp').textContent = v ? '▶' : '❚❚'; if (v) { sound.aura(0); sound.crowd(0); sound.music(0) } else if (phase !== 'wait' && phase !== 'end') { sound.music(ri + 1); countHeat() } }
+  const countHeat = () => { const h = heat(); if (h > 1) sound.heat(bi > 15 ? 4 : bi - 11) }
   const setSpeed = v => { speed = v; keep('speed', v); $('spd').querySelectorAll('button').forEach(b => { const on = +b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on) }) }
-  const setTurns = v => { turns = v; skip = false; keep('turns', v ? 1 : 0); $('tbt').classList.toggle('on', v); $('tbt').setAttribute('aria-pressed', v); $('nx').hidden = !v }
+  const setTurns = v => { turns = v; skip = false; keep('turns', v ? 1 : 0); $('tbt').classList.toggle('on', v); $('tbt').setAttribute('aria-pressed', v) }
   const nextTurn = () => { if (paused) pause(false); skip = true } // Asked early: this turn finishes and the next one follows.
-  $('spd').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v) }; $('tbt').onclick = () => setTurns(!turns); $('nx').onclick = nextTurn
+  /** Goes to a beat and lets it play from the spark on. Works backwards, forwards and across rounds. */
+  function goTo(r, b) {
+    if (!M?.rounds[r]) return r >= M?.rounds.length && M.status === 'done' ? ending() : null; const n = M.rounds[r].beats.length; if (b < 0) return r ? goTo(r - 1, M.rounds[r - 1].beats.length - 1) : begin(0); if (b >= n) return r + 1 < M.rounds.length ? begin(r + 1) : goTo(r, n - 1)
+    const p = paused; __arena.route(r, b, .02); if (p) seek(r, b, .47)
+  }
+  const back = () => { if (phase === 'end') return goTo(M.rounds.length - 1, 99); goTo(ri, phase === 'outro' ? M.rounds[ri].beats.length - 1 : phase === 'intro' ? -1 : t > .75 && phase === 'beat' ? bi : bi - 1) }
+  const ahead = () => { if (turns && !paused && phase !== 'end' && phase !== 'intro') return nextTurn(); if (phase === 'end') return; goTo(ri, phase === 'intro' ? 0 : phase === 'outro' ? 99 : bi + 1) }
+  const flashIcon = v => { const el = $('blink'); el.textContent = v ? '❚❚' : '▶'; el.className = ''; void el.offsetWidth; el.className = 'go' }
+  const toggle = () => { if (held) return nextTurn(); pause(!paused); flashIcon(paused) }
+  $('pp').onclick = toggle; $('pv').onclick = back; $('nx').onclick = ahead; $('cv').onclick = toggle
+  $('spd').onclick = e => { const b = e.target.closest('button'); if (b) setSpeed(+b.dataset.v) }; $('tbt').onclick = () => setTurns(!turns)
   setSpeed([.5, 1, 2, 4].includes(+keep('speed')) ? +keep('speed') : 1); setTurns(keep('turns') === '1')
+  $('track').onclick = e => { const b = e.target.closest('button'); if (b && M.rounds[ri].beats[+b.dataset.b]) goTo(ri, +b.dataset.b) }
   $('jump').onclick = e => { const b = e.target.closest('button'); if (!b) return; line(''); b.dataset.i === 'end' ? ending() : begin(+b.dataset.i); pause(false) }
-  const label = () => { const live = sound.on && sound.running; $('snd').textContent = sound.on ? live ? 'Sound on' : 'Tap for sound' : 'Sound off'; $('snd').classList.toggle('on', live); $('tap').hidden = !sound.on || live }
-  $('snd').onclick = async e => { e.stopPropagation(); await sound.set(sound.running ? false : true); label() }
+  const label = () => { const live = sound.on && sound.running; $('snd').textContent = live ? '🔊' : '🔇'; $('snd').title = live ? 'Mute (M)' : 'Turn sound on (M)'; $('snd').setAttribute('aria-label', $('snd').title); $('snd').classList.toggle('on', live); $('tap').hidden = !sound.on || live; $('mus').classList.toggle('on', sound.songs); $('mus').setAttribute('aria-pressed', sound.songs); $('vol').value = sound.volume }
+  const mute = async () => { await sound.set(!sound.running); label() }
+  $('snd').onclick = e => { e.stopPropagation(); mute() }; $('mus').onclick = () => { sound.setMusic(!sound.songs); label() }; $('vol').oninput = e => sound.setVolume(+e.target.value)
   const wake = async e => { if (e.target?.id === 'snd') return; if (sound.on && !sound.running) { await sound.unlock(); label() } }; addEventListener('pointerdown', wake); addEventListener('keydown', wake); label(); sound.unlock().then(label); setTimeout(label, 600)
-  $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen?.()
+  const full = () => document.fullscreenElement ? document.exitFullscreen() : $('player').requestFullscreen?.(); $('full').onclick = full
+  // The bar fades away in full screen while nobody moves the mouse.
+  let idle = 0; const awake = () => { $('player').classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => !paused && $('player').classList.add('idle'), 2600) }; $('player').addEventListener('pointermove', awake); awake()
   addEventListener('keydown', e => {
-    if (e.altKey || e.ctrlKey || e.metaKey) return
-    if (e.target.closest?.('button,a,input')) { if (e.code === 'Space') return }
-    if (e.code === 'KeyT') return setTurns(!turns)
-    if (turns && !paused && (e.code === 'Space' || e.code === 'ArrowRight')) { e.preventDefault(); return nextTurn() }
-    if (e.code === 'Space') { e.preventDefault(); return pause(!paused) }
-    const d = { ArrowRight: 1, ArrowLeft: -1 }[e.code]; if (!d || !M || !M.rounds[ri] || phase === 'end' || phase === 'wait') return; e.preventDefault(); pause(true); seek(ri, cl(bi + d, 0, M.rounds[ri].beats.length - 1), .47)
+    if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input,textarea')) return; const k = e.code, n = +(/^Digit([1-6])$/.exec(k)?.[1] || 0)
+    if (k === 'Space' && e.target.closest?.('button,a')) return
+    const act = { Space: toggle, ArrowRight: ahead, ArrowLeft: back, KeyT: () => setTurns(!turns), KeyM: mute, KeyF: full, ArrowUp: () => setSpeed(Math.min(4, speed * 2)), ArrowDown: () => setSpeed(Math.max(.5, speed / 2)) }[k] || (n && M?.rounds[n - 1] ? () => { line(''); begin(n - 1); pause(false) } : null)
+    if (act && M) { e.preventDefault(); awake(); act() }
   })
   function seek(r, b, to) { // Show one beat of one round. Also used to check single frames.
     if (r === 'end') { ending(); while (t < to) step(1 / 60); hud(); return draw() }
