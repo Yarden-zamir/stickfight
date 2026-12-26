@@ -15,7 +15,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
-import { VERSION } from '../src/engine/index.js'
+import { VERSION, movesOf } from '../src/engine/index.js'
 import { CARD, LIVE, SITE } from './site.mjs'
 
 export const ARCHIVE = fileURLToPath(new URL('../archive/', import.meta.url))
@@ -207,12 +207,16 @@ async function main() {
       if (!opt.served || (await isKept(opt.dir, id))) gone.push({ id, group })
       continue
     }
-    const match = replay(await verify(group, signed), { now })
+    const moves = await verify(group, signed)
+    const match = replay(moves, { now })
     const quiet = now - group.at(-1).createdAt > ABANDONED
     if (match?.rules > VERSION) {
       // It looks over to this checkout, and may be running. Only a site that is known not to play it makes it rubbish.
       if (rules && quiet) rubbish.push({ id, group })
       else console.log(`${id}: rules ${match.rules} are newer than this checkout, left alone`)
+    } else if (match && !movesOf(match.rules) && moves.some(({ data }) => data.kind === 'join')) {
+      // Two people met, but this checkout can no longer fight it. To delete it would lose the only record.
+      console.log(`${id}: rules ${match.rules} are too old for this checkout, left alone. Freeze it with an older one`)
     } else if (match?.status === 'done' && match.b) {
       if (await writeMatch(match, opt.dir)) archived++
       console.log(`${id}: not on the site yet. Commit and deploy, then run this again with --delete`)
