@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { VERSION } from '../engine/index.js'
 import { createLedger } from '../game/ledger.js'
-import { cleanTaunt } from '../game/clean.js'
+import { cleanTaunt, nameBeside } from '../game/clean.js'
 import { cardsToSeal, checkFighter, createPlayer } from '../game/player.js'
 import { createPractice, isPractice } from '../game/practice.js'
 import { readHand } from './hand.js'
@@ -104,10 +104,26 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
   }
 
   /** Two fighters may come with the same name. Then the second one gets a number, for everybody to see. */
-  async function renamed(id, match) {
-    const shown = match[await sideOf(id).seat(id)]?.name
-    return shown?.endsWith(' II') ? `Your rival has the same name, so everybody sees you as ${shown}.` : ''
+  async function renamed(id, match, name) {
+    const shown = (await sideOf(id).seat(id)) === 'b' && match.b.name
+    return shown && shown !== name && shown === nameBeside(match.a.name, name)
+      ? `Your rival has the same name, so everybody sees you as ${shown}.`
+      : ''
   }
+
+  /** The archive takes the rows of a finished match away. To look for it again would never help. */
+  const orGone =
+    act =>
+    async (...args) => {
+      try {
+        return await act(...args)
+      } catch (error) {
+        if (error.code !== 'missing') throw error
+        const id = await own.get('match')
+        const where = isPractice(id) ? '' : `If it was fought, it is at ${site}/m/${id}. `
+        throw new Advice('your last match is not in the ring any more', where + startWith(command))
+      }
+    }
 
   const begun = (id, match) =>
     show(
@@ -148,16 +164,16 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
         id === before && match.status === 'waiting'
           ? 'You were already waiting in this match. A second fighter in this folder needs a name of its own.'
           : ''
-      return show(id, match, again || (await renamed(id, match)))
+      return show(id, match, again || (await renamed(id, match, name)))
     },
 
-    async look({ wait = 0 } = {}) {
+    look: orGone(async ({ wait = 0 } = {}) => {
       const id = await current()
       return show(id, await follow(id, wait, isYourTurn))
-    },
+    }),
 
     /** Locks the cards of a round and waits for its result. Safe to repeat after a crash. */
-    async cards(round, cards, { taunt = '', wait = 0 } = {}) {
+    cards: orGone(async (round, cards, { taunt = '', wait = 0 } = {}) => {
       const id = await current()
       const side = sideOf(id)
       const seat = await side.seat(id)
@@ -176,15 +192,15 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
         ? 'Your cards for this round were locked before. The ones you sent now were not used.'
         : whatChanged(cards, taunt, round)
       return show(id, await follow(id, wait, now => now.round > round), note)
-    },
+    }),
 
-    async quit() {
+    quit: orGone(async () => {
       const id = await current()
       // Who gives up waiting does not mean to lose a match that has begun in the meantime.
       if ((await own.get('shown')) !== 'waiting') return show(id, await sideOf(id).quit(id))
       const match = await sideOf(id).cancel(id)
       return match.status === 'live' ? begun(id, match) : show(id, match)
-    },
+    }),
 
     /** Fights boards on this computer, with the boards that `cards` or `look` showed last. */
     simulate: async input => trial({ beats, ...input }, await own.get('boards')),

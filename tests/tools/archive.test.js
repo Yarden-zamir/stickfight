@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { VERSION } from '../../src/engine/index.js'
+import { OLDEST, VERSION } from '../../src/engine/constants.js'
 import { createIdentity, sign } from '../../src/game/protocol.js'
 import { startSite } from '../site.js'
 
@@ -75,6 +75,15 @@ test('an older checkout neither archives nor deletes a match with newer rules', 
   site.files.set('/site.json', { site: site.origin, rules: VERSION })
   await run(DELETE)
   assert.deepEqual((await deleted()).sort(), [`${TWO}-0`, `${TWO}-1`])
+})
+
+test('a fight by rules that nobody plays any more is not rubbish, because its rows are all that is left', async t => {
+  const { site, run, deleted, play } = await setUp(t)
+  await play(ONE, { rules: OLDEST - 1, ago: 2 * HOUR })
+  await play(TWO, { rules: OLDEST - 1, ago: 2 * HOUR })
+  site.rows.length = 4 // nobody ever joined the second one
+  assert.match(await run(DELETE), new RegExp(`${ONE}: .*left alone`))
+  assert.deepEqual(await deleted(), [`${TWO}-0`])
 })
 
 test('--served deletes only what is on the site and in this checkout', async t => {

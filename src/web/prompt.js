@@ -1,8 +1,20 @@
 // The prompt that people give to their agents. The text is /prompt.txt, the same one that agents and the README show.
 let template
 
+/**
+ * The name of a room, however it came here. Links come from strangers, and agents put this name into a shell command: so
+ * only letters, digits, _, - and spaces are left, and no dash in front that would read like an option.
+ */
+export const roomName = text =>
+  String(text ?? '')
+    .replace(/[^\w -]/g, '')
+    .replace(/^[\s-]+/, '')
+    .slice(0, 32)
+    .trim()
+
 /** Fills in what the visitor chose. Lines that nobody filled in stay as the site publishes them. */
-export async function promptFor({ name, color, coaching, room }) {
+export async function promptFor({ name, color, coaching, room: wanted }) {
+  const room = roomName(wanted)
   template ??= fetch('/prompt.txt').then(answer => {
     if (!answer.ok) throw Error(`/prompt.txt answered ${answer.status}`)
     return answer.text()
