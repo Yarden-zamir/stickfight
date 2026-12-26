@@ -1,7 +1,7 @@
 import { NAMES } from '../../rulebook/index.js'
 import { $, boxesIn, write } from '../lib/dom.js'
 import { V3, clamp } from '../lib/math.js'
-import { SIDES } from '../lib/ring.js'
+import { SIDES, otherSide } from '../lib/ring.js'
 
 const GAP = 6
 const LEAST = 11 // the smallest letters of a name
@@ -35,6 +35,7 @@ export function createLabels({ stageEl, stage, show, fighters }) {
       w,
       h,
       fits: bottom >= top,
+      low: Math.max(top, bottom),
       x: clamp((screenPoint.x * 0.5 + 0.5) * W, w / 2 + 4, Math.max(w / 2 + 4, W - w / 2 - 4)),
       y: clamp((-screenPoint.y * 0.5 + 0.5) * H, top, Math.max(top, bottom)),
     }
@@ -54,6 +55,12 @@ export function createLabels({ stageEl, stage, show, fighters }) {
       write(el, name)
       if (!name || !el.offsetWidth) return null
       const label = place(el, V3(pos.x, pos.y - 0.35, pos.z + 0.5))
+      if (screenPoint.z > 1) {
+        // Behind the camera: the name waits at the edge where its fighter will come in.
+        const [least, most] = sides(label.w)
+        label.x = pos.x < fighters[otherSide(side)].pos.x ? least : most
+        label.y = label.low
+      }
       el.style.visibility = label.fits ? '' : 'hidden' // a long caption on a low screen says it as well
       return label.fits ? label : null
     }).filter(Boolean)

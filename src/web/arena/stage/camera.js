@@ -201,8 +201,9 @@ export function createCamera({ show, fighters, stage, feel }) {
     const drift = (angle, far, high) =>
       goal.place.set(goal.look.x + Math.sin(angle) * far, high, goal.look.z + Math.cos(angle) * far)
     if (phase === 'end') {
-      goal.look.set(show.match.winner ? 0.8 : 0, 3.5, 0)
-      drift(Math.sin(clock * 0.2) * 0.3, Math.max(17.5, 6.2 / half), 2.4)
+      const low = camera.aspect > 1.9 // on a phone held sideways the result takes a third of the height
+      goal.look.set(show.match.winner ? 0.8 : 0, low ? 2.5 : 3.5, 0)
+      drift(Math.sin(clock * 0.2) * 0.3, Math.max(low ? 20 : 17.5, 6.2 / half), 2.4)
       return 1.6
     }
     if (phase === 'wait' || phase === 'missing') {
