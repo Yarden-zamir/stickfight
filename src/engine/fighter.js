@@ -88,8 +88,7 @@ export class Fighter {
   }
 
   choose(rival, beat, round, explain) {
-    if (this.stunned)
-      return explain ? { move: 'stunned', card: null, path: [], could: [] } : { move: 'stunned', card: null, path: [] }
+    if (this.stunned) return { move: 'stunned', card: null, path: [], could: [] }
     return this.spark.run({
       worked: this.worked,
       view: this.view(rival, beat, round),
