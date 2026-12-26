@@ -1,9 +1,12 @@
 // Moves finished matches out of the ledger, which holds 10,000 rows, into archive/, which outlives changes of the rules.
 //
 //   node tools/archive.mjs                      write finished matches to archive/ and print what else to do
-//   node tools/archive.mjs --delete --card ID   delete the rows of matches whose file is already live on the site
+//   node tools/archive.mjs --delete             delete the rows of matches whose file is already live on the site, and
+//                                               rows that nobody needs: nobody came, or there never was a match
+//   node tools/archive.mjs --delete --served    delete only what is in archive/ here and on the site, and nothing else
 //
 // Run it, commit and deploy, then run it with --delete. A row is only deleted once the site serves the frozen match.
+// It may stop at any moment: a match loses its oldest row first, and the next run deletes the rest.
 //
 // What is archived stays as it is. The id of a match is public and its rows are gone, so anybody can post a new match
 // under it: the tool never writes over a file, and rows under an id that the site already serves are rubbish.
@@ -12,7 +15,8 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
-import { SITE } from './site.mjs'
+import { VERSION } from '../src/engine/index.js'
+import { CARD, LIVE, SITE } from './site.mjs'
 
 export const ARCHIVE = fileURLToPath(new URL('../archive/', import.meta.url))
 const ABANDONED = 60 * 60 * 1000 // rows without a valid match are rubbish after an hour
@@ -125,12 +129,16 @@ async function allRows(site) {
   }
 }
 
-/** What the moves of this site are signed for. Without the right answer every match would look like rubbish. */
-async function signedFor(address) {
+/** What the moves of this site are signed for, and its rules. Without the right answer every match would look like rubbish. */
+async function about(address) {
   const answer = await fetch(new URL('/site.json', address), { headers: agent, signal: AbortSignal.timeout(30_000) })
-  const { site } = answer.ok ? await answer.json() : {}
+  const { site, rules } = answer.ok ? await answer.json() : {}
   if (typeof site !== 'string') throw Error(`${address} has no /site.json, so its moves cannot be checked`)
-  return site
+  if (rules > VERSION)
+    throw Error(
+      `${address} plays by rules ${rules} and this checkout by ${VERSION}: pull first, or running matches look dead`,
+    )
+  return { site, rules }
 }
 
 /** Whether the site already serves the frozen match. */
@@ -145,55 +153,87 @@ async function isServed(site, id) {
 
 async function servedOf(site, ids) {
   const served = new Set()
-  const queue = [...ids]
-  const work = async () => {
-    for (let id; (id = queue.pop());) if (await isServed(site, id)) served.add(id)
-  }
-  await Promise.all(Array.from({ length: AT_ONCE }, work))
+  await some(ids, async id => (await isServed(site, id)) && served.add(id))
   return served
 }
+
+/** Some at the same time. After a failure nothing new begins. */
+async function some(list, work) {
+  const queue = [...list]
+  const worker = async () => {
+    try {
+      while (queue.length) await work(queue.shift())
+    } catch (error) {
+      queue.length = 0
+      throw error
+    }
+  }
+  const ends = await Promise.allSettled(Array.from({ length: AT_ONCE }, worker))
+  const broken = ends.find(end => end.reason)
+  if (broken) throw broken.reason
+}
+
+/** Whether the frozen match is in this checkout too, so it does not live on the site alone. */
+const isKept = (dir, id) =>
+  readFile(join(dir, `${id}.json`), 'utf8').then(
+    text => JSON.parse(text).match === id,
+    () => false,
+  )
 
 async function main() {
   const { values: opt } = parseArgs({
     options: {
       site: { type: 'string', default: SITE },
       delete: { type: 'boolean' },
+      served: { type: 'boolean' },
       card: { type: 'string' },
       dir: { type: 'string', default: ARCHIVE },
     },
   })
-  if (opt.delete && !opt.card) throw Error('--delete needs --card ID, the id of the site card (kitshn show stickfight)')
+  if (opt.delete && !opt.card && opt.site !== LIVE)
+    throw Error('--delete on another site needs --card ID, its site card')
+  const card = opt.card ?? CARD
   const { isMatchId, verify, replay } = await import('../src/game/protocol.js')
 
-  const signed = await signedFor(opt.site)
+  const { site: signed, rules } = await about(opt.site)
   const { now, rows } = await allRows(opt.site)
   const groups = Map.groupBy(rows, r => String(r.data?.match))
   const served = await servedOf(opt.site, [...groups.keys()].filter(isMatchId))
-  const gone = [] // rows that nobody needs: the site serves the match, or there never was one
+  const gone = [] // the site serves the match
+  const rubbish = [] // nobody came, or there never was a match
   let archived = 0
   for (const [id, group] of groups) {
     if (served.has(id)) {
-      gone.push({ id, group })
+      if (!opt.served || (await isKept(opt.dir, id))) gone.push({ id, group })
       continue
     }
     const match = replay(await verify(group, signed), { now })
-    if (match?.status === 'done' && match.b) {
+    const quiet = now - group.at(-1).createdAt > ABANDONED
+    if (match?.rules > VERSION) {
+      // It looks over to this checkout, and may be running. Only a site that is known not to play it makes it rubbish.
+      if (rules && quiet) rubbish.push({ id, group })
+      else console.log(`${id}: rules ${match.rules} are newer than this checkout, left alone`)
+    } else if (match?.status === 'done' && match.b) {
       if (await writeMatch(match, opt.dir)) archived++
       console.log(`${id}: not on the site yet. Commit and deploy, then run this again with --delete`)
-    } else if (match?.status === 'done' || (!match && now - group.at(-1).createdAt > ABANDONED)) {
-      gone.push({ id, group })
+    } else if (match?.status === 'done' || (!match && quiet)) {
+      rubbish.push({ id, group })
     }
   }
   console.log(`${rows.length} of 10,000 rows in use. ${archived} finished matches are new in ${opt.dir}`)
 
-  for (const { id, group } of gone) {
-    for (const row of group) {
-      const input = JSON.stringify({ cardId: opt.card ?? 'CARD', collection: 'moves', action: 'delete', id: row.id })
-      if (opt.delete) await promisify(execFile)('kitshn', ['op', 'site.rows_mutate', input])
-      else console.log(`kitshn op site.rows_mutate '${input}'`)
-    }
-    if (opt.delete) console.log(`${JSON.stringify(id.slice(0, 40))}: ${group.length} rows deleted`) // a stranger may have written this id
+  if (!opt.served) gone.push(...rubbish)
+
+  const input = row => JSON.stringify({ cardId: card, collection: 'moves', action: 'delete', id: row.id })
+  if (!opt.delete) {
+    for (const { group } of gone) for (const row of group) console.log(`kitshn op site.rows_mutate '${input(row)}'`)
+    return
   }
+  // The rows of one match go one after the other. Without its `open` the rest is no match for anybody.
+  await some(gone, async ({ id, group }) => {
+    for (const row of group) await promisify(execFile)('kitshn', ['op', 'site.rows_mutate', input(row)])
+    console.log(`${JSON.stringify(id.slice(0, 40))}: ${group.length} rows deleted`) // a stranger may have written this id
+  })
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
