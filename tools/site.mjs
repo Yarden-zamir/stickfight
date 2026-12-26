@@ -14,5 +14,5 @@ export const STORAGE = {
       maxCreateBodyBytes: 8192,
     },
   },
-  queries: { recent: { sql: RECENT_SQL }, older: { sql: OLDER_SQL } },
+  queries: { recent: { sql: RECENT_SQL }, older: { sql: OLDER_SQL, params: ['before'] } },
 }
