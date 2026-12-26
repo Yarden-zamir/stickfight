@@ -890,18 +890,23 @@ const stories = {
 
   async 'older fights can be asked for again after a failure'() {
     const who = await visitor('historian', DESK)
-    let lost = 0
+    let refused = 0
     await who.page.setRequestInterception(true)
-    who.page.on('request', request =>
-      request.url().includes('/query/older') ? (lost++, request.abort()) : request.continue(),
-    )
+    who.page.on('request', request => {
+      const { pathname } = new URL(request.url())
+      // A refusal is not tried again, and without the fights of the other stories nothing else changes the list.
+      if (pathname.endsWith('/query/older')) return (refused++, request.respond({ status: 400, body: '{}' }))
+      if (pathname.endsWith('/query/recent'))
+        return request.respond({ contentType: 'application/json', body: '{"rows":[],"truncated":false}' })
+      request.continue()
+    })
     await who.lobby()
-    await who.press('#more')
     await who.page.waitForFunction(() => document.querySelector('#more')?.textContent === 'Older fights')
-    await who.press('#more')
-    await who.page.waitForFunction(() => document.querySelector('#more').disabled)
-    await who.page.waitForFunction(() => !document.querySelector('#more').disabled, { timeout: patience(5) })
-    assert.ok(lost)
+    for (const times of [1, 2]) {
+      await who.press('#more')
+      await who.page.waitForFunction(() => !document.querySelector('#more').disabled, { timeout: patience(3) })
+      assert.equal(refused, times)
+    }
     return { errors: [] }
   },
 
