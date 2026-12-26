@@ -1,5 +1,5 @@
 import { toon } from '../lib/materials.js'
-import { V3, clamp } from '../lib/math.js'
+import { V3, clamp, lerp } from '../lib/math.js'
 import { GOLD, LANE, RX, RZ, TILE } from '../lib/ring.js'
 import { NOISE, clockU } from '../lib/shaders.js'
 import { createCrowd } from './crowd.js'
@@ -110,9 +110,21 @@ export function createStage() {
       if (z > 0) near.push(post, lamp)
     }
 
-  /** A post right in front of the camera would hide the fight, so it shrinks away. */
-  function clearView() {
-    for (const part of near) part.scale.setScalar(clamp((part.position.distanceTo(camera.position) - 3.2) / 1.6, 0.001))
+  /** Whether a post stands between the camera and a point. */
+  function hides({ position }, point) {
+    const { x, z } = camera.position
+    const [dx, dz] = [point.x - x, point.z - z]
+    const way = ((position.x - x) * dx + (position.z - z) * dz) / (dx * dx + dz * dz)
+    return way > 0 && way < 1 && Math.hypot(x + dx * way - position.x, z + dz * way - position.z) < 0.6
+  }
+
+  /** A post right in front of the camera would hide the fight, so it shrinks away. So does one before somebody on the floor. */
+  function clearView(lying, dt) {
+    for (const part of near) {
+      const room = clamp((part.position.distanceTo(camera.position) - 3.2) / 1.6, 0.001)
+      const size = lying.some(point => hides(part, point)) ? 0.001 : room
+      part.scale.setScalar(Math.min(room, lerp(part.scale.x, size, clamp(dt * 9))))
+    }
   }
 
   const floodU = { t: clockU, a: { value: 0 } }

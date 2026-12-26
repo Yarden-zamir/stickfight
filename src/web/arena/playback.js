@@ -35,6 +35,7 @@ export function createPlayback({
   let onFrame = null
   let last = 0
   let drawn = [] // the moment that the page shows
+  let drawnSize = ''
   let owed = true // the picture of it was not drawn yet
   let announced = show.phase
 
@@ -62,8 +63,9 @@ export function createPlayback({
     talk.ageSqueaks(dt)
     pops.agePops(dt)
     fadeFeel(real)
-    sound.crowd(show.paused ? 0 : 0.25 + feel.cheer * 0.7)
-    sound.aura(show.paused || show.phase === 'wait' ? 0 : clamp((fighters.a.glow + fighters.b.glow) / 2.2))
+    sound.crowd(0.25 + feel.cheer * 0.7)
+    const calmsDown = show.phase === 'end' ? clamp(2 - show.t / 4) : show.phase === 'wait' ? 0 : 1 // no hum without an end
+    sound.aura(calmsDown * clamp((fighters.a.glow + fighters.b.glow) / 2.2))
   }
 
   /** Moves the story on: how far this phase is, and what comes after it. */
@@ -150,6 +152,8 @@ export function createPlayback({
   function draw() {
     const now = moment()
     if (!show.paused || now.some((value, i) => value !== drawn[i])) {
+      if (show.paused && picture.size() !== drawnSize) director.settle() // a turned phone needs another view
+      drawnSize = picture.size()
       drawn = now
       owed = true
       hud.drawHud()
@@ -165,7 +169,12 @@ export function createPlayback({
     const ms = now - last
     announce()
     // Between the rounds only the crowd moves, for as long as somebody thinks: half the frames are enough, or none.
-    if (show.phase === 'wait' && (ms < 25 || !picture.isSeen())) return
+    if (show.phase === 'wait' && !picture.isSeen()) {
+      sound.crowd(0)
+      sound.aura(0)
+      return
+    }
+    if (show.phase === 'wait' && ms < 25) return
     last = now
     let dt = Math.min(0.05, ms / 1000 || 0) * show.speed * PACE
     if (!show.paused) for (; dt > 0; dt -= 1 / 40) step(Math.min(dt, 1 / 40))

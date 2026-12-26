@@ -32,8 +32,11 @@ export function createRounds({
   const { sendSparks, holdSparks, showPlayed } = sparkRun
   const { markTabs } = track
 
+  $('count').addEventListener('animationend', () => ($('count').className = '')) // its place is free again
+
   /** Wipes whatever the last scene left behind. */
   function clearScene() {
+    sound.cut()
     talk.hushCrowd()
     show.lastBlow = false
     director.forgetShots()
@@ -116,7 +119,7 @@ export function createRounds({
     }
     dealBoards(round)
     markTabs()
-    sound.music(show.paused ? 0 : roundIndex + 1)
+    sound.music(roundIndex + 1)
     sound.heat(0)
     sound.energy(0)
     sound.play('gong')
