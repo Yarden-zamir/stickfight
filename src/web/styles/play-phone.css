@@ -438,6 +438,14 @@
   }
 }
 @media (max-width: 420px) {
+  .build .host .pipes .cd.gate .br {
+    padding-inline: 0;
+    gap: 1px;
+  }
+  .host .cd.gate .br > .slim .cond {
+    padding: 0;
+    letter-spacing: -0.07em;
+  }
   .b-top {
     column-gap: 7px;
   }

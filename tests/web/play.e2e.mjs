@@ -743,6 +743,8 @@ const stories = {
   async 'an invitation opens again by itself, and a closed tab finds its fight'() {
     const who = await visitor('patient', PHONE)
     await who.lobby()
+    // An earlier invitation of this tab opened again as often as it may. This one starts anew.
+    await who.page.evaluate(() => sessionStorage.setItem('reopened', 6))
     await who.go('#friend')
     await who.alone()
     const link = await who.text('.strip output')
@@ -808,6 +810,7 @@ const stories = {
   async 'a double click on the lock is not an answer'() {
     const who = await visitor('double', DESK)
     await who.lobby()
+    await who.press('[data-c="#ffd84a"]') // almost the color of the bot
     await who.go('#bot')
     await who.round(1)
     await who.press('.tile[data-take="jab"]')
@@ -818,6 +821,7 @@ const stories = {
     assert.match(await who.text('.status'), /still lay 3 cards/)
     await who.press('[data-act="lock"]')
     await who.page.waitForSelector('[data-skip]', { visible: true })
+    assert.match(await who.text('.strip p'), /^Your rival wears a new color/)
     return who
   },
 
@@ -884,10 +888,14 @@ const stories = {
       assert.ok(await free(each), each)
     const gate = '.host .cell.mine .cd.gate'
     assert.match(await who.page.$eval(`${gate} .w0`, row => row.innerText), /close/, 'the question in a word')
-    const wide = await who.page.$$eval(`${gate} .cond`, all =>
-      all.some(each => each.scrollWidth > each.clientWidth + 1),
-    )
-    assert.equal(wide, false, 'the word fits')
+    const spare = await who.page.$eval(`${gate} .w0 .slim .cond`, word => {
+      const letters = document.createRange()
+      letters.selectNodeContents(word)
+      const card = word.closest('.gate')
+      const edge = parseFloat(getComputedStyle(card).borderRightWidth)
+      return card.getBoundingClientRect().right - edge - letters.getBoundingClientRect().right
+    })
+    assert.ok(spare >= 0, `the word is cut by ${-spare} px`)
     await who.shot('gate')
     await who.press('[data-act="try"]')
     await who.page.waitForSelector('body.previewing .beats')
