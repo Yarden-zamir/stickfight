@@ -3,3 +3,4 @@ dist/
 .env*
 *.local.json
 .cheese/
+test-failures/

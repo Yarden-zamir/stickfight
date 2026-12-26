@@ -1,0 +1,78 @@
+# Off. docs/archive-schedule.md says what it does and what has to be decided first. Nothing runs before the owner sets
+# the repository variables ARCHIVE and ARCHIVE_DELETE to `on`, and a schedule needs the two lines below as well.
+name: Archive
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: '17 4 * * 1' # Mondays, 04:17 UTC
+permissions: {}
+concurrency:
+  group: archive # two runs would delete the same rows
+  cancel-in-progress: false
+jobs:
+  # Finished matches become files in a pull request. A person reads it, merges and deploys.
+  freeze:
+    if: vars.ARCHIVE == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false # nothing is installed: the tool needs only Node
+      - run: node tools/archive.mjs
+      # Our own push starts no other workflow, so the check of the archive runs here.
+      - run: node --test tests/agent/archive.test.js
+      - name: Pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: archive/next
+        run: |
+          git add archive
+          if git diff --cached --quiet; then echo 'Nothing new'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          git commit -m 'Archive finished matches'
+          git push --force origin "$BRANCH"
+          [ -n "$(gh pr list --head "$BRANCH" --json number --jq '.[].number')" ] ||
+            gh pr create --head "$BRANCH" --title 'Archive finished matches' \
+              --body 'New files in archive/ only. Look at the names, merge and deploy. The rows are deleted by a later run.'
+
+  # Deletes the rows of matches that are both on main and on the site.
+  delete:
+    if: vars.ARCHIVE_DELETE == 'on' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: archive # kitshn trusts this environment and no other
+    permissions:
+      contents: read
+      id-token: write # says to kitshn who is asking. There is no secret
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: kitshn CLI, in the version of the server
+        env:
+          SERVER: ${{ vars.KITSHN_SERVER }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(curl -fsSL "$SERVER/deploy/version")
+          [[ "$version" =~ ^[0-9a-f]{12}$ ]] || { echo "$SERVER names no release"; exit 1; }
+          mkdir "$RUNNER_TEMP/bin" && cd "$RUNNER_TEMP/bin"
+          gh release download "edge-$version" -R Yarden-zamir/kitshn -p kitshn.mjs -p SHA256SUMS
+          grep ' kitshn.mjs$' SHA256SUMS | sha256sum -c -
+          printf '#!/bin/sh\nexec node "%s/kitshn.mjs" "$@"\n' "$PWD" > kitshn
+          chmod +x kitshn
+          pwd >> "$GITHUB_PATH"
+      - run: node tools/archive.mjs --delete --served
+        env:
+          KITSHN_SERVER: ${{ vars.KITSHN_SERVER }}

@@ -5,9 +5,12 @@
 //   npm run test:browser -- keyboard                       only the stories with this word in the name
 //   BASE=http://127.0.0.1:8787 npm run test:browser        a running site. The match of two then uses its real collection
 //
-// Needs Chrome or Chromium in one of the usual places, or CHROME_PATH. SHOTS=/some/folder keeps pictures.
+// Needs Chrome or Chromium in one of the usual places, or CHROME_PATH. SHOTS=/some/folder keeps pictures. Without it,
+// only a story that fails leaves some, in test-failures. AT_ONCE=1 plays one story after the other.
 import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { existsSync } from 'node:fs'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import puppeteer from 'puppeteer-core'
 import { improvise } from '../../src/engine/index.js'
@@ -29,7 +32,10 @@ const CHROMES = [
  * picture. The stories are about the page, so there the arena runs without drawing. Elsewhere it is the real thing.
  */
 const BLIND = process.platform !== 'darwin' || !!process.env.CI
-const patience = seconds => seconds * (BLIND ? 3000 : 1000)
+/** Four stories share the computer with whatever else runs on it. Waiting longer costs nothing unless a story fails. */
+const patience = seconds => seconds * 3000
+const AT_ONCE = Number(process.env.AT_ONCE) || 4
+const FAILURES = process.env.SHOTS ?? 'test-failures'
 
 /** Runs in the page before its own scripts: a WebGL that accepts everything and does nothing. */
 function drawNothing() {
@@ -85,7 +91,25 @@ function findChrome() {
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
 
 /** A page of its own person: nothing is shared with the other pages. */
-const visitors = []
+const cast = new AsyncLocalStorage() // the visitors of the story that is running
+
+/** Waits until a button stays where it is: a page that still moves would get the tap in another place. */
+const settled = element =>
+  element.evaluate(
+    node =>
+      new Promise(resolve => {
+        setTimeout(resolve, 1000) // some things never stop moving
+        let last = ''
+        const look = () => {
+          const { x, y } = node.getBoundingClientRect()
+          if (last === `${x} ${y}`) return resolve()
+          last = `${x} ${y}`
+          requestAnimationFrame(look)
+        }
+        look()
+      }),
+  )
+
 async function visitor(name, view) {
   const context = await browser.createBrowserContext()
   const page = await context.newPage()
@@ -121,6 +145,7 @@ async function visitor(name, view) {
     const element = await page.waitForSelector(selector, { visible: true, timeout: patience(8) })
     try {
       await element.scrollIntoView()
+      await settled(element)
       await (view.hasTouch ? element.tap() : element.click())
     } catch (error) {
       if (tries === 1 || !/detached/.test(error.message)) throw error
@@ -128,6 +153,7 @@ async function visitor(name, view) {
     }
   }
   const self = {
+    name,
     page,
     errors,
     press,
@@ -180,7 +206,7 @@ async function visitor(name, view) {
     },
   }
   self.broken = broken
-  visitors.push(self)
+  cast.getStore().push(self)
   return self
 }
 
@@ -895,41 +921,61 @@ async function preflight() {
   assert.equal(await who.page.evaluate(() => document.body.dataset.mode), 'build', who.errors.join('\n'))
 }
 
+/** Runs with visitors of its own, and closes their pages afterwards, because every open arena costs time. */
+const withCast = run =>
+  cast.run([], async () => {
+    try {
+      return await run()
+    } catch (error) {
+      await Promise.all(cast.getStore().map(keep))
+      throw error
+    } finally {
+      await Promise.all(cast.getStore().map(who => who.page.browserContext().close()))
+    }
+  })
+
+/** What a visitor of a failed story saw last. A page that hangs gives no picture, and must not hold up the others. */
+async function keep({ name, page, errors }) {
+  const at = join(FAILURES, `${name}-last`)
+  const picture = page.screenshot({ path: `${at}.png` }).catch(error => errors.push(`no picture: ${error.message}`))
+  await Promise.race([picture, pause(10_000)])
+  await writeFile(`${at}.txt`, [page.url(), ...errors].join('\n') + '\n')
+}
+
 const only = process.argv[2]
-await preflight().catch(async error => {
+await mkdir(FAILURES, { recursive: true })
+await withCast(preflight).catch(async error => {
   console.log(`FAIL the page does not open\n${error.message}`)
   await browser.close()
   await site?.close()
   process.exit(1)
 })
 const chosen = Object.entries(stories).filter(([name]) => !only || name.includes(only))
-let failed = false
+if (!chosen.length) console.log(`FAIL no story has "${only}" in its name`)
+let failed = !chosen.length
 
 async function play([name, story]) {
   const start = Date.now()
+  const took = () => `(${((Date.now() - start) / 1000).toFixed(1)} s)`
   try {
-    const { errors } = await story()
-    assert.deepEqual(errors, [], 'errors on the page')
-    console.log(`ok   ${name} (${((Date.now() - start) / 1000).toFixed(1)} s)`)
+    await withCast(async () => {
+      const { errors } = await story()
+      assert.deepEqual(errors, [], 'errors on the page')
+    })
+    console.log(`ok   ${name} ${took()}`)
   } catch (error) {
     failed = true
-    console.log(`FAIL ${name}\n${String(error.stack).split('\n').slice(0, 24).join('\n')}`)
+    console.log(`FAIL ${name} ${took()}\n${String(error.stack).split('\n').slice(0, 24).join('\n')}`)
   }
 }
 
-/** Closes the pages of the stories so far, because every open arena costs time. */
-async function leave() {
-  const gone = visitors.splice(0)
-  if (failed) await Promise.all(gone.map(who => who.shot('last')?.catch?.(() => {})))
-  await Promise.all(gone.map(who => who.page.browserContext().close()))
-}
-
-await leave()
-const together = 4
-while (chosen.length) {
-  await Promise.all(chosen.splice(0, together).map(play))
-  await leave()
-}
+// The next story starts as soon as one is over.
+await Promise.all(
+  Array.from({ length: AT_ONCE }, async () => {
+    while (chosen.length) await play(chosen.shift())
+  }),
+)
 await browser.close()
 await site?.close()
+if (failed) console.log(`Pictures of what failed: ${FAILURES}`)
 process.exit(failed ? 1 : 0)

@@ -12,6 +12,14 @@ const side = { name: 'Brie', cheese: 0 }
 const matchOf = (id, change) => ({ match: id, round: 1, pot: 0, boards: { a: [], b: [] }, a: side, b: side, ...change })
 const IDS = Array.from({ length: 12 }, (_, n) => `match-${n}`)
 
+/** The guesses do not depend on the board that is tried, and a hard one takes long to think of. */
+const guesses = new Map()
+function guessed(match, me, level) {
+  const key = `${match.match} ${me} ${level}`
+  if (!guesses.has(key)) guesses.set(key, guess(match, me, level))
+  return guesses.get(key)
+}
+
 /** How often a board wins against the guesses of many matches, from both sides. */
 function share(mine, level) {
   let wins = 0
@@ -19,7 +27,7 @@ function share(mine, level) {
   for (const id of IDS)
     for (const me of ['a', 'b']) {
       const match = matchOf(id)
-      const done = spar(match, me, mine, guess(match, me, level))
+      const done = spar(match, me, mine, guessed(match, me, level))
       wins += done.wins
       fights += done.rounds.length
     }
