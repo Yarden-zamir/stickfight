@@ -101,13 +101,24 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
   /** Whether any of the picture is on the screen, and not below the fold or on a closed stage. */
   const isSeen = () => inView && size !== '' && !document.hidden
 
+  const WARM = 5 // milliseconds per frame
   let warmFor = null
+  let cold = []
 
-  /** Everything that a round can show gets its shaders at its start. Made on first sight, they would stop the fight for a moment. */
+  /**
+   * Everything that a round can show gets its shaders at its start. Made on first sight, they would stop the fight for
+   * a moment. A few in every frame, after the picture, so that the first one comes as soon as it can.
+   */
   function warmUp() {
-    if (warmFor === stage.shownMap()) return
-    warmFor = stage.shownMap()
-    renderer.compile(scene, camera)
+    if (warmFor !== stage.shownMap()) {
+      warmFor = stage.shownMap()
+      cold = [...scene.children]
+    }
+    if (!cold.length) return
+    const end = performance.now() + WARM
+    renderer.setRenderTarget(drawn) // a shader belongs to the kind of picture that it draws on
+    while (cold.length && performance.now() < end) renderer.compile(cold.pop(), camera, scene)
+    renderer.setRenderTarget(null)
   }
 
   function render() {
@@ -120,11 +131,11 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
     fx.flash.value = feel.flash * 0.4
     fx.lines.value = clamp(feel.speedLines)
     renderer.setRenderTarget(drawn)
-    warmUp()
     renderer.render(scene, camera)
     if (fx.glows.value) glow.render(drawn.texture)
     renderer.setRenderTarget(null)
     last.render(renderer)
+    warmUp()
   }
 
   const SLOW = 26 // milliseconds

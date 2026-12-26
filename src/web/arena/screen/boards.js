@@ -40,7 +40,7 @@ export function createBoards({ fighters, show, cards, texts, old }) {
 
   /** Nobody plays a card any more in this round. */
   function clearCard(side) {
-    if (!show.boards) return old.clearCard(side)
+    if (!show.boards) return void (show.match.old && old.clearCard(side)) // or the match ended before its first round
     playSlot(side).innerHTML = ''
     for (const board of show.boards[side]) board.paint()
   }
