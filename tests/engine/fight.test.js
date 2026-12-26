@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { land } from '../../src/engine/attacks.js'
-import { ARENA, BOO, COUNTER, FRESH, HALF, POWER_HIT, TIRED, heat, patience } from '../../src/engine/constants.js'
-import { BEATS, HP, MOVES, OVERTIME, runRound } from '../../src/engine/index.js'
+import { ARENA, BOO, COUNTER, FRESH, HALF, HEAT, POWER_HIT, TIRED, heat, patience } from '../../src/engine/constants.js'
+import { BEATS, HP, MOVES, OVERTIME, ROUNDS, cleanBoard, runRound } from '../../src/engine/index.js'
 import { beatOf, both, fight, gate, move, randomBoard, randomFights, script, seeded } from './helpers.js'
 
 /** Both moves meet on beat 3, two tiles apart. */
@@ -292,4 +292,26 @@ test('a parry or a sidestep that catches nothing did not work', () => {
 test('a fight changes neither of its boards', () => {
   const board = Object.freeze(randomBoard(seeded(9), 6).map(Object.freeze))
   assert.deepEqual(runRound(board, board, 6), runRound(board, board, 6))
+})
+
+test('the beam reaches across the ring, a counter catches it, and old matches keep the old one', () => {
+  const beam = [{ at: 'A2', move: 'fondue', out: 'right' }]
+  const first = (theirs, version) => runRound(cleanBoard(beam), cleanBoard(theirs), 1, { version }).beats[0]
+  const away = [{ at: 'A2', move: 'charge', out: 'right' }]
+  assert.deepEqual([first(away).a.result, first(away).a.dmg], ['hit', 24], 'from the start tiles')
+  assert.equal(first(away, 4).a.result, 'whiff', 'under the rules before')
+  for (const [move, result] of [
+    ['parry', 'parried'],
+    ['block', 'blocked'],
+    ['dodge', 'dodged'],
+    ['sidestep', 'whiff'],
+    ['fly', 'hit'],
+  ])
+    assert.equal(first([{ at: 'A2', move, out: 'right' }]).a.result, result, move)
+  assert.throws(() => first(away, 2), RangeError)
+})
+
+test('even on the last beat of the last round the beam alone does not fell a healthy rival', () => {
+  const power = 1 + POWER_HIT * (ROUNDS - 1)
+  assert.ok(MOVES.fondue.dmg * power * Math.max(...HEAT) < HP)
 })

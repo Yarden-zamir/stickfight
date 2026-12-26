@@ -36,17 +36,18 @@ function randomFrom(text) {
 }
 
 /** How well a board does on average: health left over, and a win counts more than any health. */
-function worth(board, judges, seat, round) {
+function worth(board, judges, seat, { round, rules: version }) {
   const sum = judges.reduce((total, judge) => {
-    const { hp, winner } = seat === 'a' ? runRound(board, judge, round) : runRound(judge, board, round)
+    const { hp, winner } =
+      seat === 'a' ? runRound(board, judge, round, { version }) : runRound(judge, board, round, { version })
     const lead = seat === 'a' ? hp[0] - hp[1] : hp[1] - hp[0]
     return total + lead + (winner === seat ? 100 : winner ? -100 : 0)
   }, 0)
   return sum / judges.length
 }
 
-function best(boards, judges, seat, round, keep) {
-  const scored = boards.map(board => ({ board, score: worth(board, judges, seat, round) }))
+function best(boards, judges, seat, match, keep) {
+  const scored = boards.map(board => ({ board, score: worth(board, judges, seat, match) }))
   return scored
     .sort((one, two) => two.score - one.score)
     .slice(0, keep)
@@ -67,10 +68,10 @@ export function guess(match, me, level) {
   if (tries === 1) return hands(foe, GUESSES)
 
   // A good rival expects a good hand from the player too.
-  const judges = best(hands(me, POOL), hands(foe, FIRST_LOOK * 2), me, round, JUDGES)
+  const judges = best(hands(me, POOL), hands(foe, FIRST_LOOK * 2), me, match, JUDGES)
   return Array.from({ length: GUESSES }, () => {
-    const some = best(hands(foe, tries), judges.slice(0, FIRST_LOOK), foe, round, SECOND_LOOK)
-    return best(some, judges, foe, round, 1)[0]
+    const some = best(hands(foe, tries), judges.slice(0, FIRST_LOOK), foe, match, SECOND_LOOK)
+    return best(some, judges, foe, match, 1)[0]
   })
 }
 

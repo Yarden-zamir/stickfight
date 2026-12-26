@@ -1,6 +1,6 @@
 // A match is a list of signed moves. This file turns the list into the state of the match. docs/protocol.md has the
 // table of every state and move. Everything in a row was written by a stranger.
-import { KO_BONUS, ROUNDS, VERSION, WEDGES, cleanCards, otherSeat, runRound } from '../engine/index.js'
+import { KO_BONUS, ROUNDS, WEDGES, cleanCards, movesOf, otherSeat, runRound } from '../engine/index.js'
 import { canon, isSmall } from './canon.js'
 import { cleanColor, cleanName, cleanTaunt, nameBeside, tidyCard } from './clean.js'
 import { sha256 } from './sha256.js'
@@ -152,7 +152,7 @@ function begin({ data, createdAt }) {
     reason: null,
     ended: null,
   }
-  if (data.rules !== VERSION) finish(state, createdAt, null, 'the rules changed during this match')
+  if (!movesOf(data.rules)) finish(state, createdAt, null, 'the rules changed during this match')
   return state
 }
 
@@ -265,7 +265,7 @@ function fight(state, at) {
     player.board = [...player.board, ...(player.shown?.cards ?? [])]
     if (!player.passed) player.missed = 0
   }
-  const result = runRound(a.board, b.board, round, { explain: true })
+  const result = runRound(a.board, b.board, round, { explain: true, version: state.rules })
   const prize = WEDGES[round - 1] + state.pot
   const bonus = result.winner && result.ko ? KO_BONUS : 0
   if (result.winner) state[result.winner].cheese += prize + bonus

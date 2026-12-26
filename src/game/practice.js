@@ -11,7 +11,6 @@ export { HOUSE }
 const PREFIX = 'local-'
 const GAMES = 'practice' // the ids of the kept matches, newest first
 const KEPT = 100
-const SAME_FIGHT = 3 // since these rules every fight goes the same way, so games from then still play
 const HOUSE_COLOR = '#ffd23f'
 const TRIES = 15 // boards that the house tries every round
 const WHIM = 40 // HP that its judgement is off by, so that it can be beaten
@@ -59,11 +58,11 @@ export function turnOf(match) {
 export const isPractice = id => String(id).startsWith(PREFIX)
 
 /** The house sees only what a player can see: the boards of the rounds before. */
-function houseCards({ boards, round }, style, random) {
+function houseCards({ boards, round, rules }, style, random) {
   if (round === 1) return OPENINGS[style]
   const tries = Array.from({ length: TRIES }, () => {
     const cards = improvise(boards.b, round, random)
-    const { hp } = runRound([...boards.b, ...cards], boards.a, round)
+    const { hp } = runRound([...boards.b, ...cards], boards.a, round, { version: rules })
     return { cards, score: hp[0] - hp[1] + random() * WHIM }
   })
   return tries.reduce((best, next) => (next.score > best.score ? next : best)).cards
@@ -91,9 +90,7 @@ export function createPractice({ store, random = Math.random }) {
   }
 
   function show(id, game) {
-    const [open, ...rest] = game.rows
-    const today = open.data.rules >= SAME_FIGHT ? { ...open, data: { ...open.data, rules: VERSION } } : open
-    const match = replay([today, ...rest])
+    const match = replay(game.rows)
     if (!match) throw missing(id) // saved by an older version of the page
     if (game.couch) return { ...match, match: id, couch: true, deadline: null }
     return { ...match, match: id, house: true, deadline: null, b: { ...match.b, name: HOUSE, color: HOUSE_COLOR } }

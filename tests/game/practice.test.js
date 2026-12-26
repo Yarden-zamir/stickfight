@@ -93,7 +93,7 @@ test('two players on one device: who gives up is who holds it', async () => {
 
 test('report: the recorded words', () => {
   for (const { seat, round, want } of JSON.parse(readFileSync(new URL('../golden/reports.json', import.meta.url)))) {
-    const { beats } = runRound(round.decks.a, round.decks.b, round.round, { explain: true })
+    const { beats } = runRound(round.decks.a, round.decks.b, round.round, { explain: true, version: 4 })
     assert.deepEqual(report({ rounds: [{ ...round, beats }] }, seat), want)
   }
   assert.equal(report({ rounds: [] }, 'a'), null)

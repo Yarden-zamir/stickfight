@@ -74,7 +74,7 @@ State of a live match: `phase` is `'seal'` or `'show'`, and `since` is the `crea
 - `quit` loses the match at any time before it is done. While the match is `waiting`, it is only `cancelled`, without a winner.
 - A `waiting` match is stale 5 minutes after `open`: it is `done` with the reason `nobody came`, and a `join` after that is ignored.
 - A live match without a valid move for 15 minutes is `done`. If exactly one seat had done its part of the phase, that seat wins with the reason `opponent left the ring`: otherwise somebody could save a lost match by not showing, whenever the rival has closed the page. If not, the reason is `both fighters left the ring` and nobody wins. These two are the only places where `now` matters.
-- A match that was opened with other `rules` than today's `VERSION` is `done` with the reason `the rules changed during this match`.
+- A match is fought by the moves of the `rules` it was opened with, from version `OLDEST` on (`movesOf`). When a move changes, its old numbers go into `BEFORE` in `constants.js`. Older matches are `done` with the reason `the rules changed during this match`. New matches only start with today's `VERSION`.
 
 The full table of states and moves is in [protocol.md](protocol.md).
 
@@ -156,4 +156,4 @@ The champions are a friendly table and never proof of anything. Keys are free, s
 
 ## Limits to keep in mind
 
-The collection holds 10,000 rows, and a match takes about 20 (26 if both always lock at the same moment). `tools/archive.mjs` moves finished matches into `archive/` and deletes their rows. Run it before every change of the rules, because `replay` always fights with today's engine. One address may post 60 moves a minute.
+The collection holds 10,000 rows, and a match takes about 20 (26 if both always lock at the same moment). `tools/archive.mjs` moves finished matches into `archive/` and deletes their rows. Run it before a change of the rules that `BEFORE` cannot express, because `replay` fights with today's engine. One address may post 60 moves a minute.

@@ -1,14 +1,21 @@
-import { ARENA, FRESH, HALF, HP, LANE, MAX_POWER, MOVES, POWER_HIT, TIRED } from './constants.js'
+import { ARENA, FRESH, HALF, HP, LANE, MAX_POWER, POWER_HIT, TIRED, VERSION, movesOf } from './constants.js'
 import { Spark } from './spark.js'
 
 const ATTACKS = ['strike', 'grab', 'throw', 'ult']
 const STUNNED = { kind: 'stunned' }
 
-export const ruleOf = move => (move === 'stunned' ? STUNNED : MOVES[move])
+let moves = movesOf(VERSION)
+/** The next round goes by the moves of this version. A round is fought in one go, so two never mix. */
+export function fightBy(version) {
+  moves = movesOf(version)
+  if (!moves) throw new RangeError(`no fights with rules ${version}`)
+}
+
+export const ruleOf = move => (move === 'stunned' ? STUNNED : moves[move])
 export const isAttack = move => ATTACKS.includes(ruleOf(move).kind)
 /** Close attacks: they lunge when they start out of range. */
-export const isMelee = move => ['strike', 'grab'].includes(MOVES[move]?.kind)
-const isGuard = move => MOVES[move]?.kind === 'guard'
+export const isMelee = move => ['strike', 'grab'].includes(moves[move]?.kind)
+const isGuard = move => moves[move]?.kind === 'guard'
 
 /** One side of a round: where it stands, how it feels, and what it remembers. */
 export class Fighter {
@@ -43,7 +50,7 @@ export class Fighter {
   /** Why this move is impossible right now, or null. */
   whyNot(move, rival) {
     if (isGuard(move) && isGuard(this.last)) return 'guarded last beat'
-    if (this.uses[move] >= MOVES[move].uses) return 'no uses left'
+    if (this.uses[move] >= moves[move].uses) return 'no uses left'
     if (move === 'sidestep' && this.freeLane(rival) === null) return 'no free lane'
     if (move === 'fly' && this.air) return 'already flying'
     return null

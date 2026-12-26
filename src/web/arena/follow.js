@@ -1,9 +1,9 @@
-import { ROUNDS } from '../../engine/index.js'
+import { ROUNDS, VERSION } from '../../engine/index.js'
 import { icon } from '../rulebook/index.js'
 import { $ } from './lib/dom.js'
 import { adapt } from './old/adapt.js'
 import { learnOldMoves } from './old/moves.js'
-import { rulesOf } from './old/rules.js'
+import { numbersOf, rulesOf } from './old/rules.js'
 import { SIDES } from './lib/ring.js'
 
 const RETRY = 1500
@@ -44,6 +44,7 @@ export function createFollow({
     let rules = []
     try {
       if (match.old) rules = await rulesOf(match)
+      else if (match.rules < VERSION) rules = [await numbersOf(match)]
     } catch {
       setTimeout(() => latest === news && receive(news), RETRY)
       return

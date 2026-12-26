@@ -1,11 +1,16 @@
 // How a rulebook explains a match with older rules: their numbers, their texts, and stamina.
 import { icon, title } from '../../rulebook/index.js'
 
+/** The rules of the time of a match, with their numbers. */
+export async function numbersOf({ rules = 1 }) {
+  const answer = await fetch(`/rules/${rules}.json`)
+  if (!answer.ok) throw new Error(`rules ${rules}: ${answer.status}`)
+  return answer.json()
+}
+
 /** Resolves with the arguments for rulebook.use(). */
 export async function rulesOf(match) {
-  const answer = await fetch(`/rules/${match.rules ?? 1}.json`)
-  if (!answer.ok) throw new Error(`rules ${match.rules}: ${answer.status}`)
-  const rules = await answer.json()
+  const rules = await numbersOf(match)
   rules.power.charge = 1
   if (!match.old.moods) {
     rules.patience = 2

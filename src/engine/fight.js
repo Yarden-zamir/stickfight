@@ -8,11 +8,12 @@ import {
   NIBBLE,
   OVERTIME,
   START_TILES,
+  VERSION,
   heat,
   patience,
 } from './constants.js'
 import { resolveAttacks, roundHalfEven } from './attacks.js'
-import { Fighter, ruleOf } from './fighter.js'
+import { Fighter, fightBy, ruleOf } from './fighter.js'
 import { moveFighters } from './movement.js'
 
 // An attack that reached the rival, or a defence that caught something. Everything else bores the crowd.
@@ -21,9 +22,10 @@ const SUCCESS = ['hit', 'parry', 'slipped', 'healed']
 
 /**
  * Fights one round between two clean boards. The same boards in the same round always give the same fight.
- * With `explain`, every beat also tells which cards it could have played.
+ * With `explain`, every beat also tells which cards it could have played. `version` is that of the rules of the match.
  */
-export function runRound(cardsA, cardsB, round, { explain = false } = {}) {
+export function runRound(cardsA, cardsB, round, { explain = false, version = VERSION } = {}) {
+  fightBy(version)
   const a = new Fighter(cardsA, START_TILES[0], 1, round)
   const b = new Fighter(cardsB, START_TILES[1], -1, round)
   const beats = []

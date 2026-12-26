@@ -1,5 +1,7 @@
 // Of the rules. Matches remember it, so that old ones are explained the way they were fought.
-export const VERSION = 4
+export const VERSION = 5
+/** The first version whose matches still play today, by the moves of their time. */
+export const OLDEST = 3
 
 // A match
 export const ROUNDS = 6
@@ -124,13 +126,13 @@ export const MOVES = freeze({
   },
   fondue: {
     kind: 'ult',
-    dmg: 40,
-    range: 2,
+    dmg: 24,
+    range: 12,
     speed: 0,
     push: 3,
     uses: 1,
-    hits: ['low', 'mid', 'high'],
-    text: 'Ultimate beam, the slowest attack. Once per round. Goes under parry and reaches fliers. Short: it needs a rival who is right in front of you, and does not lunge like a close attack.',
+    hits: ['mid', 'high'],
+    text: 'Ultimate beam across the whole ring, as hard as the hardest punch and the slowest attack of all. Once per round. Reaches fliers. A block stops it and a parry strikes back.',
   },
   block: {
     kind: 'guard',
@@ -179,6 +181,33 @@ export const MOVES = freeze({
     text: "Free. Rushes up to 2 forward into the opponent's lane and swings.",
   },
 })
+
+/** What a move was like up to a version of the rules. */
+const BEFORE = [
+  {
+    upTo: 4,
+    moves: {
+      fondue: {
+        kind: 'ult',
+        dmg: 40,
+        range: 2,
+        speed: 0,
+        push: 3,
+        uses: 1,
+        hits: ['low', 'mid', 'high'],
+        text: 'Ultimate beam, the slowest attack. Once per round. Goes under parry and reaches fliers. Short: it needs a rival who is right in front of you, and does not lunge like a close attack.',
+      },
+    },
+  },
+]
+const BOOKS = Object.fromEntries(
+  Array.from({ length: VERSION - OLDEST + 1 }, (_, i) => OLDEST + i).map(version => [
+    version,
+    freeze(Object.assign({ ...MOVES }, ...BEFORE.filter(({ upTo }) => version <= upTo).map(({ moves }) => moves))),
+  ]),
+)
+/** The moves of a version, or undefined if its matches can only be watched. */
+export const movesOf = version => BOOKS[version]
 
 /** The moves a card can hold: all but the free one on START. */
 export const CARDS = Object.keys(MOVES).filter(move => !MOVES[move].auto)

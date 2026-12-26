@@ -22,10 +22,10 @@ test('every recorded fight goes the same way, beat for beat', () => {
   const fights = golden('fights')
   assert.ok(fights.length > 300)
   fights.forEach(({ a, b, round, explained, plain, full }, i) => {
-    const fight = runRound(a, b, round, { explain: true })
+    const fight = runRound(a, b, round, { explain: true, version: 4 })
     if (full) assert.deepEqual(plainJson(fight), full, `fight ${i}`)
     assert.equal(hash(fight), explained, `fight ${i}, explained`)
-    assert.equal(hash(runRound(a, b, round)), plain, `fight ${i}, plain`)
+    assert.equal(hash(runRound(a, b, round, { version: 4 })), plain, `fight ${i}, plain`)
   })
 })
 

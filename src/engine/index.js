@@ -21,6 +21,7 @@ export {
   MAX_TEST_LENGTH,
   isMeltdown,
   isOvertime,
+  movesOf,
   otherSeat,
 } from './constants.js'
 export { FIELDS, holds, parseCondition } from './conditions.js'

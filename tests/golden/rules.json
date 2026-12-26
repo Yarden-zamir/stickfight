@@ -1,6 +1,6 @@
 {
  "goal": "Win the Big Cheese: hold more cheese wedges than your opponent after 6 rounds.",
- "version": 4,
+ "version": 5,
  "rounds": 6,
  "beats_per_round": 16,
  "half": 0.5,
@@ -135,17 +135,16 @@
   },
   "fondue": {
    "kind": "ult",
-   "dmg": 40,
-   "range": 2,
+   "dmg": 24,
+   "range": 12,
    "speed": 0,
    "push": 3,
    "uses": 1,
    "hits": [
-    "low",
     "mid",
     "high"
    ],
-   "text": "Ultimate beam, the slowest attack. Once per round. Goes under parry and reaches fliers. Short: it needs a rival who is right in front of you, and does not lunge like a close attack."
+   "text": "Ultimate beam across the whole ring, as hard as the hardest punch and the slowest attack of all. Once per round. Reaches fliers. A block stops it and a parry strikes back."
   },
   "block": {
    "kind": "guard",
