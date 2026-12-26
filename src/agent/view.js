@@ -2,7 +2,8 @@
 import { EACH, FIRST, GATES, otherSeat, withCells } from '../engine/index.js'
 import { isPractice } from '../game/practice.js'
 import { knockedOut, report } from '../game/report.js'
-import { beatLine } from './beats.js'
+import { beatLine, exitName, isPassedGate } from './beats.js'
+import { lessons } from './lessons.js'
 import { stakes } from './stakes.js'
 
 const PRIZES = { won: 'THE BIG CHEESE', lost: 'a crumb', shared: 'half a cheese each' }
@@ -42,12 +43,40 @@ export function view(match, seat, { site, now, beats = false }) {
 
 function lastRound(match, seat, beats) {
   const last = match.rounds.at(-1)
+  const fought = beatsOf(last, seat)
   return {
-    round_result: report(match, seat),
+    round_result: lesson(report(match, seat), fought, misses(match, seat)),
     opponent_taunt: last.taunts[otherSeat(seat)] || '(said nothing)',
-    last_round: beatsOf(last, seat).map(beat => (beats ? beat : beatLine(beat))),
+    last_round: beats ? fought : fought.map(beatLine),
   }
 }
+
+/** The report that everybody gets, without what `opponent_board` says, and with the reasons behind the numbers. */
+function lesson({ opponent_added, ...result }, beats, misses) {
+  const cards = list => list.map(card => (card.gate ? { ...card, exits: named(card.exits) } : card))
+  // `lessons` tells more about every gate, also about one that leads to the scrap on purpose.
+  const scraps = beats.filter(({ you }) => you.move === 'scrap')
+  const told = [
+    'These gates always chose the same exit',
+    ...(scraps.every(({ you }) => you.path.some(isPassedGate)) ? ['No playable move on the route'] : []),
+  ]
+  const notes = result.notes.filter(note => !told.some(start => note.startsWith(start)))
+  return {
+    ...result,
+    your_cards: cards(result.your_cards),
+    opponent_cards: cards(result.opponent_cards),
+    notes: [...misses, ...notes, ...lessons(beats)],
+  }
+}
+/** `missed` counts the turns in a row that a player let pass. */
+const misses = (match, seat) => [
+  ...(match[seat].missed
+    ? ['Your time ran out, so none of your cards were added. A second miss in a row loses the match.']
+    : []),
+  ...(match[otherSeat(seat)].missed ? ['Your opponent missed the turn and added nothing.'] : []),
+]
+
+const named = exits => Object.fromEntries(Object.entries(exits).map(([exit, times]) => [exitName(exit), times]))
 
 function outcome(match, seat) {
   const result = match.winner ? (match.winner === seat ? 'won' : 'lost') : 'shared'

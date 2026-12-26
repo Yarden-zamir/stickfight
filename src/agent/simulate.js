@@ -1,7 +1,8 @@
 // Fights on this computer, as many as an agent likes. The engine is the one that decides the match.
-import { BadCard, cleanCards, simulate } from '../engine/index.js'
+import { BadCard, simulate } from '../engine/index.js'
 import { knockedOut } from '../game/report.js'
 import { beatLine } from './beats.js'
+import { readHand } from './hand.js'
 
 const KNOWN = ['cards', 'opponent_cards', 'my_board', 'opponent_board', 'round', 'beats']
 
@@ -37,7 +38,7 @@ function lay(what, board, hands, noun, round) {
   if (!Array.isArray(board)) throw new BadCard(`${what} must be a list of cards`)
   const isList = Array.isArray(hands)
   if (isList && (!hands.length || !hands.every(Array.isArray)))
-    return { many: false, boards: [['', [...board, ...cleanCards(hands, round)]]] }
+    return { many: false, boards: [['', [...board, ...readHand(hands, round)]]] }
   const named = isList ? hands.map((hand, i) => [`${noun} ${i + 1}`, hand]) : Object.entries(hands)
   if (!named.length) throw new BadCard(`give at least one ${noun}, like {"plan A": [cards]}`)
   return { many: true, boards: named.map(([name, hand]) => [name, [...board, ...cleaned(name, hand, round)]]) }
@@ -45,7 +46,7 @@ function lay(what, board, hands, noun, round) {
 
 function cleaned(name, hand, round) {
   try {
-    return cleanCards(hand, round)
+    return readHand(hand, round)
   } catch (error) {
     if (error instanceof BadCard) throw new BadCard(`${name}: ${error.message}`)
     throw error

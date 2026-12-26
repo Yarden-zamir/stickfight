@@ -12,8 +12,14 @@ export function stakes({ round, pot, ...match }, seat) {
   if (round === ROUNDS) return `${pays} It is the last one. ${lastRound(lead, prize)} ${tie}`
 
   const left = prize + WEDGES.slice(round).reduce((sum, wedges) => sum + wedges, 0)
+  const most = left + KO_BONUS * (ROUNDS - round + 1)
+  if (Math.abs(lead) > most)
+    return `${pays} The match is decided: ${lead > 0 ? 'nobody can take it from you any more' : 'you cannot win it any more'}. Fight for the show.`
   const needs = ahead => Math.max(0, Math.floor((left - ahead) / 2) + 1)
-  return `${pays} ${plural(left, 'wedge')} are left in the match. Without knockouts you need ${needs(lead)} of them to win it, the opponent ${needs(-lead)}. ${tie}`
+  const [mine, theirs] = [needs(lead), needs(-lead)]
+  const you = mine > left ? 'you cannot win it' : `you need ${mine || 'none'} of them to win it`
+  const opponent = `the opponent ${theirs > left ? 'cannot win it' : theirs || 'none'}`
+  return `${pays} ${plural(left, 'wedge')} are left in the match. Without knockouts ${you}, ${opponent}. ${tie}`
 }
 
 /** "a win by knockout" and "a win" are any win. */
@@ -26,6 +32,8 @@ const shorter = names =>
     names,
   )
 
+const eitherOf = names => [names.slice(0, -1).join(', '), names.at(-1)].filter(Boolean).join(' or ')
+
 function lastRound(lead, prize) {
   const ends = [
     ['a win by knockout', prize + KO_BONUS],
@@ -37,7 +45,7 @@ function lastRound(lead, prize) {
   const having = test => ends.filter(([, change]) => test(lead + change)).map(([name]) => name)
   const say = (names, what) =>
     names.length
-      ? [`${what} ${names.length === ends.length ? 'whatever happens' : `with ${shorter(names).join(' or ')}`}.`]
+      ? [`${what} ${names.length === ends.length ? 'whatever happens' : `with ${eitherOf(shorter(names))}`}.`]
       : []
   return [
     ...say(

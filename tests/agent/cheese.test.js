@@ -91,6 +91,18 @@ test('mistakes send nothing and say what to do', async () => {
   assert.match((await fails(['cards', '1', "[{'at'}]"], { env })).error, /not JSON/)
   assert.match((await fails(['cards', '2', '[]'], { env })).error, /round 1, not 2/)
   assert.match((await fails(['dance'], { env })).error, /no command/)
+  assert.match((await fails(['fight', '--name', 'Gouda', 'Vibes'], { env })).error, /"Vibes"/)
+  assert.match((await fails(['fight', '--name', 'Ab', '--color', 'red'], { env })).error, /not a color/)
+})
+
+test('a fighter who is waiting already hears about it', async () => {
+  const env = { CHEESE_DIR: join(dir, 'twins') }
+  const start = () => run(dir, ['fight', '--name', 'Twin', '--room', 'twins', '--wait', '0'], { env })
+  const { match } = await start()
+  const again = await start()
+  assert.equal(again.match, match)
+  assert.match(again.note, /name of its own/)
+  await run(dir, ['quit'], { env })
 })
 
 test('an old copy asks for the new rules', async () => {
