@@ -3,11 +3,8 @@ import { V3, clamp } from '../lib/math.js'
 import { calm } from '../lib/ring.js'
 import { NOISE, VUV, clockU } from '../lib/shaders.js'
 import * as THREE from 'three'
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js'
+import { createGlow } from './glow.js'
 
 export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
   const { scene, camera, cameraLook } = stage
@@ -28,7 +25,9 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
   }
 
   const fx = {
-    tDiffuse: { value: null },
+    seen: { value: null }, // the scene as it was drawn
+    glow: { value: null },
+    glows: { value: 1 },
     c: { value: new THREE.Vector2(0.5, 0.5) },
     blur: { value: 0 },
     ca: { value: 0 },
@@ -39,33 +38,34 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
     asp: { value: 2 },
   }
 
-  let composer
-  let bloom
+  let drawn // the scene, before the last pass
+  let glow
+  let last // from the drawn scene to the screen in one go: glow, blur, lines, flash, tones and colors
 
   if (renderer) {
     renderer.shadowMap.enabled = true
     renderer.toneMapping = THREE.NeutralToneMapping
-    composer = new EffectComposer(
-      renderer,
-      new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }),
-    )
-    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.26, 0.5, 1.1)
-    const fxPass = new ShaderPass(
+    drawn = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 })
+    glow = createGlow(renderer)
+    fx.seen.value = drawn.texture
+    fx.glow.value = glow.texture
+    last = new FullScreenQuad(
       new THREE.ShaderMaterial({
         uniforms: fx,
+        depthTest: false,
+        depthWrite: false,
         vertexShader: VUV,
-        fragmentShader: `varying vec2 vUv;uniform sampler2D tDiffuse;uniform vec2 c;uniform float blur,ca,inv,flash,lines,t,asp;${NOISE}
-      void main(){vec2 d=vUv-c;vec3 s=vec3(0.);if(blur>.002){for(int i=0;i<9;i++)s+=texture2D(tDiffuse,c+d*(1.-blur*float(i)/9.)).rgb;s/=9.;}else s=texture2D(tDiffuse,vUv).rgb;
-      if(ca>.0005){s.r=mix(s.r,texture2D(tDiffuse,c+d*(1.+ca)).r,.8);s.b=mix(s.b,texture2D(tDiffuse,c+d*(1.-ca)).b,.8);}
+        fragmentShader: `varying vec2 vUv;uniform sampler2D seen,glow;uniform vec2 c;uniform float glows,blur,ca,inv,flash,lines,t,asp;${NOISE}
+      vec3 at(vec2 p){return texture2D(seen,p).rgb+texture2D(glow,p).rgb*glows;}
+      void main(){vec2 d=vUv-c;vec3 s=vec3(0.);if(blur>.002){for(int i=0;i<9;i++)s+=at(c+d*(1.-blur*float(i)/9.));s/=9.;}else s=at(vUv);
+      if(ca>.0005){s.r=mix(s.r,at(c+d*(1.+ca)).r,.8);s.b=mix(s.b,at(c+d*(1.-ca)).b,.8);}
       vec2 q=d*vec2(asp,1.);float r=length(q),a=atan(q.y,q.x);float l=step(.66,n(vec2(a*34.,floor(t*22.)*3.1)))*smoothstep(.34,.85,r);s=mix(s,vec3(1.),l*lines*.75);
-      float lum=dot(s,vec3(.3,.59,.11));vec3 ink=vec3(step(lum,.5))*vec3(1.,.93,.7);s*=1.-smoothstep(.55,1.25,length(vUv-.5)*1.5)*.45;s+=flash;s=mix(s,ink,inv);gl_FragColor=vec4(s,1.);}`,
+      float lum=dot(s,vec3(.3,.59,.11));vec3 ink=vec3(step(lum,.5))*vec3(1.,.93,.7);s*=1.-smoothstep(.55,1.25,length(vUv-.5)*1.5)*.45;s+=flash;s=mix(s,ink,inv);gl_FragColor=vec4(s,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      }`,
       }),
-      'tDiffuse',
     )
-    composer.addPass(new RenderPass(scene, camera))
-    composer.addPass(bloom)
-    composer.addPass(fxPass)
-    composer.addPass(new OutputPass())
   }
 
   let quality = Math.min(devicePixelRatio || 1, 1.6)
@@ -78,8 +78,9 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
     if (!w || !h) return
     renderer.setPixelRatio(quality)
     renderer.setSize(w, h, false)
-    composer.setPixelRatio(quality)
-    composer.setSize(w, h)
+    const [wide, high] = [Math.floor(w * quality), Math.floor(h * quality)]
+    drawn.setSize(wide, high)
+    glow.setSize(wide, high)
     camera.aspect = fx.asp.value = w / h
     camera.updateProjectionMatrix()
     scaleU.value = h * quality * 1.45
@@ -96,7 +97,11 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
     fx.inv.value = feel.negative > 0 && !calm ? 1 : 0
     fx.flash.value = feel.flash * 0.4
     fx.lines.value = clamp(feel.speedLines)
-    composer.render()
+    renderer.setRenderTarget(drawn)
+    renderer.render(scene, camera)
+    if (fx.glows.value) glow.render(drawn.texture)
+    renderer.setRenderTarget(null)
+    last.render(renderer)
   }
 
   /** Slow machine: render fewer pixels first, then drop the glow. */
@@ -107,10 +112,10 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
     if (quality > 0.75) {
       quality = Math.max(0.75, quality * 0.75)
       resize()
-    } else if (bloom?.enabled) bloom.enabled = false
+    } else fx.glows.value = 0
   }
 
-  const pictureState = () => ({ quality, bloom: bloom?.enabled })
+  const pictureState = () => ({ quality, bloom: !!fx.glows.value })
 
   return { renderer, render, keepUp, resize, pictureState }
 }
