@@ -1,4 +1,5 @@
 // Draws a deck as a board of cards joined by pipes, and moves the spark through it.
+import { tagOf } from './rulebook/face.js'
 import { COLS, ROWS, SIDES, START, exits, isGate, neighbours } from '../engine/index.js'
 
 export const ARROW = { up: '↑', down: '↓', left: '←', right: '→' }
@@ -12,7 +13,7 @@ const PIPE = {
   out: '#19b35a',
   plain: '#cbbce6',
 }
-const TAG = { out: '✓', miss: '✗', else: 'E' }
+const TAG = { out: '✓', miss: '✗' }
 
 /** All cells in reading order. */
 const CELLS = Array.from(
@@ -120,7 +121,7 @@ export function makeBoard(el, deck, { mini = false, html, start = 'START' }) {
     const tag =
       mini || only
         ? ''
-        : `<circle cx="${x}" cy="${y}" r="8" fill="${color}" stroke="${INK}" stroke-width="2"/><text x="${x}" y="${y + 3.8}">${TAG[way] ?? way + 1}</text>`
+        : `<circle cx="${x}" cy="${y}" r="8" fill="${color}" stroke="${INK}" stroke-width="2"/><text x="${x}" y="${y + 3.8}">${TAG[way] ?? tagOf(deck[i], way)}</text>`
     return `<g class="pg" data-k="${id}" ${mini ? '' : 'data-t="pipe"'}><path d="${line}" stroke="${INK}" stroke-width="${13 * k}" stroke-linecap="round"/><path d="${line}" stroke="${color}" stroke-width="${6.5 * k}" ${dashes}/>${head}${tag}</g>`
   }
 

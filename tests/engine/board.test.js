@@ -149,8 +149,19 @@ test('a clean board keeps the round of its cards and can be cleaned again', () =
   const board = randomBoard(seeded(4), ROUNDS)
   assert.deepEqual(cleanBoard(board), board)
   assert.equal(cleanBoard([move('A2', 'jab')])[0].round, 1)
-  assert.throws(() => cleanBoard([...board, move('A2', 'jab')]), { message: 'a board is a list of up to 19 cards' })
+  const full = Array.from({ length: 25 }, () => move('A2', 'jab'))
+  assert.equal(cleanBoard(full).length, 25)
+  assert.throws(() => cleanBoard([...full, move('A2', 'jab')]), { message: 'a board is a list of up to 25 cards' })
   assert.throws(() => cleanBoard([board[0], { ...board[1], at: 'Z9' }]), { message: /^card 2: bad cell 'Z9'/ })
+})
+
+test('one gate a round is free: it comes on top of the moves and never replaces one', () => {
+  const moves = ['A2', 'B2', 'C2', 'D2'].map(at => move(at, 'jab'))
+  const free = gate('A1', [['distance > 3', 'right']], 'down')
+  assert.equal(cleanCards([...moves, free], 1).length, 5)
+  assert.throws(() => cleanCards([...moves, move('D3', 'jab')], 1), { message: /^at most 4 moves this round/ })
+  assert.throws(() => cleanCards([free, { ...free, at: 'B1' }], 1), { message: 'at most 1 gate per round' })
+  assert.throws(() => cleanCards([...moves, free], 2), { message: /up to 3 moves this round, plus 1 free gate/ })
 })
 
 test('improvised cards are always legal and begin at START', () => {
@@ -158,7 +169,7 @@ test('improvised cards are always legal and begin at START', () => {
   const used = new Set()
   for (let i = 0; i < 300; i++) {
     const board = randomBoard(random, ROUNDS) // checks the cards of every round
-    assert.equal(board.length, 19)
+    assert.equal(board.filter(card => card.move).length, 19)
     assert.equal(board[0].at, START)
     board.forEach(card => used.add(card.move ?? 'gate'))
   }

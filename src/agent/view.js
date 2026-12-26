@@ -1,5 +1,5 @@
 // A match as one seat sees it, short enough to read every round.
-import { EACH, FIRST, otherSeat, withCells } from '../engine/index.js'
+import { EACH, FIRST, GATES, otherSeat, withCells } from '../engine/index.js'
 import { isPractice } from '../game/practice.js'
 import { knockedOut, report } from '../game/report.js'
 import { beatLine } from './beats.js'
@@ -59,7 +59,8 @@ function open(match, seat, now) {
   const seconds = match.deadline && Math.max(0, Math.round((match.deadline - now) / 1000))
   return {
     stakes: stakes(match, seat),
-    cards_allowed: match.round === 1 ? FIRST : EACH,
+    moves_allowed: match.round === 1 ? FIRST : EACH,
+    free_gates: GATES,
     ...(match.deadline && { [match[seat].ready ? 'opponent_seconds_left' : 'your_seconds_left']: seconds }),
   }
 }

@@ -17,10 +17,11 @@ const OPENS = 60 // open matches that a player gets to see, the newest ones
  * with more than 60 rows is left out, because an honest match has 20 to 26. The lookups use the site's index on `match`,
  * which also refuses JSON that is too deep for SQLite.
  */
-export const RECENT_SQL = `
+const latestSql = where =>
+  `
 WITH latest AS (
   SELECT json_extract(data_json, '$.match') AS match
-  FROM rows WHERE collection = 'moves' ORDER BY created_at DESC LIMIT 1000
+  FROM rows WHERE collection = 'moves' ${where} ORDER BY created_at DESC LIMIT 1000
 ), matches AS (
   SELECT DISTINCT match FROM latest WHERE typeof(match) = 'text' AND length(match) = 16
 ), sized AS (
@@ -33,6 +34,9 @@ WITH latest AS (
 SELECT rows.id, rows.data_json, rows.created_at
 FROM chosen JOIN rows ON rows.collection = 'moves' AND json_extract(rows.data_json, '$.match') = chosen.match
 WHERE chosen.total <= 500 ORDER BY chosen.started DESC, rows.created_at`.trim()
+export const RECENT_SQL = latestSql('')
+/** The page after that: the same for matches that began before `before`, a time of the site. */
+export const OLDER_SQL = latestSql('AND created_at < CAST(:before AS INTEGER)')
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 
@@ -102,6 +106,20 @@ export function createLedger({ origin, site = builtFor(origin), fetch = globalTh
     } while (cursor)
   }
 
+  /** What a named query knows, by match. */
+  async function list(query) {
+    const { rows } = await persist(() => request(`/_kitshn/query/${query}`))
+    const matches = new Map()
+    for (const { id, created_at: createdAt, data_json: json } of rows) {
+      const row = { id, createdAt, data: JSON.parse(json) }
+      const { match } = row.data
+      if (!isMatchId(match)) continue
+      if (!matches.has(match)) matches.set(match, { match, rows: [] })
+      matches.get(match).rows.push(row)
+    }
+    return [...matches.values()]
+  }
+
   return {
     site,
     now: clock.now,
@@ -139,18 +157,9 @@ export function createLedger({ origin, site = builtFor(origin), fetch = globalTh
       return [...rows]
     },
 
-    async recent() {
-      const { rows } = await persist(() => request('/_kitshn/query/recent'))
-      const matches = new Map()
-      for (const { id, created_at: createdAt, data_json: json } of rows) {
-        const row = { id, createdAt, data: JSON.parse(json) }
-        const { match } = row.data
-        if (!isMatchId(match)) continue
-        if (!matches.has(match)) matches.set(match, { match, rows: [] })
-        matches.get(match).rows.push(row)
-      }
-      return [...matches.values()]
-    },
+    recent: () => list('recent'),
+    /** Matches that began before this time of the site. */
+    older: before => list(`older?before=${Number(before)}`),
 
     /** Only what is `wanted` counts, so nobody can fill the places with matches that this player could never join. */
     async opens(room, wanted = () => true) {

@@ -38,7 +38,7 @@ export function exits(card) {
     : [['out', card.out]]
 }
 
-/** How many cards a player may lay in a round. */
+/** How many move cards a player may lay in a round. Gates are extra. */
 export const budget = round => (round === 1 ? FIRST : EACH)
 
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -114,14 +114,16 @@ function forCard(card, index, check) {
 /** Checks the new cards of one round. They go on empty cells or cover older cards, which never move or change. */
 export function cleanCards(cards, round = 1) {
   const limit = budget(round)
-  if (!Array.isArray(cards) || cards.length > limit)
-    throw new BadCard(`cards must be a list of up to ${limit} cards this round, at most ${GATES} of them a gate`)
+  if (!Array.isArray(cards) || cards.length > limit + GATES)
+    throw new BadCard(`cards must be a list of up to ${limit} moves this round, plus ${GATES} free gate`)
   const clean = []
   cards.forEach((card, i) => {
     const taken = clean.map(other => other.at)
     clean.push(forCard(card, i, () => cleanCard(card, round, taken)))
   })
-  if (clean.filter(isGate).length > GATES) throw new BadCard(`at most ${GATES} gate per round`)
+  const gates = clean.filter(isGate).length
+  if (gates > GATES) throw new BadCard(`at most ${GATES} gate per round`)
+  if (clean.length - gates > limit) throw new BadCard(`at most ${limit} moves this round, the free gate comes on top`)
   return clean
 }
 
@@ -132,7 +134,7 @@ const isRound = value => Number.isInteger(value) && value >= 1 && value <= ROUND
  * It does not check how many cards each round had, so that a search can try any board.
  */
 export function cleanBoard(cards) {
-  const limit = FIRST + EACH * (ROUNDS - 1)
+  const limit = FIRST + EACH * (ROUNDS - 1) + GATES * ROUNDS
   if (!Array.isArray(cards) || cards.length > limit) throw new BadCard(`a board is a list of up to ${limit} cards`)
   return cards.map((card, i) =>
     forCard(card, i, () => {

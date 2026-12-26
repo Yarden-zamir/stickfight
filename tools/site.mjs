@@ -1,4 +1,4 @@
-import { RECENT_SQL } from '../src/game/ledger.js'
+import { OLDER_SQL, RECENT_SQL } from '../src/game/ledger.js'
 
 /** Where the game lives. `SITE=http://127.0.0.1:8787` in the environment points a build or the archive elsewhere. */
 export const SITE = process.env.SITE ?? 'https://stickfight.yarden-zamir.com'
@@ -14,5 +14,5 @@ export const STORAGE = {
       maxCreateBodyBytes: 8192,
     },
   },
-  queries: { recent: { sql: RECENT_SQL } },
+  queries: { recent: { sql: RECENT_SQL }, older: { sql: OLDER_SQL } },
 }

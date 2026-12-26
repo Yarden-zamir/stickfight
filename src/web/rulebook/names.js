@@ -40,3 +40,24 @@ export const KIND = {
 }
 export const title = m => (NAMES[m] || m).replace(/\b(\w)(\w*)/g, (_, a, b) => a + b.toLowerCase())
 export const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+
+/** Names that fit on a card on a phone. */
+const SHORT = {
+  jab: 'Jab',
+  kick: 'Kick',
+  jump_kick: 'Sky kick',
+  uppercut: 'Upper',
+  sweep: 'Sweep',
+  grab: 'Slam',
+  cheese_throw: 'Volley',
+  fondue: 'Beam',
+  block: 'Shield',
+  parry: 'Counter',
+  dodge: 'Vanish',
+  dash: 'Dash',
+  sidestep: 'Circle',
+  fly: 'Fly',
+  charge: 'Power',
+  nibble: 'Cheese',
+}
+export const short = move => SHORT[move] || title(move)

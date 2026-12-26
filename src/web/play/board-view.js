@@ -2,32 +2,19 @@
 // shows the way.
 import { START, exits, isGate } from '../../engine/index.js'
 import { makeBoard } from '../board.js'
-import { esc } from '../rulebook/index.js'
+import { icon, kindClass } from '../rulebook/index.js'
 import { art } from '../rulebook/art.js'
-import { nameOf } from './question.js'
-import { cardName, kindOf, waysOut } from './panel.js'
-import { ARROW, short, title } from './words.js'
+import { cardName, laidFace, waysOut } from './panel.js'
 
 const STEP = 330 // milliseconds from card to card
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
-const marks = lost =>
-  lost
-    ? `<span class="mark"><span class="roomy">never reached</span><span class="slim" aria-hidden="true">!</span></span>`
-    : ''
+const mark = `<span class="mark"><span class="roomy">never reached</span><span class="slim" aria-hidden="true">!</span></span>`
 
-function face(card, i, state) {
-  const cls = `bc k-${kindOf(card)} ${state.fresh ? 'fresh' : ''} ${state.lost ? 'lost' : ''}`
-  if (isGate(card))
-    return `<div class="${cls}" data-i="${i}">${card.name ? `<b>${esc(card.name)}</b>` : ''}<span class="brs0">${exits(
-      card,
-    )
-      .map(
-        ([way, go]) =>
-          `<span class="w${way}"><u>${way === 'else' ? 'E' : way + 1}</u><span class="roomy">${way === 'else' ? 'else' : esc(nameOf(card.if[way].test))}</span><s>${ARROW[go]}</s></span>`,
-      )
-      .join('')}</span>${marks(state.lost)}</div>`
-  return `<div class="${cls}" data-i="${i}"><b><span class="slim">${short(card.move)}</span><span class="roomy">${esc(card.name || title(card.move))}</span></b>${art(card.move)}${marks(state.lost)}</div>`
+/** The card of the arena, without its foot: here the pipes are always bright. */
+function face(card, i, { fresh, lost, mine }) {
+  const cls = `cd ${kindClass(card)} ${fresh ? 'fresh' : ''} ${lost ? 'lost' : ''}`
+  return `<div class="${cls}" data-i="${i}" data-t="laid" data-x="${mine ? 'mine' : 'rival'}">${laidFace(card)}${lost ? mark : ''}</div>`
 }
 
 /**
@@ -44,10 +31,11 @@ export function drawBoard(host, { cards, draft, insight, round, pick, next, live
       face(card, i, {
         fresh: mine && card.round === round,
         lost: lost.has(i),
+        mine,
       }),
   })
-  // The shared board explains itself with hover cards. Here every word stands on the panel instead.
-  for (const element of box.querySelectorAll('[data-t]')) element.removeAttribute('data-t')
+  // One rule card for the whole card, however small the thing under the pointer is.
+  for (const inner of box.querySelectorAll('.cd [data-t], .pile')) inner.removeAttribute('data-t')
   box.querySelector('.start').removeAttribute('tabindex')
   box.querySelector('.start').setAttribute('aria-hidden', 'true')
   box.setAttribute('role', 'group')
@@ -58,10 +46,15 @@ export function drawBoard(host, { cards, draft, insight, round, pick, next, live
     const i = insight.top.get(at)
     const card = cards[i]
     const words = card
-      ? `${at}, ${cardName(card)}${card.round === round && mine ? ', new' : ''}. ${waysOut(draft, card)}${lost.has(i) ? '. The spark never gets here' : ''}`
+      ? `${at}, ${cardName(card)}${!mine ? '' : card.round === round ? ', new' : ', locked'}. ${waysOut(draft, card)}${lost.has(i) ? '. The spark never gets here' : ''}`
       : `${at}, empty${at === START ? '. The spark enters here' : ''}`
     cell.setAttribute('aria-label', words)
     cell.setAttribute('role', live ? 'button' : 'img')
+    if (mine && card && card.round !== round) {
+      cell.classList.add('old')
+      cell.insertAdjacentHTML('beforeend', `<span class="bolt" aria-hidden="true">${icon('lock')}</span>`)
+    }
+    cell.classList.toggle('over', mine && card?.round === round && cards.some((c, k) => k !== i && c.at === at))
     if (!live) continue
     cell.tabIndex = at === focusable ? 0 : -1
     cell.dataset.f = `cell-${at}`

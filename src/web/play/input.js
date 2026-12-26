@@ -43,19 +43,21 @@ export function listen(el, { commands, canBuild, kindAt }) {
   const drag = makeDraggable(el, {
     take(target) {
       if (!canBuild()) return null
-      const kind = target.closest('.tile')?.dataset.take
+      const kind = target.closest('[data-take]')?.dataset.take
       if (kind) return { what: { kind }, face: ghost(kind) }
       const from = target.closest('.cell.mine')?.dataset.at
       return from ? { what: { from }, face: ghost(kindAt(from)) } : null
     },
-    over(_, element) {
+    over({ from }, element) {
       const at = cellUnder(element)
       for (const cell of el.querySelectorAll('.cell')) cell.classList.toggle('drop', cell.dataset.at === at)
+      el.classList.toggle('taking', !!from && !!element?.closest('.b-panel'))
     },
     drop({ kind, from }, element) {
       const at = cellUnder(element)
       if (at && kind) commands.take(kind, at)
       else if (at) commands.carry(from, at)
+      else if (from && element?.closest('.b-panel')) commands.takeBack(from)
       else commands.refresh()
     },
   })

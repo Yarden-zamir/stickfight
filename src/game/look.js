@@ -12,9 +12,13 @@ export async function look(ledger, id) {
 }
 
 /** The latest matches for a list, newest first. */
-export async function lookRecent(ledger) {
+export const lookRecent = ledger => lookAll(ledger, () => ledger.recent())
+/** Those that began before a time of the site. */
+export const lookOlder = (ledger, before) => lookAll(ledger, () => ledger.older(before))
+
+async function lookAll(ledger, ask) {
   const asked = Date.now()
-  const lists = await ledger.recent()
+  const lists = await ask()
   const now = ledger.earliest(asked)
   const matches = await Promise.all(lists.map(async ({ rows }) => replay(await verify(rows, ledger.site), { now })))
   return matches.filter(Boolean)

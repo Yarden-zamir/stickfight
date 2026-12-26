@@ -158,6 +158,8 @@ export async function openMatch(id) {
     }, 700)
   }
 
+  stage.explainLaidWith(builder.explain)
+
   /** Either a round plays and the arena is large, or the player builds and the board is. */
   function arrange() {
     if (!match) return

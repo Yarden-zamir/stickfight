@@ -4,6 +4,7 @@ import { cleanCards, exits, runRound } from '../../src/engine/index.js'
 import { createDraft } from '../../src/web/play/draft.js'
 import { analyse, notes } from '../../src/web/play/insight.js'
 import { COMPARE, FIELDS, PRESETS, nameOf, read, say, start, write } from '../../src/web/play/question.js'
+import { explainLaid } from '../../src/web/play/panel.js'
 import * as readout from '../../src/web/play/readout.js'
 import { simulated, verdict } from '../../src/web/play/verdict.js'
 import { RULES } from '../../src/web/play/words.js'
@@ -13,21 +14,50 @@ const gateWith = text => [{ at: 'A2', if: [{ test: text, go: 'right' }], else: '
 
 test('four taps on cards make a legal, connected board', () => {
   const draft = createDraft({ round: 1 })
-  for (const move of ['jump_kick', 'gate', 'sweep', 'uppercut']) assert.equal(draft.lay(draft.suggest(), move), '')
-  assert.equal(cleanCards(draft.cards, 1).length, 4)
+  for (const move of ['jump_kick', 'gate', 'sweep', 'uppercut', 'jab'])
+    assert.equal(draft.lay(draft.suggest(), move), '')
+  assert.equal(cleanCards(draft.cards, 1).length, 5)
+  assert.equal(draft.left, 0)
   assert.equal(analyse(draft.board).idle.length, 0)
   assert.match(draft.lay('D3', 'jab'), /All 4 cards/)
 })
 
-test('a round takes one gate, and old cards only change by covering them', () => {
+test('a round has one free gate, and old cards only change by covering them', () => {
   const laid = row('jab', 'kick').map(card => ({ ...card, round: 1 }))
   const draft = createDraft({ round: 2, laid })
   assert.equal(draft.lay('A2', 'gate'), '')
-  assert.match(draft.lay('C2', 'gate'), /One gate a round/)
+  assert.match(draft.lay('C2', 'gate'), /one free gate a round/)
+  assert.equal(draft.left, 3, 'it costs no card')
   assert.match(draft.turn('B2', 'out', 'up'), /earlier rounds/)
   assert.equal(draft.lay('B2', 'grab'), '')
   assert.equal(draft.top('B2').move, 'grab')
   cleanCards(draft.cards, 2)
+})
+
+test('a gate never takes the place of a move, and a move can take the place of the gate', () => {
+  const draft = createDraft({ round: 2 })
+  draft.lay('A2', 'jab')
+  draft.lay('B2', 'kick')
+  draft.lay('C2', 'sweep')
+  assert.match(draft.lay('D2', 'grab'), /All 3 cards/)
+  assert.equal(draft.lay('D2', 'gate'), '')
+  assert.match(draft.lay('D2', 'grab'), /All 3 cards/, 'a fourth move in place of the gate')
+  assert.equal(draft.lay('B2', 'grab'), '')
+  assert.equal(draft.takeBack('A2'), '')
+  assert.equal(draft.lay('D2', 'dash'), '')
+  assert.deepEqual([draft.left, draft.gate], [0, undefined])
+})
+
+test('a rule card says what a card does, where it leads, and whether it is locked', () => {
+  const laid = [{ at: 'A2', move: 'jab', out: 'right', round: 1 }]
+  const draft = createDraft({ round: 2, laid })
+  draft.lay('B2', 'gate')
+  const [old, gate] = draft.board
+  const about = (card, mine = true) => explainLaid({ card, draft, round: 2, mine })
+  assert.equal(about(old).title, 'Jab Flurry')
+  assert.match(about(old).html, /to B2, Gate.*Locked since round 1/s)
+  assert.match(about(gate).html, /<u>Y<.*<u>N<.*You can move, change or take it back/s)
+  assert.doesNotMatch(about(old, false).html, /Locked|New\./)
 })
 
 test('undo takes back every kind of change, one at a time', () => {

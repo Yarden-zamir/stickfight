@@ -7,7 +7,19 @@ import { createDraft } from './draft.js'
 import { listen } from './input.js'
 import { analyse, notes } from './insight.js'
 import { askForTaunt, askToLeave } from './dialogs.js'
-import { buttons, ending, gateCard, hand, locked, moveCard, noteList, ready, showing } from './panel.js'
+import {
+  buttons,
+  ending,
+  explainLaid,
+  gateCard,
+  hand,
+  locked,
+  moveCard,
+  noteList,
+  ready,
+  showing,
+  slots,
+} from './panel.js'
 import { PRESETS } from './question.js'
 import { askForQuestion } from './question-sheet.js'
 import * as readout from './readout.js'
@@ -62,8 +74,8 @@ export function createBuilder({
   let guesses = {} // boards by level, for this round
 
   el.innerHTML = `<header class="b-top"><h2></h2><span class="score"></span><span class="clock" role="timer"></span><button class="flag" data-act="leave" aria-label="Give up this fight">${icon('round')}<span class="roomy">Give up</span></button></header>
-<div class="b-board"><div class="tabs" role="tablist" aria-label="What to look at"></div><div class="host" id="b-host" role="tabpanel"></div><div class="under"></div></div>
-<div class="b-panel"></div>
+<div class="b-board"><div class="tabs" role="tablist" aria-label="What to look at"></div><div class="host" id="b-host" role="tabpanel"></div><div class="slots0"></div><div class="under"></div></div>
+<div class="b-panel" data-aside></div>
 <div class="b-bar"><p class="status" role="status"></p><div class="acts"></div></div>`
   const $ = selector => el.querySelector(selector)
 
@@ -157,6 +169,7 @@ export function createBuilder({
   function drawHost() {
     view?.stop()
     view = null
+    $('.slots0').innerHTML = canBuild() && state.tab === 'mine' ? slots({ draft, picked: state.pick }) : ''
     if (state.tab === 'last') {
       $('.host').innerHTML = readout.lastRound(match, me)
       $('.under').innerHTML = ''
@@ -170,7 +183,7 @@ export function createBuilder({
       insight: analyse(cards),
       round: match.round,
       pick: state.pick,
-      next: draft.left ? draft.suggest() : null,
+      next: draft.left || !draft.gate ? draft.suggest() : null,
       live: mine && canBuild(),
       mine,
     })
@@ -212,7 +225,8 @@ export function createBuilder({
         live: !match.house,
       })
     if (card && !state.swap) return isGate(card) ? gateCard({ draft, card }) : moveCard({ draft, card, rest: rest() })
-    if (!draft.left && !state.swap) return ready(otherNotes())
+    if (!draft.left && !state.swap)
+      return ready({ notes: otherNotes(), free: !draft.gate, at: state.pick || draft.suggest() })
     const at = state.pick
     const target = at || draft.suggest() || START
     return hand({
@@ -328,8 +342,10 @@ export function createBuilder({
   function select(at) {
     if (at === state.pick && !state.swap) return
     // Without cards left, a cell only opens if there is a new card to change.
-    const no = draft.find(at) || draft.left ? '' : draft.refuse(at, 'jab')
+    const no = draft.find(at) || draft.left || !draft.gate ? '' : draft.refuse(at, 'jab')
     set({ pick: no ? null : at, swap: false, flash: no })
+    // A locked card shakes its head.
+    if (draft.below(at) && !draft.find(at)) $(`.cell[data-at="${at}"]`).classList.add('stuck')
   }
 
   async function changeQuestion(i, text) {
@@ -344,7 +360,7 @@ export function createBuilder({
     select,
     /** A tap on the chosen card turns its pipe. */
     choose: at => (at === state.pick && !state.swap && kindAt(at) ? show(draft.spin(at)) : select(at)),
-    look: at => set({ tab: 'mine', pick: draft.find(at) || draft.left ? at : null }),
+    look: at => set({ tab: 'mine', pick: draft.find(at) || draft.left || !draft.gate ? at : null }),
     take(kind, at = state.pick || draft.suggest()) {
       if (!at) return set({ flash: 'Tap the cell that this card should cover.' })
       show(draft.lay(at, kind), { pick: at, swap: false, tab: 'mine' })
@@ -397,6 +413,16 @@ export function createBuilder({
   for (const change of ['online', 'offline']) addEventListener(change, () => match && drawStatus())
   return {
     update,
+    /** The rule card of a card on one of the boards. `x` says on whose, `i` which one. */
+    explain({ i, x }) {
+      const mine = x === 'mine'
+      const cards = mine ? draft.board : match.boards[foe]
+      const { round } = match
+      return (
+        cards[i] &&
+        explainLaid({ card: cards[i], draft: mine ? draft : createDraft({ round, laid: cards }), round, mine })
+      )
+    },
     sit(seat) {
       me = seat
       foe = otherSeat(me)

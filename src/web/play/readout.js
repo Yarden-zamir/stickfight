@@ -96,7 +96,7 @@ export function rivalText(match, me) {
     return `<p>${nameTag(rivalOf(match, me))} has no cards yet. Both of you start with an empty board.</p>`
   const round = simulated(match, me, match.boards[me])
   const [best] = tally(round, foe)
-  return `<p>Against your board from the last round they open with <b>${runs(opening(round, foe)).join(', ')}</b>.${best ? ` Watch out for <b>${title(best[0])}</b>: it deals ${best[1]} damage over the round.` : ''} They add up to ${RULES.cards_per_round.later} cards that you cannot see yet.</p>`
+  return `<p>Against your board from the last round they open with <b>${runs(opening(round, foe)).join(', ')}</b>.${best ? ` Watch out for <b>${title(best[0])}</b>: it deals ${best[1]} damage over the round.` : ''} They add up to ${RULES.cards_per_round.later} cards and a gate that you cannot see yet.</p>`
 }
 
 /** "Sky Kick", "3× Jab Flurry" */
@@ -175,11 +175,12 @@ export function status({ match, me, draft, state }) {
       '',
       match.round === 1
         ? `The spark starts on ${START}. Each beat it plays one card, then follows the pipe.`
-        : `Lay ${count(draft.limit, 'new card')}. They can cover old ones.`,
+        : `Lay ${count(draft.limit, 'new card')}. Locked ones stay, but you can cover them.`,
     ]
   const warning = notes(draft.board, match.round).find(note => note.tone === 'warn')
   if (warning) return ['warn', warning.text]
   if (phase === 'waiting') return ['', 'Your board is safe. You can lock it when a rival is here.']
+  if (!draft.left && !draft.gate) return ['', 'All cards are laid, and your free gate is still there.']
   if (!draft.left) return ['good', 'All cards are laid. Try it, or lock in.']
   const how = draft.suggest() ? 'Tap the cell with the plus.' : 'Tap a card to cover it, or an empty cell.'
   return ['', `${count(draft.left, 'card')} left. ${how}`]

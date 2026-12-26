@@ -54,9 +54,6 @@
   place-items: center;
   min-height: 44px;
 }
-.build .slim {
-  display: none;
-}
 
 /* Round, score and clock */
 .b-top {
@@ -210,77 +207,219 @@
   opacity: 1;
   cursor: default;
 }
-.bc {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow: hidden;
-  background: var(--paper);
-  color: var(--ink);
-  border: 3px solid var(--ink);
-  text-align: left;
-}
-.bc > b {
-  background: var(--k);
-  border-bottom: 2px solid var(--ink);
+/* The card is the one of the arena. Here it is always bright, and it fills its cell. */
+.build .host .pipes .cd {
+  transition: transform 0.12s; /* a board is drawn anew all the time, so nothing else may fade */
+  opacity: 1;
+  filter: none;
+  border-width: 2px;
   font-size: 14px;
-  font-weight: 900;
-  line-height: 1.5;
-  padding: 0 6px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.bc > svg:not(.ic) {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  background: radial-gradient(circle at 50% 60%, #fff, var(--k) 130%);
-}
-.bc.fresh {
-  border-color: #fff;
-  box-shadow: 0 0 0 2px var(--ink);
-}
-.bc.lost {
-  filter: saturate(0.3) brightness(0.72);
-}
-.bc.k-gate {
-  background: var(--ink);
-  color: #fff;
-  border-color: var(--cheese);
-}
-.bc.k-gate > b {
-  color: var(--ink);
-}
-.bc.k-gate > b .ic {
-  margin-right: 5px;
-}
-.bc.k-gate.fresh {
-  border-color: #fff;
-}
-.brs0 {
-  display: grid;
-  flex: 1;
-  align-content: space-evenly;
+.build .cd header {
+  font-size: 14px;
   padding: 1px 5px;
+  border-bottom-width: 2px;
 }
-.brs0 > span {
+.build .cd > svg {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+.build .cd .stats {
+  font-size: 14px;
+  padding: 1px 3px;
+  gap: 0 7px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.build .host .pipes .cd .br {
+  display: flex;
+  font-size: 14px;
+  padding: 2px 4px;
+  gap: 4px;
+}
+.host .cd .ts {
+  padding: 0;
+  border: 0;
+  background: none;
+  flex-wrap: nowrap;
+}
+.host .cd .cond {
+  overflow: hidden;
+}
+
+/* New cards float and glow, because they can still move. */
+.host .cd.fresh {
+  border-color: var(--cheese);
+  transform: translate(-2px, -3px);
+  box-shadow:
+    0 0 0 2px var(--ink),
+    5px 6px 0 #0009,
+    0 0 16px 3px #ffd23f99;
+}
+.host .cell.mine {
+  cursor: grab;
+}
+.host .cell.mine:hover .cd {
+  transform: translate(-3px, -6px) rotate(-1deg);
+}
+.host .cell.mine::after {
+  content: 'NEW';
+  position: absolute;
+  right: -4px;
+  top: -16px;
+  z-index: 3;
+  background: var(--cheese);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
+  padding: 0 4px;
+}
+/* The card that lies under a new one looks out at the side. */
+.host .cell.over {
+  isolation: isolate;
+}
+.host .cell.over::before {
+  content: '';
+  position: absolute;
+  inset: 5px -6px -7px 5px;
+  z-index: -1;
+  background: #a89a7c;
+  border: 2px solid var(--ink);
+}
+/* Cards of earlier rounds are bolted to the board. */
+.build .host .pipes .old .cd {
+  filter: saturate(0.55) brightness(0.78);
+  border-color: #0b0712;
+}
+.build .host .pipes .old:hover .cd {
+  filter: saturate(0.8) brightness(0.92);
+}
+.bolt {
+  position: absolute;
+  right: -8px;
+  top: -10px;
+  z-index: 3;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  background: #463a63;
+  color: #fff;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.bolt .ic {
+  width: 11px;
+  height: 11px;
+  margin: 0;
+}
+.host .cell.stuck {
+  animation: stuck 0.32s;
+}
+.host .cell.stuck .bolt {
+  background: #d92d0c;
+}
+@keyframes stuck {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+.host .cd.lost > :not(.mark) {
+  opacity: 0.45;
+}
+
+/* What this round brings */
+.slots {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  margin-top: 10px;
+}
+.cap0 {
+  align-self: center;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--cheese);
+}
+.slot {
   display: flex;
   align-items: center;
-  gap: 5px;
+  justify-content: center;
+  gap: 4px;
+  min-width: 72px;
+  min-height: 44px;
+  border: 2px dashed #ffffff55;
+  color: #cfc6e6;
+  font-weight: 900;
+}
+.build button.slot {
+  border: 2px solid var(--cheese);
+  background: var(--k);
+  color: var(--ink);
+  padding: 0 6px;
   font-size: 14px;
-  font-weight: 700;
-  line-height: 1.1;
-  min-width: 0;
 }
-.brs0 .roomy {
-  flex: 1;
-  min-width: 0;
-  max-height: 2.2em;
-  overflow: hidden;
+.build button.slot > svg:not(.ic) {
+  height: 38px;
+  width: 38px;
 }
-.brs0 u,
+.build button.slot[aria-pressed='true'] {
+  outline: 3px solid #fff;
+}
+/* A gate is no card: it is round, dark and stands apart. */
+.build button.gate0 {
+  margin-left: 12px;
+  border-radius: 22px;
+  border: 2px dashed var(--cheese);
+  background: var(--ink);
+  color: var(--cheese);
+  padding: 0 14px;
+  touch-action: none;
+}
+.build button.gate0.laid {
+  border-style: solid;
+}
+.build button.gate1 {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 10px 16px;
+  border: 2px dashed var(--cheese);
+  border-radius: 22px;
+  background: var(--ink);
+  line-height: 1.3;
+}
+.gate1 b {
+  display: block;
+  color: var(--cheese);
+}
+.gate1 small {
+  font-size: 14px;
+  font-weight: 500;
+}
+.gate1 > .ic {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  color: var(--cheese);
+}
+.b-head h3 .ic {
+  color: var(--cheese);
+}
+.taking .b-panel {
+  outline: 3px dashed var(--cheese);
+  outline-offset: -6px;
+}
 .way > u,
 .ask > u {
   flex: none;
@@ -294,11 +433,6 @@
   font-weight: 900;
   background: var(--w, #19b35a);
   color: #fff;
-}
-.brs0 s {
-  text-decoration: none;
-  font-weight: 900;
-  font-size: 16px;
 }
 .wout {
   --w: #19b35a;
@@ -431,48 +565,38 @@ body[data-mode='build'] #msg.top {
   gap: 8px;
 }
 .build .tile {
-  display: grid;
-  grid-template-rows: 46px auto auto;
-  gap: 1px;
-  padding: 0 0 5px;
+  display: flex;
+  height: 88px;
+  min-height: 0;
+  padding: 0;
   text-align: center;
   background: var(--paper);
   color: var(--ink);
   border: 2px solid var(--ink);
   outline-offset: 1px;
-  align-content: start;
   cursor: grab;
 }
 .build .tile:hover {
   background: #fff;
   border-color: #fff;
+  transform: translateY(-3px);
 }
-.tile .pic {
-  background: radial-gradient(circle at 50% 60%, #fff, var(--k) 130%);
-  border-bottom: 2px solid var(--ink);
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  margin-bottom: 3px;
+.build .tile header {
+  justify-content: center;
+  padding: 1px 2px;
 }
-.tile .pic svg {
-  height: 44px;
-  width: 100%;
+/* One number is enough to choose by, the rule card has the others. */
+.build .tile .st:nth-child(n + 2),
+.build .tile:has(footer) .stats {
+  display: none;
 }
-.tile .pic .ic {
-  height: 32px;
-  margin: 0;
-}
-.tile b {
-  font-size: 14px;
-  font-weight: 900;
-  line-height: 1.1;
-  padding: 0 2px;
-}
-.tile small {
+.tile footer {
+  justify-content: center;
   font-size: 14px;
   font-weight: 500;
-  line-height: 1.1;
+  line-height: 1.2;
+  border: 0;
+  padding: 0 2px 3px;
 }
 .build .tile[aria-pressed='true'] {
   outline: 4px solid var(--cheese);
@@ -549,6 +673,18 @@ body[data-mode='build'] #msg.top {
   text-align: left;
   padding: 5px 12px;
   border-color: var(--w);
+}
+.build .q {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.q em {
+  font-style: normal;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .q b,
 .q small {
@@ -759,13 +895,8 @@ body[data-mode='watch'] .strip {
   display: grid;
   pointer-events: none;
 }
-.ghost .bc {
-  box-shadow: 0 12px 26px #000c;
-}
-.ghost .bc.k-gate .ic {
-  width: 100%;
-  height: 48px;
-  margin-top: 10px;
+.ghost .cd {
+  box-shadow: 0 10px 24px #000a;
 }
 body.dragging,
 body.dragging * {
@@ -810,6 +941,7 @@ body.dark[data-mode='build'] #stage {
   border-bottom: 3px solid var(--cheese);
 }
 @media (prefers-reduced-motion: reduce) {
+  .host .cell.stuck,
   .host .cell.hint {
     animation: none;
   }
@@ -878,11 +1010,11 @@ body[data-mode='build']:not(.previewing) :is(#msg, #hud, #count, #pops, .mv) {
 /* A window: everything fits into it, so the buttons never move. What is too long scrolls in its own place. */
 @media (min-width: 801px) and (min-height: 501px) {
   body[data-mode='build'] {
-    --rest: 474px; /* everything above and below the three rows of the board */
+    --rest: 530px; /* everything above and below the three rows of the board */
     --row: clamp(72px, calc((100dvh - var(--rest)) / 3), 170px);
   }
   body[data-mode='build']:has(.strip:not([hidden])) {
-    --rest: 552px;
+    --rest: 608px;
   }
   body[data-mode='build'] .wrap {
     height: max(100dvh, 600px);
@@ -948,12 +1080,22 @@ body[data-mode='build']:not(.previewing) :is(#msg, #hud, #count, #pops, .mv) {
 }
 @media (min-width: 801px) and (min-height: 501px) and (max-height: 760px) {
   body[data-mode='build'] {
-    --rest: 402px;
+    --rest: 456px;
   }
   body[data-mode='build']:has(.strip:not([hidden])) {
-    --rest: 478px;
+    --rest: 532px;
   }
   body[data-mode='build'] .wrap > header {
     display: none;
   }
+}
+
+/* What stands on a gate is read, not only seen. */
+.build .host .pipes .cd.gate :is(u, b, em, s, small, .cond) {
+  font-size: 14px;
+}
+.build .host .pipes .cd.gate .br u {
+  width: 18px;
+  height: 18px;
+  line-height: 18px;
 }

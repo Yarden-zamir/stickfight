@@ -10,7 +10,8 @@ export { HOUSE }
 
 const PREFIX = 'local-'
 const GAMES = 'practice' // the ids of the kept matches, newest first
-const KEPT = 10
+const KEPT = 100
+const SAME_FIGHT = 3 // since these rules every fight goes the same way, so games from then still play
 const HOUSE_COLOR = '#ffd23f'
 const TRIES = 15 // boards that the house tries every round
 const WHIM = 40 // HP that its judgement is off by, so that it can be beaten
@@ -24,12 +25,14 @@ const OPENINGS = [
     { at: 'A1', move: 'jump_kick', out: 'right', miss: 'down' },
     { at: 'B2', move: 'jab', out: 'right', miss: 'up' },
     { at: 'B1', move: 'uppercut', out: 'down' },
+    { at: 'C2', move: 'sweep', out: 'left' },
   ],
   [
     { at: 'A2', move: 'fly', out: 'right' },
     { at: 'B2', if: [{ test: 'my_air == true', go: 'up' }], else: 'down' },
     { at: 'B1', move: 'kick', out: 'left', miss: 'down' },
     { at: 'B3', move: 'parry', out: 'left' },
+    { at: 'A3', move: 'jab', out: 'up' },
   ],
   [
     { at: 'A2', move: 'sidestep', out: 'right' },
@@ -43,6 +46,7 @@ const OPENINGS = [
     },
     { at: 'C2', move: 'kick', out: 'down', miss: 'up' },
     { at: 'B3', move: 'sweep', out: 'left', miss: 'right' },
+    { at: 'B1', move: 'jump_kick', out: 'right' },
   ],
 ]
 
@@ -87,7 +91,9 @@ export function createPractice({ store, random = Math.random }) {
   }
 
   function show(id, game) {
-    const match = replay(game.rows)
+    const [open, ...rest] = game.rows
+    const today = open.data.rules >= SAME_FIGHT ? { ...open, data: { ...open.data, rules: VERSION } } : open
+    const match = replay([today, ...rest])
     if (!match) throw missing(id) // saved by an older version of the page
     if (game.couch) return { ...match, match: id, couch: true, deadline: null }
     return { ...match, match: id, house: true, deadline: null, b: { ...match.b, name: HOUSE, color: HOUSE_COLOR } }
@@ -160,9 +166,17 @@ export function createPractice({ store, random = Math.random }) {
     return show(id, game)
   }
 
+  /** The games of this device, newest first. */
+  async function games() {
+    const ids = (await store.get(GAMES)) ?? []
+    const all = await Promise.all(ids.map(id => sync(id).catch(() => null)))
+    return all.filter(Boolean)
+  }
+
   return {
     start,
     sync,
+    games,
     lock,
     quit,
     cancel: sync, // nobody ever waits here

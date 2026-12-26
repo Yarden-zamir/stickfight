@@ -40,9 +40,10 @@ test('practice: refusals, quit, watch, and only the last matches are kept', asyn
   await practice.quit(id)
   assert.equal((await watching).winner, 'b')
   assert.equal(await practice.seat(id), 'a')
-  for (let n = 0; n < 10; n++) await practice.start({ name: 'Ann' })
+  for (let n = 0; n < 100; n++) await practice.start({ name: 'Ann' })
   assert.equal(await practice.seat(id), null)
-  assert.equal(store.entries.size, 11)
+  assert.equal(store.entries.size, 101)
+  assert.equal((await practice.games()).length, 100)
 })
 
 test('two players on one device: nobody sees a hand before both are locked, and the turns alternate', async () => {
@@ -66,6 +67,20 @@ test('two players on one device: nobody sees a hand before both are locked, and 
     }
   assert.equal(turns.join(''), 'abbaabbaabba')
   assert.equal((await createPractice({ store }).sync(id)).status, 'done')
+})
+
+test('a game of this device stays in the list, also when it was played under the last rules', async () => {
+  const store = memoryStore()
+  const practice = createPractice({ store })
+  const id = await practice.start({ name: 'Ann', rival: { name: 'Bob' } })
+  await practice.lock(id, JAB)
+  await practice.lock(id, JAB)
+  await practice.quit(id)
+  const game = await store.get(id)
+  game.rows[0].data.rules = 3
+  await store.set(id, game)
+  const [match] = await createPractice({ store }).games()
+  assert.deepEqual([match.match, match.status, match.reason, match.rounds.length], [id, 'done', 'forfeit', 1])
 })
 
 test('two players on one device: who gives up is who holds it', async () => {

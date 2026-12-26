@@ -2,32 +2,11 @@
 // the rules, never from the names in the JSON.
 import { MOVES, NIBBLE, neighbours, rules } from '../../engine/index.js'
 import { ARROW } from '../board.js'
-import { KIND, title } from '../rulebook/index.js'
+import { KIND, short, title } from '../rulebook/index.js'
 
 export const RULES = rules()
 export const DIRECTIONS = ['left', 'up', 'down', 'right']
-export { ARROW, KIND, title }
-
-/** Names that fit on a card on a phone. */
-const SHORT = {
-  jab: 'Jab',
-  kick: 'Kick',
-  jump_kick: 'Sky kick',
-  uppercut: 'Upper',
-  sweep: 'Sweep',
-  grab: 'Slam',
-  cheese_throw: 'Volley',
-  fondue: 'Beam',
-  block: 'Shield',
-  parry: 'Counter',
-  dodge: 'Vanish',
-  dash: 'Dash',
-  sidestep: 'Circle',
-  fly: 'Fly',
-  charge: 'Power',
-  nibble: 'Cheese',
-}
-export const short = move => SHORT[move] || title(move)
+export { ARROW, KIND, short, title }
 
 /** The hand, sorted the way a newcomer looks for a card. */
 export const HAND = [

@@ -57,7 +57,7 @@ test('a guess adds a legal hand to the known cards, stays the same, and knows no
     assert.deepEqual(guess(match, 'a', level), boards)
     for (const board of boards) {
       assert.deepEqual(board.slice(0, 2), known)
-      assert.equal(board.length, 5)
+      assert.equal(board.filter(card => card.move).length, 5)
     }
   }
 })

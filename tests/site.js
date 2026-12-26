@@ -5,10 +5,11 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { RECENT_SQL, createLedger } from '../src/game/ledger.js'
+import { OLDER_SQL, RECENT_SQL, createLedger } from '../src/game/ledger.js'
 
 const MOVES = '/_kitshn/data/moves'
 const RECENT = '/_kitshn/query/recent'
+const OLDER = '/_kitshn/query/older'
 
 /** The collection `moves` and its query. `clock` gives the time of a new row, which is always later than the last one. */
 function createCollection(clock) {
@@ -32,7 +33,9 @@ function createCollection(clock) {
 
   /** `[status, body]` for a request, or null for an address that is not here. `headers` have lower-case names. */
   function answer({ method, url, headers, body }) {
-    if (url.pathname === RECENT) return [200, { rows: recent(rows), truncated: false }]
+    if (url.pathname === RECENT) return [200, { rows: query(rows, RECENT_SQL), truncated: false }]
+    if (url.pathname === OLDER)
+      return [200, { rows: query(rows, OLDER_SQL, { before: url.searchParams.get('before') }), truncated: false }]
     if (url.pathname !== MOVES) return null
     if (method === 'GET') return [200, list(url.searchParams)]
     if (headers['x-kitshn-requested'] !== '1' || headers.origin !== url.origin)
@@ -43,7 +46,7 @@ function createCollection(clock) {
 }
 
 /** Runs the real query on a real SQLite. */
-function recent(rows) {
+function query(rows, sql, params = {}) {
   const db = new DatabaseSync(':memory:')
   db.exec('CREATE TABLE rows (collection TEXT, id TEXT, data_json TEXT, created_at INTEGER)')
   db.exec("CREATE INDEX by_match ON rows (collection, json_extract(data_json, '$.match'), id)") // as on the site
@@ -51,7 +54,7 @@ function recent(rows) {
   db.exec('BEGIN')
   for (const { id, data, createdAt } of rows) insert.run(id, JSON.stringify(data), createdAt)
   db.exec('COMMIT')
-  const found = db.prepare(RECENT_SQL).all()
+  const found = db.prepare(sql).all(params)
   db.close()
   return found
 }

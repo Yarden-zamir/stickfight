@@ -53,7 +53,7 @@ export function improvise(cards, round, random) {
   }
 
   const gates = pick([0, GATES])
-  const kinds = Array.from({ length: budget(round) }, (_, i) => (i < gates ? layGate : layMove))
+  const kinds = Array.from({ length: budget(round) + gates }, (_, i) => (i < gates ? layGate : layMove))
   for (const lay of shuffle(kinds)) added.push(lay(findSpot()))
   return added
 }

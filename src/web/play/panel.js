@@ -1,47 +1,109 @@
 // The panel beside the board: the hand, a card on the board, a gate, and what to do before and after the lock.
 // Everything here only returns HTML. What a button does is in builder.js, found by its data attributes.
-import { MAX_NAME_LENGTH, exits, isGate } from '../../engine/index.js'
+import { MAX_NAME_LENGTH, MOVES, exits, isGate } from '../../engine/index.js'
 import { art } from '../rulebook/art.js'
-import { esc, icon } from '../rulebook/index.js'
+import { createRulebook, esc, gateFace, icon, moveFace, tagOf } from '../rulebook/index.js'
 import { MAX_QUESTIONS } from './draft.js'
 import { nameOf, say, sentence } from './question.js'
 import { LEVELS } from './sparring.js'
 import { ARROW, DIRECTIONS, HAND, KIND, RULES, about, beside, count, short, title, worth } from './words.js'
 
-export const kindOf = card => (isGate(card) ? 'gate' : KIND[card.move])
+/** The rule cards of the builder call the players like the sheet with the questions does. */
+export const rulebook = createRulebook({ names: () => ['me', 'the rival'] })
+
 export const cardName = card => (isGate(card) ? 'Gate' : title(card.move))
+
+/** The inside of a card on the board, as the arena draws it. */
+export const laidFace = card =>
+  isGate(card)
+    ? gateFace(card, {
+        condition: way =>
+          way === 'else'
+            ? '<span class="cond">else</span>'
+            : `<span class="roomy cond">${esc(nameOf(card.if[way].test))}?</span><span class="slim">${rulebook.drawCondition(card.if[way].test)}</span>`,
+      })
+    : moveFace(card, { rulebook })
 
 /* ---------- the hand ---------- */
 
-function tile(kind, { chosen, no }) {
-  const gate = kind === 'gate'
-  const name = gate ? 'Gate' : title(kind)
-  const small = gate ? 'asks first' : worth(kind)
-  return `<button class="tile k-${gate ? 'gate' : KIND[kind]}" data-take="${kind}" data-f="take-${kind}" aria-pressed="${chosen}" ${no ? 'aria-disabled="true"' : ''} aria-label="${esc(`${name}, ${small}`)}">${gate ? `<span class="pic">${icon('gate')}</span>` : `<span class="pic">${art(kind)}</span>`}<b>${gate ? 'Gate' : `<span class="slim">${short(kind)}</span><span class="roomy">${name}</span>`}</b><small>${small}</small></button>`
-}
+const tile = (kind, { chosen, no }) =>
+  `<button class="tile cd k-${KIND[kind]}" data-take="${kind}" data-t="move:${kind}" data-f="take-${kind}" aria-pressed="${chosen}" ${no ? 'aria-disabled="true"' : ''} aria-label="${esc(`${title(kind)}, ${worth(kind)}`)}">${moveFace({ move: kind }, { rulebook, foot: MOVES[kind].dmg ? '' : worth(kind) })}</button>`
 
 /** `at` is the cell that gets the card, `covers` the card that lies there now. */
 export function hand({ at, covers, current, refuse, group, left, limit }) {
-  const head = covers
-    ? `<b>${at}</b> Pick a card to ${covers.round === undefined ? 'replace' : 'cover'} ${cardName(covers)}`
-    : at
+  const old = covers && covers.round !== undefined
+  const head = !covers
+    ? at
       ? `<b>${at}</b> Pick a card for this cell`
       : 'Pick a card, or tap a cell first'
-  const groups = [...HAND, { id: 'gate', name: 'Gate', moves: ['gate'] }]
+    : old
+      ? `<b>${at}</b> ${icon('lock')} ${isGate(covers) ? 'Gate' : short(covers.move)} is locked. Cover it?`
+      : `<b>${at}</b> Pick a card to replace ${cardName(covers)}`
   return `<div class="b-head"><h3>${head}</h3><span class="left0">${left} of ${limit} left</span></div>
-<div class="kinds" role="group" aria-label="Kinds of cards">${groups.map(({ id, name }) => `<button data-group="${id}" data-f="group-${id}" class="${id === group ? 'on' : ''}">${name}</button>`).join('')}</div>
-<div class="hand0" data-keep="hand">${groups.map(({ id, name, moves }) => `<div class="fan ${id === group ? 'on' : ''}" data-fan="${id}" role="group" aria-label="${name}">${moves.map(kind => tile(kind, { chosen: current === kind, no: refuse(kind) })).join('')}</div>`).join('')}</div>`
+<div class="kinds" role="group" aria-label="Kinds of cards">${HAND.map(({ id, name }) => `<button data-group="${id}" data-f="group-${id}" class="${id === group ? 'on' : ''}">${name}</button>`).join('')}</div>
+<div class="hand0" data-keep="hand">${HAND.map(({ id, name, moves }) => `<div class="fan ${id === group ? 'on' : ''}" data-fan="${id}" role="group" aria-label="${name}">${moves.map(kind => tile(kind, { chosen: current === kind, no: refuse(kind) })).join('')}</div>`).join('')}</div>
+<p class="quiet only-small">Hold a card to read what it does.</p>`
+}
+
+/**
+ * What this round brings: a place for every new card, and one beside them for the free gate. It shows at a glance what
+ * is new and what is left. `picked` is the chosen cell.
+ */
+export function slots({ draft, picked }) {
+  const moves = draft.cards.filter(card => !isGate(card))
+  const { gate } = draft
+  const slot = i => {
+    const card = moves[i]
+    if (!card) return `<span class="slot" aria-label="Free place for a card">+</span>`
+    return `<button class="slot k-${KIND[card.move]}" data-look="${card.at}" data-f="slot-${i}" aria-pressed="${card.at === picked}" aria-label="New: ${title(card.move)} on ${card.at}">${art(card.move)}<b>${card.at}</b></button>`
+  }
+  return `<div class="slots" role="group" aria-label="New in this round"><span class="cap0">New</span>${Array.from({ length: draft.limit }, (_, i) => slot(i)).join('')}<button class="slot gate0 ${gate ? 'laid' : ''}" data-t="gate" data-f="gate0" ${gate ? `data-look="${gate.at}" aria-pressed="${gate.at === picked}"` : 'data-take="gate"'} aria-label="${gate ? `Your gate is on ${gate.at}` : 'Lay your free gate'}">${icon('gate')}<b>${gate ? gate.at : 'Free gate'}</b></button></div>`
 }
 
 /** The card under the pointer while it is dragged. */
-export function ghost(kind) {
-  const gate = kind === 'gate'
-  return `<div class="bc k-${gate ? 'gate' : KIND[kind]}"><b>${gate ? 'Gate' : title(kind)}</b>${gate ? icon('gate') : art(kind)}</div>`
+export const ghost = kind =>
+  kind === 'gate'
+    ? `<div class="cd gate"><header><b>${icon('gate')}Gate</b></header></div>`
+    : `<div class="cd k-${KIND[kind]}">${moveFace({ move: kind }, { rulebook })}</div>`
+
+/** What a card on a board does, for its rule card. `draft` gives the words for its ways out. */
+export function explainLaid({ card, draft, round, mine }) {
+  const locked = mine && card.round !== round
+  const state = !mine
+    ? ''
+    : locked
+      ? `Locked since round ${card.round}. It stays, but a new card can lie on top of it.`
+      : 'New. You can move, change or take it back until you lock in.'
+  const ways = exits(card)
+    .map(([id, go]) => {
+      const when =
+        id === 'out'
+          ? card.miss
+            ? 'It worked'
+            : 'Then'
+          : id === 'miss'
+            ? 'It failed'
+            : id === 'else'
+              ? noTo(card)
+              : sentence(say(card.if[id].test))
+      const tag = isGate(card) ? tagOf(card, id) : MARK[id]
+      return `<li class="w${id}"><u>${tag}</u><div>${esc(when)}<span class="to"><s>${ARROW[go]}</s> ${esc(leadsTo(draft, card.at, go))}</span></div></li>`
+    })
+    .join('')
+  const about = isGate(card)
+    ? {
+        icon: 'gate',
+        title: card.name || 'Gate',
+        html: `<p>${rulebook.link('The spark asks a gate on its way and takes the first way with a yes. That costs no beat.', 'gate')}</p>`,
+      }
+    : rulebook.moveCard(card.move)
+  return { ...about, html: `${about.html}<ol class="ways">${ways}</ol>${state && `<p class="why">${state}</p>`}` }
 }
 
 /* ---------- ways out ---------- */
 
-const MARK = { out: '✓', miss: '✗', else: 'E' }
+const MARK = { out: '✓', miss: '✗' }
+const noTo = gate => (gate.if.length > 1 ? 'No to all' : 'No')
 
 function leadsTo(draft, at, go) {
   const cell = beside(at, go)
@@ -57,7 +119,7 @@ function arrows(draft, card, way, go, none) {
 }
 
 const way = (draft, card, id, label, go, none) =>
-  `<div class="way w${id}"><u aria-hidden="true">${MARK[id] ?? id + 1}</u><span class="wt"><b>${label}</b><small>${go ? esc(leadsTo(draft, card.at, go)) : none}</small></span>${arrows(draft, card, id, go, none)}</div>`
+  `<div class="way w${id}"><u aria-hidden="true">${MARK[id] ?? 'N'}</u><span class="wt"><b>${label}</b><small>${go ? esc(leadsTo(draft, card.at, go)) : none}</small></span>${arrows(draft, card, id, go, none)}</div>`
 
 const foot = card =>
   `<div class="b-foot"><label class="cardname"><span>Your name for it</span><input data-name maxlength="${MAX_NAME_LENGTH}" autocomplete="off" placeholder="optional" value="${esc(card.name || '')}"></label><button data-act="swap" data-f="swap">Swap</button><button data-act="back" data-f="back">Take back</button></div>`
@@ -74,19 +136,20 @@ ${foot(card)}`
 }
 
 export function gateCard({ draft, card }) {
+  const many = card.if.length > 1
   return `<div class="b-head"><h3><b>${card.at}</b> Gate</h3><button data-act="done" data-f="done">Done</button></div>
-<p class="what"><span>The first question with a yes decides where the spark goes. Asking takes no beat.</span></p>
+<p class="what"><span>${many ? 'The spark asks from top to bottom and takes the first yes.' : 'The spark asks this on its way.'} It costs no beat.</span></p>
 ${card.if
   .map(
     (
       branch,
       i,
-    ) => `<div class="ask w${i}"><u aria-hidden="true">${i + 1}</u><button class="q" data-ask="${i}" data-f="ask-${i}" aria-label="Question ${i + 1}: ${esc(say(branch.test))}. Change it"><b>${esc(nameOf(branch.test))}?</b><small>${esc(sentence(say(branch.test)))}</small></button>${card.if.length > 1 ? `<button class="x" data-drop="${i}" data-f="drop-${i}" aria-label="Remove question ${i + 1}">×</button>` : ''}
+    ) => `<div class="ask w${i}"><u aria-hidden="true">${many ? i + 1 : '?'}</u><button class="q" data-ask="${i}" data-f="ask-${i}" aria-label="Question ${i + 1}: ${esc(say(branch.test))}. Change it"><span><b>${esc(nameOf(branch.test))}?</b><small>${esc(sentence(say(branch.test)))}</small></span><em>Change</em></button>${many ? `<button class="x" data-drop="${i}" data-f="drop-${i}" aria-label="Remove question ${i + 1}">×</button>` : ''}
 <div class="yes"><span class="wt"><b>Yes</b><small>${esc(leadsTo(draft, card.at, branch.go))}</small></span>${arrows(draft, card, i, branch.go)}</div></div>`,
   )
   .join('')}
+${way(draft, card, 'else', noTo(card), card.else)}
 ${card.if.length < MAX_QUESTIONS ? '<button class="more" data-act="more" data-f="more">Ask something else too</button>' : ''}
-${way(draft, card, 'else', 'Else', card.else)}
 ${foot(card)}`
 }
 
@@ -95,9 +158,11 @@ ${foot(card)}`
 export const noteList = notes =>
   `<ul class="notes">${notes.map(note => `<li class="${note.tone}">${note.at ? `<button data-look="${note.at}">${esc(note.text)}</button>` : esc(note.text)}</li>`).join('')}</ul>`
 
-export const ready = notes => `<div class="b-head"><h3>All cards are laid</h3></div>
+/** All moves are laid. `free` says that the gate is not, and `at` where it would go. */
+export const ready = ({ notes, free, at }) => `<div class="b-head"><h3>All cards are laid</h3></div>
+${free ? `<button class="gate1" data-take="gate" data-t="gate" data-f="gate1">${icon('gate')}<span><b>Lay your free gate${at ? ` on ${at}` : ''}</b><small>It asks something about the fight, like "Is the rival close?", and sends the spark one way or the other. It costs no card and no beat.</small></span></button>` : ''}
 <div class="only-small">${noteList(notes)}</div>
-<p class="quiet">Tap a new card on the board to change it. Try your board, say something to your rival, or lock in.</p>`
+<p class="quiet">Tap a glowing card on the board to change it, or drag it. The others are locked. Try your board, say something to your rival, or lock in.</p>`
 
 /** What to say, undo, try and lock. `alone` means that no rival has come yet, `sure` that the player was asked once. */
 export function buttons({ draft, busy, sure, alone, taunt, level, known }) {

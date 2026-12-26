@@ -1,5 +1,5 @@
 // Of the rules. Matches remember it, so that old ones are explained the way they were fought.
-export const VERSION = 3
+export const VERSION = 4
 
 // A match
 export const ROUNDS = 6
@@ -45,7 +45,7 @@ export const ROWS = 3
 export const START = 'A2'
 export const FIRST = 4 // cards in round one
 export const EACH = 3 // cards in every later round
-export const GATES = 1 // gates among the cards of a round
+export const GATES = 1 // free gates in every round, on top of the cards
 export const MAX_BRANCHES = 3
 export const MAX_TESTS = 4 // in one condition
 export const MAX_TEST_LENGTH = 160 // characters of a condition

@@ -1,5 +1,5 @@
 // The new cards of one round while they are still being chosen: what may be laid, and a way back from every change.
-import { EACH, FIRST, GATES, START, exits, isGate } from '../../engine/index.js'
+import { EACH, FIRST, START, exits, isGate } from '../../engine/index.js'
 import { RULES, beside } from './words.js'
 
 const MAX_UNDO = 60
@@ -13,12 +13,13 @@ const FIRST_QUESTION = 'distance <= 2'
 export function createDraft({ round, laid = [], cards = [], onChange = () => {} }) {
   const limit = round === 1 ? FIRST : EACH
   const past = []
-  let now = structuredClone(cards).slice(0, limit)
+  let now = structuredClone(cards)
 
   const find = at => now.find(card => card.at === at)
   const below = at => laid.findLast(card => card.at === at)
   const top = at => find(at) || below(at)
   const gate = () => now.find(isGate)
+  const moves = () => now.filter(card => !isGate(card)).length
 
   function change(next) {
     if (JSON.stringify(next) === JSON.stringify(now)) return ''
@@ -61,8 +62,13 @@ export function createDraft({ round, laid = [], cards = [], onChange = () => {} 
     get cards() {
       return now
     },
+    /** Move cards that can still be laid. The gate is extra. */
     get left() {
-      return limit - now.length
+      return limit - moves()
+    },
+    /** The gate of this round, or undefined while it is still free to lay. */
+    get gate() {
+      return gate()
     },
     get canUndo() {
       return past.length > 0
@@ -77,12 +83,12 @@ export function createDraft({ round, laid = [], cards = [], onChange = () => {} 
     /** Why a card of this kind cannot go to that cell, or ''. */
     refuse(at, kind) {
       const here = find(at)
-      if (!here && now.length >= limit)
-        return `All ${limit} cards of this round are laid. Take one back to lay another.`
-      const other = gate()
-      if (kind === 'gate' && other && other.at !== at && GATES === 1)
-        return `One gate a round, and it is on ${other.at}.`
-      return ''
+      if (kind === 'gate') {
+        const other = gate()
+        return other && other.at !== at ? `You get one free gate a round, and it is on ${other.at}.` : ''
+      }
+      if (moves() - (here && !isGate(here) ? 1 : 0) < limit) return ''
+      return `All ${limit} cards of this round are laid. Take one back to lay another.`
     },
     lay(at, kind) {
       const no = this.refuse(at, kind)

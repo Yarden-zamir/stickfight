@@ -4,7 +4,7 @@
 import { title } from '../../rulebook/index.js'
 import { SIDES } from '../lib/ring.js'
 
-const TODAY = 3
+const TODAY = 3 // version 4 only made the gate free, which changes nothing in a fight
 const REAL_ATTACKS = ['hit', 'blocked', 'parried', 'dodged', 'stuffed', 'parry', 'slipped']
 const SECOND_WIND = { word: 'SECOND WIND', tag: '+2 stamina', about: 'stamina' }
 

@@ -1,6 +1,6 @@
 {
  "goal": "Win the Big Cheese: hold more cheese wedges than your opponent after 6 rounds.",
- "version": 3,
+ "version": 4,
  "rounds": 6,
  "beats_per_round": 16,
  "half": 0.5,
@@ -9,7 +9,7 @@
  "cards_per_round": {
   "first": 4,
   "later": 3,
-  "gates_among_them": 1
+  "free_gates": 1
  },
  "max_conditions": 3,
  "wedges_by_round": [

@@ -93,6 +93,21 @@ test('recent: whole matches, newest first, whatever strangers write', async () =
   assert.ok(matches.every(m => m.rows.length === 26 && m.rows.every((row, i) => row.data.i === i)))
 })
 
+test('older: page by page, every match of the ledger comes exactly once', async () => {
+  const site = createSite()
+  for (let n = 1; n <= 70; n++) for (let i = 0; i < 26; i++) site.append({ match: id(n), i })
+  const seen = []
+  let page = await site.ledger().recent()
+  while (page.length) {
+    seen.push(...page.map(m => m.match))
+    page = await site.ledger().older(page.at(-1).rows[0].createdAt)
+  }
+  assert.deepEqual(
+    seen,
+    Array.from({ length: 70 }, (_, i) => id(70 - i)),
+  )
+})
+
 test('recent never returns a part of a match', async () => {
   const site = createSite()
   site.append({ match: id(1), first: true })

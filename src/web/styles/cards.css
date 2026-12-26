@@ -377,7 +377,15 @@ svg .m .o {
 .pipes .pass {
   outline: 3px dashed #f0483e;
 }
+.slim,
+.phone .pipes .cd .roomy {
+  display: none;
+}
+.phone .pipes .cd .slim {
+  display: inline;
+}
 .cd.gate {
+  border-radius: 14px;
   background: var(--ink);
   color: #fff;
   border-color: var(--cheese);

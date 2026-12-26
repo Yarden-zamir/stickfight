@@ -11,7 +11,7 @@ export function rules() {
     half: C.HALF,
     tired: C.TIRED,
     fresh: C.FRESH,
-    cards_per_round: { first: C.FIRST, later: C.EACH, gates_among_them: C.GATES },
+    cards_per_round: { first: C.FIRST, later: C.EACH, free_gates: C.GATES },
     max_conditions: C.MAX_BRANCHES,
     wedges_by_round: C.WEDGES,
     ko_bonus: C.KO_BONUS,

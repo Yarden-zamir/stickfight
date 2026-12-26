@@ -153,6 +153,16 @@ async function visitor(name, view) {
         broken,
         page.waitForSelector('#play[data-phase="waiting"] .b-head', { visible: true, timeout: patience(12) }),
       ]),
+    /** A finger that rests on something asks what it is. */
+    async hold(selector) {
+      const element = await page.waitForSelector(selector, { visible: true })
+      await element.scrollIntoView()
+      const box = await element.boundingBox()
+      await page.touchscreen.touchStart(box.x + box.width / 2, box.y + box.height / 2)
+      await page.waitForSelector('.tip')
+      await page.touchscreen.touchEnd()
+      await pause(800)
+    },
     async skip() {
       await press('[data-skip]')
     },
@@ -163,9 +173,9 @@ async function visitor(name, view) {
 }
 
 const HANDS = [
-  ['jump_kick', 'uppercut', 'gate', 'kick'],
+  ['jump_kick', 'uppercut', 'gate', 'kick', 'sweep'],
   ['sweep', 'grab', 'cheese_throw'],
-  ['block', 'jab', 'gate'],
+  ['block', 'jab', 'gate', 'grab'],
   ['fondue', 'dash', 'uppercut'],
   ['nibble', 'charge', 'grab'],
   ['parry', 'kick', 'sidestep'],
@@ -175,6 +185,10 @@ const HANDS = [
 async function layByTap(who, kind) {
   const cell = (await who.page.$('.host .cell.hint')) ? '.host .cell.hint' : '.host .cell:not(.mine):not(.pick)'
   await who.press(cell)
+  if (kind === 'gate') {
+    await who.press('[data-take="gate"]')
+    return who.page.waitForSelector('.b-panel [data-ask]')
+  }
   // On a phone the hand shows one kind of card at a time.
   const group = await who.page.$eval(`.tile[data-take="${kind}"]`, tile => tile.closest('.fan').dataset.fan)
   if (await who.page.$eval('.kinds', kinds => kinds.offsetParent !== null)) await who.press(`[data-group="${group}"]`)
@@ -254,6 +268,17 @@ const stories = {
       await who.round(round)
       assert.equal(await who.page.$$eval('.host .cell.mine', cells => cells.length), 0)
       if (round === 2) {
+        await who.press('.host .cell.old')
+        assert.match(await who.text('.b-head h3'), /is locked/)
+        for (const [selector, words] of [
+          ['.host .cell.old .cd', /Locked since round 1/],
+          ['.tile[data-take="jab"]', /fastest attack/],
+          ['.gate0', /costs no beat and no card/],
+        ]) {
+          await who.hold(selector)
+          assert.match(await who.text('.tip'), words)
+          await who.press('.tip .bk')
+        }
         assert.match(await who.text('[data-tab="last"]'), /^Round 1: (won|lost|draw)$/)
         for (const tab of ['rival', 'last']) {
           await who.press(`[data-tab="${tab}"]`)
@@ -271,12 +296,12 @@ const stories = {
       if (round === 1) {
         // Take one back, undo that, and come back after closing the tab.
         await who.press('[data-act="back"]')
-        assert.equal((await who.page.$$('.host .cell.mine')).length, 3)
-        await who.press('[data-act="undo"]')
         assert.equal((await who.page.$$('.host .cell.mine')).length, 4)
+        await who.press('[data-act="undo"]')
+        assert.equal((await who.page.$$('.host .cell.mine')).length, 5)
         await who.page.goto(address)
         await who.round(1)
-        assert.equal((await who.page.$$('.host .cell.mine')).length, 4, 'the draft survives')
+        assert.equal((await who.page.$$('.host .cell.mine')).length, 5, 'the draft survives')
       }
       await who.press('[data-act="try"]')
       assert.match(await who.text('.status'), /^You beat [0-5] of 5 normal guesses. In this one: /)
@@ -374,6 +399,13 @@ const stories = {
     assert.equal(await who.text('.b-big h3'), `${first} takes the Big Cheese`)
     await check(who, 'the end', true)
     await who.shot('end')
+    const played = new URL(who.page.url()).pathname
+    await who.lobby()
+    const row = await who.page.waitForSelector(`#fights a[href="${played}"]`)
+    assert.match(await row.evaluate(it => it.textContent), /Second Sam.*only on this device/)
+    await who.shot('history')
+    await who.go(`#fights a[href="${played}"]`)
+    await who.page.waitForSelector('#play[data-phase="done"]')
     await who.go('[data-act="again"]')
     await takes(first)
     return who
@@ -487,8 +519,7 @@ const stories = {
       await who.press('[data-use]')
       await who.page.waitForFunction(() => !document.querySelector('dialog'))
     }
-    await who.press('[data-group="gate"]')
-    await layByTap(who, 'gate').catch(() => who.press('.tile[data-take="gate"]'))
+    await layByTap(who, 'gate')
     await who.press('[data-ask="0"]')
     await check(who, 'question', true)
     await who.shot('question')

@@ -48,8 +48,9 @@ export function tips(root, explain) {
   }
   function put(tip, el, n) {
     // next to the element, or next to the card it opened from, so that both stay readable
+    // or, where many cards lie side by side to choose from, next to all of them
     const a = el.getBoundingClientRect()
-    const up = n ? open[n - 1].tip.getBoundingClientRect() : a
+    const up = n ? open[n - 1].tip.getBoundingClientRect() : (el.closest('[data-aside]') ?? el).getBoundingClientRect()
     const w = tip.offsetWidth
     const h = tip.offsetHeight
     const W = innerWidth
@@ -95,7 +96,9 @@ export function tips(root, explain) {
   })
   /** resting: the mouse did not go there itself. Then a card may close, but none opens. */
   function pointAt(target, resting) {
-    const el = resting ? null : target.closest?.('[data-t]')
+    const under = resting && target.closest?.('[data-t]')
+    if (under && waiting === sig(under)) return // it only moved a little when the mouse came
+    const el = resting || document.body.classList.contains('dragging') ? null : target.closest?.('[data-t]')
     const tip = target.closest?.('.tip')
     if (el && waiting === sig(el)) return // a label that redraws itself under the pointer fires this again and again
     clearTimeout(opener)
@@ -123,6 +126,7 @@ export function tips(root, explain) {
   const isPhone = () => document.body.classList.contains('phone')
   let hold = 0
   let held = -1e6
+  let from = { x: 0, y: 0 }
   let pull = null
   const nearest = (x, y, from, reach) => {
     let best = null
@@ -157,7 +161,7 @@ export function tips(root, explain) {
       if (open.length && !tip) {
         e.preventDefault()
         e.stopImmediatePropagation()
-        const el = at.closest('[data-t]:not(button)')
+        const el = isPressed(at) ? null : at.closest('[data-t]:not(button)')
         cut(0)
         if (el && !at.closest('canvas')) {
           show(at.closest('.pipes .cd[data-t]') || el)
@@ -179,8 +183,9 @@ export function tips(root, explain) {
   )
   document.addEventListener('pointerdown', e => {
     if (!isPhone() || !e.isPrimary) return
-    const b = e.target.closest?.('button[data-t],#spd')
+    const b = e.target.closest?.('button[data-t],#spd') || (isPressed(e.target) && e.target.closest('[data-t]'))
     clearTimeout(hold)
+    from = { x: e.clientX, y: e.clientY }
     if (b && !b.closest('.tip,#jump,#track'))
       hold = setTimeout(() => {
         held = performance.now() + 1e6
@@ -202,6 +207,13 @@ export function tips(root, explain) {
       pull.tip.style.animation = 'none'
     }
   })
+  /** Something that a press does something else with, so its rule card opens when it is held. */
+  const isPressed = target => !!target.closest?.('.build button, .cell[role="button"]')
+  // A finger that moves drags or scrolls, it does not ask.
+  document.addEventListener('pointermove', e => {
+    if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 9) clearTimeout(hold)
+    if (open.length && document.body.classList.contains('dragging')) cut(0)
+  })
   const release = () => {
     clearTimeout(hold)
     if (held > performance.now()) held = performance.now()
@@ -218,7 +230,7 @@ export function tips(root, explain) {
     held = 0
   })
   document.addEventListener('contextmenu', e => {
-    if (isPhone() && e.target.closest?.('button,#stage')) e.preventDefault()
+    if (isPhone() && e.target.closest?.('button,#stage,.cell')) e.preventDefault()
   })
   document.addEventListener('click', e => {
     const el =
@@ -232,13 +244,15 @@ export function tips(root, explain) {
       if (!e.target.closest?.('.tip')) cut(0)
       return
     }
-    if (el.matches('button:not(.tl),a,input,textarea,select')) return cut(0)
+    if (el.matches('button:not(.tl),a,input,textarea,select') || (isPressed(el) && !el.matches('.tl'))) return cut(0)
     show(el)
     pinned = true
   })
   document.addEventListener('focusin', e => {
     const el = e.target.closest?.('[data-t]')
     if (el && el === e.target && el.matches(':focus-visible')) show(el)
+    else if (performance.now() - held < 700)
+      return // letting go of a held card gives it the focus
     else if (!el && !e.target.closest?.('.tip')) cut(0)
   })
   document.addEventListener('keydown', e => {

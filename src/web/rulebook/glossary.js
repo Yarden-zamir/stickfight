@@ -42,7 +42,7 @@ export const GLOSSARY = {
   round: r => [
     'round',
     'Round',
-    `A match has ${r.rounds} rounds. Before each one, both players secretly add cards: ${r.cards_per_round.first} in the first round, then ${r.cards_per_round.later}. Health and positions start over, the boards stay.`,
+    `A match has ${r.rounds} rounds. Before each one, both players secretly add cards: ${r.cards_per_round.first} in the first round, then ${r.cards_per_round.later}, and one free gate every time. Health and positions start over, the boards stay.`,
   ],
   wall: () => ['wall', 'Room behind', `Free tiles between a fighter and the wall. The wall stops a push.`],
   stunned: () => [
@@ -157,7 +157,7 @@ export const GLOSSARY = {
   gate: r => [
     'gate',
     'Gate',
-    `A junction for the spark. It checks up to ${r.board.max_branches} conditions from top to bottom and takes the first that is true, otherwise the way marked E. A gate costs no beat. Each player may add one per round.`,
+    `A junction for the spark. It checks up to ${r.board.max_branches} conditions from top to bottom and takes the first that is true, otherwise the red way. A gate costs no beat and no card: everybody gets a free one each round.`,
   ],
   card: () => [
     'card',

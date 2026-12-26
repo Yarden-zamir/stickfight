@@ -1,5 +1,5 @@
 // Finds a match wherever it is: on this device, in the archive or in the ledger.
-import { look, lookRecent } from './look.js'
+import { look, lookOlder, lookRecent } from './look.js'
 import { isMatchId } from './protocol.js'
 import { isPractice } from './practice.js'
 import { createBell, follow, missing } from './watch.js'
@@ -53,5 +53,5 @@ export function openSource({ ledger, player, practice, origin = '', fetch = glob
     return follow({ ...options, id, read: live, now: ledger.now, bell, onChange })
   }
 
-  return { read, watch, recent: () => lookRecent(ledger) }
+  return { read, watch, recent: () => lookRecent(ledger), older: before => lookOlder(ledger, before) }
 }

@@ -45,6 +45,7 @@ const PATHS = {
   wear: 'M2 5h20v3H2zm0 5.500h14v3H2zM2 16h8v3H2z',
   dive: 'M4 2h4l6 9V6h7v3h-4v11l-4-1.500-9-13z',
   flank: 'M3 22V12a7 7 0 0 1 7-7h4V.8L22 6.500l-8 5.700V8h-4a4 4 0 0 0-4 4v10z',
+  lock: 'M6 10V7a6 6 0 0 1 12 0v3h2v12H4V10zm3 0h6V7a3 3 0 0 0-6 0zm1.5 4v4h3v-4z',
   play: 'M5 2l16 10L5 22z',
   pause: 'M4 3h6v18H4zm10 0h6v18h-6z',
   prev: 'M20 3v18L8 12zM4 3h3.500v18H4z',

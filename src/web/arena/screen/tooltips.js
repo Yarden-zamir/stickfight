@@ -1,10 +1,11 @@
 import { exits, isGate, isMeltdown, isOvertime } from '../../../engine/index.js'
 import { ARROW } from '../../board.js'
-import { icon, tips, title } from '../../rulebook/index.js'
+import { icon, tagOf, tips, title } from '../../rulebook/index.js'
 import { $, esc } from '../lib/dom.js'
 import { SIDES, otherSide } from '../lib/ring.js'
 
 export function createTooltips({ show, cards, fighters, texts, old }) {
+  let explainLaid = () => null // the deck builder knows about its own cards
   const { rulebook } = cards
   const { damageTag } = texts
 
@@ -36,7 +37,7 @@ export function createTooltips({ show, cards, fighters, texts, old }) {
         )
           .map(
             ([w, go]) =>
-              `<li class="w${w}"><u>${w === 'else' ? 'E' : w + 1}</u><div>${w === 'else' ? 'Otherwise' : rulebook.drawCondition(c.if[w].test) + `<span class="say2">If ${esc(rulebook.sayCondition(c.if[w].test, [fighters[side].name, fighters[otherSide(side)].name]))}</span>`}<span class="to">${dir(go)} ${to(w)}${by[w] ? ` <em>taken ${by[w]}×</em>` : ''}</span></div></li>`,
+              `<li class="w${w}"><u>${tagOf(c, w)}</u><div>${w === 'else' ? 'Otherwise' : rulebook.drawCondition(c.if[w].test) + `<span class="say2">If ${esc(rulebook.sayCondition(c.if[w].test, [fighters[side].name, fighters[otherSide(side)].name]))}</span>`}<span class="to">${dir(go)} ${to(w)}${by[w] ? ` <em>taken ${by[w]}×</em>` : ''}</span></div></li>`,
           )
           .join('')}</ol>${foot}`,
       }
@@ -66,6 +67,7 @@ export function createTooltips({ show, cards, fighters, texts, old }) {
   }
 
   const EXPLAIN = {
+    laid: data => explainLaid(data),
     dmg: data => explainDamage(data),
     crowd: (data, side) => fighters[data.x]?.mood?.level && explainMood(fighters[data.x], side),
     beat: data => data.b != null && explainBeat(+data.b),
@@ -191,5 +193,5 @@ export function createTooltips({ show, cards, fighters, texts, old }) {
     }
   }
 
-  return { hints }
+  return { hints, explainLaidWith: explain => (explainLaid = explain) }
 }

@@ -165,32 +165,53 @@ async function readArchive() {
 
 function follow(invited) {
   let all = false
+  let older = [] // pages that were asked for
+  let end = false // nothing older is left in the ledger
   const draw = async () => {
     archive ??= readArchive().catch(() => {
       archive = undefined
       return { matches: [], champions: [], demos: [], failed: true }
     })
-    const [old, recent] = await Promise.all([archive, source.recent().catch(() => null)])
+    const [old, recent, own] = await Promise.all([
+      archive,
+      source.recent().catch(() => null),
+      practice.games().catch(() => []),
+    ])
     resume(recent || [])
     if (!invited) strangers(recent)
     const known = new Set(old.matches.map(match => match.match))
-    const fresh = (recent || []).filter(
+    const online = new Map([...(recent || []), ...older].map(match => [match.match, match]))
+    const fresh = [...online.values()].filter(
       match =>
         !known.has(match.match) &&
         (match.status !== 'waiting' || !match.private) &&
         match.reason !== 'nobody came' &&
         match.reason !== 'cancelled',
     )
-    // Fights against the house stay reachable by their link, but they are practice and nothing to watch.
-    const list = [...fresh, ...old.matches.filter(match => match.b?.name !== HOUSE)]
+    // Games against the house or between two people at one device are only here. Nobody else has them.
+    const here = own
+      .filter(match => match.rounds.length || match.status === 'live')
+      .map(match => ({ ...match, here: true }))
+    const list = [...here, ...fresh, ...old.matches.filter(match => match.b?.name !== HOUSE)].sort(
+      (x, y) => y.created - x.created,
+    )
+    const more = list.length > SHOWN && !all ? `Show all ${list.length}` : online.size && !end ? 'Older fights' : ''
     $('fights').innerHTML =
       list
         .slice(0, all ? list.length : SHOWN)
         .map(fightRow)
-        .join('') + (list.length > SHOWN && !all ? `<button id="more">Show all ${list.length}</button>` : '') ||
+        .join('') + (more && `<button id="more">${more}</button>`) ||
       `<p>${recent || !old.failed ? 'No fights yet. Yours can be the first.' : 'The fights did not load. This page tries again by itself.'}</p>`
     if ($('more'))
-      $('more').onclick = () => {
+      $('more').onclick = async event => {
+        event.currentTarget.disabled = true
+        if (all || list.length <= SHOWN) {
+          const page = await source
+            .older(Math.min(...[...online.values()].map(match => match.created)))
+            .catch(() => null)
+          if (page) older = [...older, ...page]
+          end = page?.length === 0
+        }
         all = true
         draw()
       }
@@ -207,9 +228,9 @@ function follow(invited) {
 const dot = color => `<span class="dot" style="background:${/^#[0-9a-f]{6}$/i.test(color) ? color : '#fff'}"></span>`
 
 function fightRow(match) {
-  const { a, b, status } = match
+  const { a, b, status, here } = match
   const state = status === 'live' ? `round ${Number(match.round)}` : status === 'waiting' ? 'waiting' : ''
-  return `<a class="row0" href="/m/${encodeURIComponent(match.match)}"><b>${dot(a.color)}<bdi>${esc(a.name)}</bdi></b><span class="tag">${Number(a.cheese) || 0} : ${Number(b?.cheese) || 0}</span><b>${b ? `<bdi>${esc(b.name)}</bdi>` + dot(b.color) : 'nobody yet'}</b>${state && `<span class="tag ${status}">${state}</span>`}</a>`
+  return `<a class="row0" href="/m/${encodeURIComponent(match.match)}"><b>${dot(a.color)}<bdi>${esc(a.name)}</bdi></b><span class="tag">${Number(a.cheese) || 0} : ${Number(b?.cheese) || 0}</span><b>${b ? `<bdi>${esc(b.name)}</bdi>` + dot(b.color) : 'nobody yet'}</b>${state || here ? `<span class="tag ${status}">${[state, here && 'only on this device'].filter(Boolean).join(', ')}</span>` : ''}</a>`
 }
 
 const table = champions =>
