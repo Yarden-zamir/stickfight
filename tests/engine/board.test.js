@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { holds, parseCondition } from '../../src/engine/conditions.js'
-import { CARDS, ROUNDS, START, cleanBoard, cleanCards, runRound, simulate } from '../../src/engine/index.js'
+import {
+  CARDS,
+  ROUNDS,
+  START,
+  cleanBoard,
+  cleanCards,
+  devise,
+  exits,
+  isGate,
+  neighbours,
+  runRound,
+  simulate,
+} from '../../src/engine/index.js'
 import { fight, gate, move, played, randomBoard, seeded } from './helpers.js'
 
 const firstMoves = (count, ...boards) => played(fight(...boards)).slice(0, count)
@@ -174,6 +186,30 @@ test('improvised cards are always legal and begin at START', () => {
     board.forEach(card => used.add(card.move ?? 'gate'))
   }
   assert.deepEqual([...used].sort(), [...CARDS, 'gate'].sort())
+})
+
+test('devised cards have a purpose: a legal full hand, a gate with two ways, and no pipe into nothing', () => {
+  const random = seeded(6)
+  let cards = 0
+  let reached = 0
+  for (let i = 0; i < 200; i++) {
+    const board = []
+    for (let round = 1; round <= ROUNDS; round++) {
+      const hand = cleanCards(devise(board, round, random), round)
+      board.push(...hand)
+      const top = new Map(board.map(card => [card.at, card]))
+      const next = card => exits(card).map(([, side]) => neighbours(card.at)[side])
+      const gates = hand.filter(isGate)
+      assert.deepEqual([hand.length - gates.length, gates.length], [round === 1 ? 4 : 3, 1])
+      assert.equal(new Set(next(gates[0])).size, 2, 'the gate has two ways')
+      for (const card of hand) for (const cell of next(card)) assert.ok(top.has(cell), `${card.at} leads to a card`)
+      const route = new Set([START])
+      for (const at of route) next(top.get(at)).forEach(cell => top.has(cell) && route.add(cell))
+      cards += hand.length
+      reached += hand.filter(card => route.has(card.at)).length
+    }
+  }
+  assert.ok(reached / cards > 0.99, `${reached} of ${cards} cards are reached`)
 })
 
 test('simulate tells the fight from my side, with cells instead of card numbers', () => {

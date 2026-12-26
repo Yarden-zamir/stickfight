@@ -6,9 +6,20 @@ import { createPlayer } from '../../src/game/player.js'
 import { createPractice, turnOf } from '../../src/game/practice.js'
 import { report } from '../../src/game/report.js'
 import { openSource } from '../../src/game/source.js'
+import { seeded } from '../engine/helpers.js'
 import { createSite, memoryStore } from '../site.js'
 
 const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
+const card = (at, move, out) => ({ at, move, out })
+/** What somebody lays who only wants to hit: attacks in a ring that grows. */
+const BRAWL = [
+  [card('A2', 'jab', 'right'), card('B2', 'kick', 'up'), card('B1', 'grab', 'left'), card('A1', 'uppercut', 'down')],
+  [card('B1', 'jump_kick', 'right'), card('C1', 'sweep', 'down'), card('C2', 'grab', 'left')],
+  [card('B2', 'uppercut', 'down'), card('B3', 'kick', 'left'), card('A3', 'cheese_throw', 'up')],
+  [card('A2', 'grab', 'right'), card('A3', 'jab', 'up'), card('B3', 'fondue', 'left')],
+  [card('B2', 'kick', 'right'), card('C2', 'uppercut', 'down'), card('C3', 'jab', 'left')],
+  [card('A2', 'jump_kick', 'right'), card('B3', 'grab', 'left'), card('A3', 'kick', 'up')],
+]
 
 test('practice: six rounds against the house, and a reload in between', async () => {
   for (let n = 0; n < 10; n++) {
@@ -25,6 +36,36 @@ test('practice: six rounds against the house, and a reload in between', async ()
     }
     assert.equal((await createPractice({ store }).sync(id)).status, 'done')
   }
+})
+
+test('the house does not know the cards that the player lays now', async () => {
+  const hands = await Promise.all(
+    [JAB, [{ at: 'A2', move: 'grab', out: 'right' }]].map(async cards => {
+      const practice = createPractice({ store: memoryStore(), random: seeded(4) })
+      const id = await practice.start({ name: 'Ann' })
+      return (await practice.lock(id, cards)).boards.b
+    }),
+  )
+  assert.deepEqual(hands[0], hands[1])
+})
+
+test('the house beats an empty board, mostly beats random cards, and can be beaten', async () => {
+  const random = seeded(9)
+  const practice = createPractice({ store: memoryStore(), random })
+  const wins = { empty: 0, random: 0, designed: 0 }
+  for (let n = 0; n < 40; n++)
+    for (const kind of Object.keys(wins)) {
+      const id = await practice.start({ name: 'Ann' })
+      for (let round = 1; round <= 6; round++) {
+        const { boards } = await practice.sync(id)
+        const hands = { empty: [], random: improvise(boards.a, round, random), designed: BRAWL[round - 1] }
+        await practice.lock(id, hands[kind])
+      }
+      wins[kind] += (await practice.sync(id)).winner === 'a'
+    }
+  assert.ok(wins.empty <= 4, `an empty board wins ${wins.empty} of 40`)
+  assert.ok(wins.random >= 1 && wins.random <= 20, `random cards win ${wins.random} of 40`)
+  assert.ok(wins.designed >= 20, `a designed ring wins ${wins.designed} of 40`)
 })
 
 test('practice: refusals, quit, watch, and only the last matches are kept', async () => {
