@@ -28,6 +28,18 @@ test('practice: six rounds against the house, and a reload in between', async ()
   }
 })
 
+test('a broken save of another match does not stop this one', async () => {
+  for (const broken of [{}, { rows: null }, { rows: [] }, { rows: [null] }, { rows: [{}] }, 'junk']) {
+    const store = memoryStore()
+    const practice = createPractice({ store })
+    const other = await practice.start({ name: 'Ann' })
+    const id = await practice.start({ name: 'Ann' })
+    await store.set(other, broken)
+    await practice.lock(id, JAB)
+    assert.equal((await practice.lock(id, [])).rounds.length, 2, JSON.stringify(broken))
+  }
+})
+
 test('the house does not know the cards that the player lays now', async () => {
   const hands = await Promise.all(
     [JAB, [{ at: 'A2', move: 'grab', out: 'right' }]].map(async cards => {

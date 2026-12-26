@@ -154,7 +154,7 @@
         if (!/^\/m\/[\w-]/.test(location.pathname)) {
           const $ = id => document.getElementById(id)
           $('lobby').hidden = false
-          if (new URLSearchParams(location.search).get('room')?.trim()) {
+          if (/[\p{L}\p{M}\p{N}_]/u.test(new URLSearchParams(location.search).get('room') ?? '')) {
             // An invitation has one answer, so it comes first and the bot steps back.
             document.querySelector('.hero h1').innerHTML = 'You are <br />invited to <br />a fight.'
             $('friend').innerHTML = '<b>Join your friend</b>'

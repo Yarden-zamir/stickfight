@@ -162,7 +162,7 @@ test('before the last round a player knows what it has to bring', () => {
     return readout.stakes({ status: 'live', round: 6, pot, a: fighter(mine, 400), b: fighter(theirs, 390) }, 'a')
   }
   // The round pays 3 wedges, and one more for a knockout.
-  assert.match(at(9, 4), /already yours/)
+  assert.match(at(9, 4), /already yours\.$/)
   assert.match(at(9, 5), /Only a knockout against you/)
   assert.match(at(8, 5), /unless you lose it.*You have 400, they have 390/)
   assert.match(at(7, 6), /Win it or draw it/)
@@ -170,7 +170,7 @@ test('before the last round a player knows what it has to bring', () => {
   assert.match(at(6, 7), /Win it, and/)
   assert.match(at(5, 8), /A knockout wins.*Any other win levels it/)
   assert.match(at(5, 9), /need a knockout to level it/)
-  assert.match(at(4, 9), /out of reach/)
+  assert.match(at(4, 9), /out of reach\.$/)
   assert.match(at(4, 9, 3), /Win it, and/, 'the wedges of a draw count too')
 })
 

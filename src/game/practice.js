@@ -143,14 +143,19 @@ export function createPractice({ store, random = Math.random }) {
     if (!now.length) return []
     const ids = ((await store.get(GAMES)) ?? []).slice(0, MEMORY)
     const games = await Promise.all(ids.map(id => store.get(id)))
-    const same = games.filter(
-      old =>
-        old &&
-        !old.couch &&
-        handsOf(old).length > now.length &&
-        now.every((hand, i) => sameCards(hand, handsOf(old)[i])),
-    )
-    return same.filter(old => replay(old.rows)?.winner === 'a').map(old => handsOf(old)[now.length])
+    return games.map(old => lessonOf(old, now)).filter(Boolean)
+  }
+
+  /** The hand that came after `now` in an old match that the player won, or null. A broken save teaches nothing. */
+  function lessonOf(old, now) {
+    try {
+      if (!old || old.couch) return null
+      const hands = handsOf(old)
+      const same = hands.length > now.length && now.every((hand, i) => sameCards(hand, hands[i]))
+      return same && replay(old.rows)?.winner === 'a' ? hands[now.length] : null
+    } catch {
+      return null
+    }
   }
 
   const sync = async id => show(id, await load(id))

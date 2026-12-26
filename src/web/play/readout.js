@@ -65,8 +65,8 @@ export function stakes(match, me) {
   const best = win + RULES.ko_bonus
   const damage = `more damage in the whole fight decides. You have ${mine.dealt}, they have ${theirs.dealt}`
   const start = `Last round, ${mine.cheese} to ${theirs.cheese} wedges.`
-  if (lead > best) return `${start} The Big Cheese is already yours. Enjoy it.`
-  if (-lead > best) return `${start} The Big Cheese is out of reach. Go down in style.`
+  if (lead > best) return `${start} The Big Cheese is already yours.`
+  if (-lead > best) return `${start} The Big Cheese is out of reach.`
   if (lead === 0) return `${start} Whoever wins it takes the Big Cheese. After a draw, ${damage}.`
   if (lead > 0) {
     if (lead > win) return `${start} Only a knockout against you can still level it. Then ${damage}.`

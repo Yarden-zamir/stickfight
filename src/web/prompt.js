@@ -3,13 +3,17 @@ let template
 
 /**
  * The name of a room, however it came here. Links come from strangers, and agents put this name into a shell command: so
- * only letters, digits, _, - and spaces are left, and no dash in front that would read like an option.
+ * only letters and digits of any script, _, - and spaces are left, and no dash in front that would read like an option.
  */
 export const roomName = text =>
-  String(text ?? '')
-    .replace(/[^\w -]/g, '')
-    .replace(/^[\s-]+/, '')
+  Array.from(
+    String(text ?? '')
+      .normalize('NFC')
+      .replace(/[^\p{L}\p{M}\p{N}_ -]/gu, '')
+      .replace(/^[\s-]+/, ''),
+  )
     .slice(0, 32)
+    .join('')
     .trim()
 
 /** Fills in what the visitor chose. Lines that nobody filled in stay as the site publishes them. */

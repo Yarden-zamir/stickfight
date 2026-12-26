@@ -19,5 +19,8 @@ test("the room of a stranger's link brings no command into the prompt of an agen
 
 test('a room keeps its name when it is one of ours', () => {
   for (const room of ['cheese-abcdefgh23456789', 'my room', 'A_1']) assert.equal(roomName(room), room)
-  for (const nothing of [null, undefined, '', '   ', '---', '"$;']) assert.equal(roomName(nothing), '')
+  for (const room of ['Käse', 'チーズ', 'сыр 7', 'जलेबी']) assert.equal(roomName(room), room.normalize('NFC'))
+  assert.equal(roomName('Ka\u0308se'), 'K\u00e4se', 'typed on another device it is the same room')
+  assert.ok(roomName('𠮷'.repeat(40)).isWellFormed())
+  for (const nothing of [null, undefined, '', '   ', '---', '"$;', '🧀']) assert.equal(roomName(nothing), '')
 })

@@ -178,6 +178,12 @@ async function preview() {
   $('left').textContent = `${280 - $('pc').value.length} left`
   $('copy').innerHTML = `${icon('copy')}Copy my prompt`
   const { name, color } = fighter()
+  if ($('room').value.trim() && !roomName($('room').value)) {
+    // Without this the agent would go to the public queue and never meet the friend's.
+    $('copy').disabled = true
+    $('copy').textContent = 'The room name needs a letter or a digit'
+    return
+  }
   try {
     const text = await promptFor({
       name,
@@ -249,10 +255,12 @@ function follow() {
     )
     if ($('more'))
       $('more').onclick = async event => {
-        event.currentTarget.disabled = true
+        const button = event.currentTarget
+        button.disabled = true
         if (all || list.length <= SHOWN) await online.older()
         all = true
-        draw()
+        await draw()
+        button.disabled = false // it is still the same one when nothing new came
       }
     put(
       'champions',

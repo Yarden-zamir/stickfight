@@ -799,6 +799,39 @@ const stories = {
     return { errors: [] }
   },
 
+  async 'an invitation in any script leads both to one fight'() {
+    const query = `?room=${encodeURIComponent('チーズ')}`
+    const [who, friend] = [await visitor('kana', DESK), await visitor('kana-friend', DESK)]
+    for (const each of [who, friend]) {
+      await each.lobby(query)
+      await each.go('#friend')
+    }
+    assert.equal(friend.page.url(), who.page.url())
+    await who.lobby(`?room=${encodeURIComponent('🧀')}`)
+    assert.equal(await who.text('#friend'), 'Invite a friend', 'no room is left of it, so nobody can be there')
+    await who.page.type('#room', '🧀')
+    await who.page.waitForFunction(() => document.querySelector('#copy').disabled)
+    assert.match(await who.text('#copy'), /needs a letter or a digit/)
+    return who
+  },
+
+  async 'older fights can be asked for again after a failure'() {
+    const who = await visitor('historian', DESK)
+    let lost = 0
+    await who.page.setRequestInterception(true)
+    who.page.on('request', request =>
+      request.url().includes('/query/older') ? (lost++, request.abort()) : request.continue(),
+    )
+    await who.lobby()
+    await who.press('#more')
+    await who.page.waitForFunction(() => document.querySelector('#more')?.textContent === 'Older fights')
+    await who.press('#more')
+    await who.page.waitForFunction(() => document.querySelector('#more').disabled)
+    await who.page.waitForFunction(() => !document.querySelector('#more').disabled, { timeout: patience(5) })
+    assert.ok(lost)
+    return { errors: [] }
+  },
+
   async 'the arena is there before a fight starts'() {
     const who = await visitor('early', DESK)
     const arrived = who.page.waitForResponse(answer => /\/match-[\w]+\.js/.test(answer.url()))
