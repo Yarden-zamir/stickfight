@@ -161,12 +161,12 @@ export function status({ match, me, draft, state }) {
   if (offline(match) || state.trying)
     return ['warn', 'No connection. Your cards are safe, and this page keeps trying by itself.']
   if (state.flash) return ['warn', state.flash]
+  if (state.sure) return ['warn', `You can still lay ${count(draft.left, 'card')}. Press again to lock without.`]
   if (state.verdict) return [state.verdict.result, state.verdict.text]
   const phase = phaseOf(match, me)
   if (phase === 'done') return ['', '']
   if (phase === 'show') return ['', 'The cards are on the table.']
   if (phase === 'locked') return ['', `Waiting for ${rivalOf(match, me)}.`]
-  if (state.sure) return ['warn', `You can still lay ${count(draft.left, 'card')}. Press again to lock without.`]
   if (state.news) return ['', state.news]
   if (!draft.cards.length && stakes(match, me)) return ['', stakes(match, me)]
   if (!draft.cards.length)

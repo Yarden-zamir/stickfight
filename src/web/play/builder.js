@@ -6,7 +6,8 @@ import { drawBoard } from './board-view.js'
 import { createDraft } from './draft.js'
 import { listen } from './input.js'
 import { analyse, notes } from './insight.js'
-import { benchPanel, gateNote, gateUse, puppetOf, stillText, withoutQuestion } from './bench.js'
+import { createClock } from './clock.js'
+import { persist } from './delivery.js'
 import { askForTaunt, askToLeave } from './dialogs.js'
 import { askForGate } from './gate-sheet.js'
 import {
@@ -25,20 +26,14 @@ import {
 import { PRESETS } from './question.js'
 import { askForQuestion } from './question-sheet.js'
 import * as readout from './readout.js'
-import { guess, isKnown, levelFor, spar, sparText } from './sparring.js'
+import { isKnown } from './sparring.js'
+import { createTrial } from './trial.js'
 import { named } from './words.js'
 
 const SOON = 60_000
 const SURE = 700 // the second click of a double click is not an answer
-const RETRY = 4000
-const SPARE = 6000 // before the time of an online turn is over, the cards have to be on their way
 const TICK = 500
-const AWAY = 2000 // a longer pause between two ticks means that nobody looked at the page
-const KEEP_CLOCK = 5000
 
-/** The request never got an answer, in the words of every browser. */
-const isLost = error =>
-  !error.status && (error.name === 'TimeoutError' || /fetch|network|load failed/i.test(error.message))
 const nowhere = { read: () => undefined, write() {}, drop() {} }
 
 /** What the player is doing besides the draft. It starts anew every round. */
@@ -49,13 +44,6 @@ const FRESH = {
   group: 'attack',
   flash: '', // why something did not work
   news: '', // something worth knowing, until the next change
-  verdict: null,
-  tried: null, // the last test: its rounds, the one that is shown, and what the gates did in it
-  bench: false, // the test is on the panel instead of the cards
-  beat: 1, // of the test
-  live: 1, // the beat that the arena shows
-  runs: false, // the test plays on by itself
-  moves: {}, // what the player decided for the rival, by beat. It stays for the next test of this round
   sure: 0, // when the player was asked whether to lock without all cards
   busy: false,
   trying: false, // locking without a connection
@@ -83,9 +71,17 @@ export function createBuilder({
   let state = { ...FRESH, taunt: '' }
   let view = null
   let seen = ''
-  let guesses = {} // boards by level, for this round
-  let clock = null // on this device only: `{ turn, left, runs, saved }`
-  let ticked = Date.now()
+  const clock = createClock({ memory, now })
+  const trial = createTrial({
+    el,
+    memory,
+    scene: () => ({ match, me, draft }),
+    onPreview,
+    onHold,
+    onTest: () => Object.assign(state, { flash: '', sure: 0 }),
+    onOpen: () => Object.assign(state, { pick: null, tab: 'mine' }),
+    draw: () => draw(),
+  })
 
   el.innerHTML = `<header class="b-top"><h2></h2><span class="score"></span><span class="clock" role="timer"></span><button class="flag" data-act="leave" aria-label="Give up this fight">${icon('round')}<span class="roomy">Give up</span></button></header>
 <div class="b-board"><div class="tabs" role="tablist" aria-label="What to look at"></div><div class="host" id="b-host" role="tabpanel"></div><div class="slots0"></div><div class="under"></div></div>
@@ -110,7 +106,10 @@ export function createBuilder({
     if (draft?.round !== round) beginRound(round)
     else if (news === seen) return
     seen = news
-    if (match.status === 'done') for (const each of [key(), clockKey()]) memory.drop(each)
+    if (match.status === 'done') {
+      memory.drop(key())
+      clock.drop(match)
+    }
     draw()
     if (canBuild() && draft.board.length) view?.trace()
   }
@@ -119,40 +118,9 @@ export function createBuilder({
     const saved = memory.read(key())
     const kept = saved?.round === round ? saved : { cards: [], taunt: '' }
     draft = createDraft({ round, laid: match.boards[me], cards: legal(kept.cards, round), onChange: changed })
-    guesses = {}
-    windClock(round)
-    state = { ...FRESH, moves: {}, taunt: kept.taunt || '', pick: draft.board.length ? null : START }
-  }
-
-  /* ---------- the clock of a game on this device ---------- */
-
-  const clockKey = () => `clock:${match.match}`
-
-  /** Nobody else waits, so the time only runs while the player looks at the page, and goes on where it was. */
-  function windClock(round) {
-    const turn = `${round}${me}`
-    const saved = memory.read(clockKey())
-    const left = saved?.turn === turn ? saved.left : match.turn
-    // Two players at one device: it starts when the next one says that they have it.
-    clock = match.deadline || !match.turn ? null : { turn, left, runs: !match.couch, saved: left }
-  }
-
-  function runClock() {
-    const time = Date.now()
-    const passed = time - ticked
-    ticked = time
-    if (!clock?.runs || !canBuild() || el.hidden || document.hidden || passed > AWAY) return
-    clock.left -= passed
-    if (clock.saved - clock.left < KEEP_CLOCK) return
-    clock.saved = clock.left
-    memory.write(clockKey(), { turn: clock.turn, left: clock.left })
-  }
-
-  /** Milliseconds to choose cards, or null without a limit. */
-  function timeLeft() {
-    if (clock) return clock.left
-    if (!match.deadline || match.status === 'done') return null
-    return match.deadline - now() - (phase() === 'choose' ? SPARE : 0)
+    trial.reset()
+    clock.wind(match, me)
+    state = { ...FRESH, taunt: kept.taunt || '', pick: draft.board.length ? null : START }
   }
 
   const key = () => `draft:${match.match}${match.couch ? `:${me}` : ''}`
@@ -168,8 +136,8 @@ export function createBuilder({
   }
 
   function changed() {
-    if (state.tried) onPreview(null)
-    Object.assign(state, { verdict: null, tried: null, bench: false, sure: 0, flash: '', news: '' })
+    trial.drop()
+    Object.assign(state, { sure: 0, flash: '', news: '' })
     remember()
   }
 
@@ -193,7 +161,7 @@ export function createBuilder({
       sure: state.sure,
       alone: phase() === 'waiting',
       taunt: state.taunt,
-      level: level(),
+      level: trial.level(),
       known: isKnown(match, me),
     })
     tick()
@@ -202,10 +170,10 @@ export function createBuilder({
 
   function tick() {
     const face = $('.clock')
-    const time = timeLeft()
+    const time = clock.left(match, phase() === 'choose')
     face.hidden = time === null || match.status === 'done'
     if (face.hidden) return
-    if (time <= 0 && phase() === 'choose' && clock?.runs !== false) timeIsUp()
+    if (time <= 0 && phase() === 'choose' && !clock.waits) timeIsUp()
     const text = readout.clockText(Math.max(0, time))
     if (face.textContent === text) return
     face.textContent = text
@@ -233,7 +201,7 @@ export function createBuilder({
       next: draft.left || !draft.gate ? draft.suggest() : null,
       live: mine && canBuild(),
       mine,
-      use: mine ? state.tried?.use : undefined,
+      use: mine ? trial.tried?.use : undefined,
     })
     $('.under').innerHTML = mine ? noteList(canBuild() ? otherNotes() : []) : readout.rivalText(match, me)
   }
@@ -250,7 +218,7 @@ export function createBuilder({
     const card = picked()
     const strip = $('.hand0')?.scrollLeft
     const beats = $('.beats')?.scrollLeft
-    const subject = [phase(), state.pick, state.swap, !!card, state.bench].join()
+    const subject = [phase(), state.pick, state.swap, !!card, trial.open].join()
     const down = box.dataset.subject === subject ? box.scrollTop : 0
     box.innerHTML = panel(card)
     box.dataset.subject = subject
@@ -269,20 +237,7 @@ export function createBuilder({
 
   function panel(card) {
     const rival = readout.nameTag(readout.rivalOf(match, me))
-    if (state.bench && state.tried && canBuild()) {
-      const { round, note } = state.tried
-      return benchPanel({
-        round,
-        me,
-        level: level(),
-        moves: state.moves,
-        beat: state.beat,
-        live: state.live,
-        runs: state.runs,
-        note,
-        rival,
-      })
-    }
+    if (trial.open && trial.tried && canBuild()) return trial.panel(rival)
     if (phase() === 'done')
       return ending(
         match.couch ? readout.neutral(match) : readout.outcome(match, me),
@@ -297,7 +252,7 @@ export function createBuilder({
         live: !match.house,
       })
     if (card && !state.swap)
-      return isGate(card) ? gateCard({ draft, card, note: state.tried?.note }) : moveCard({ draft, card, rest: rest() })
+      return isGate(card) ? gateCard({ draft, card, note: trial.tried?.note }) : moveCard({ draft, card, rest: rest() })
     if (!draft.left && !state.swap) return ready({ notes: otherNotes(), free: !draft.gate })
     const at = state.pick
     const target = at || draft.suggest() || START
@@ -321,93 +276,13 @@ export function createBuilder({
   }
 
   function drawStatus() {
-    const [tone, text] = readout.status({ match, me, draft, state })
+    const [tone, text] = readout.status({ match, me, draft, state: { ...state, verdict: trial.verdict } })
     const line = $('.status')
     line.className = `status ${tone}`
     if (line.textContent !== text) line.textContent = text // a new text is read aloud, the same one is not
   }
 
-  /* ---------- trying, locking and leaving ---------- */
-
-  const level = () => levelFor(match, me, memory.read('against'))
-
-  /** Fights the board as it is now. A rival who guesses has several boards, and `turn` says which one is shown. */
-  function test(turn = 0) {
-    const now = level()
-    const mine = [...match.boards[me], ...cleanCards(draft.cards, match.round)]
-    const puppet = puppetOf(now, me, state.moves)
-    const alone = now === 'still' || now === 'known'
-    guesses[now] ??= alone ? [match.boards[foe]] : guess(match, me, now)
-    const boards = guesses[now]
-    const all = spar(match, me, mine, boards, puppet)
-    const round = all.rounds[turn % all.rounds.length]
-    const use = gateUse(round, me)
-    const { gate } = draft
-    const others =
-      gate && !alone ? withoutQuestion(mine, gate).map(board => spar(match, me, board, boards, puppet).wins) : []
-    const wins = others.length ? { with: all.wins, without: Math.max(...others), of: boards.length } : null
-    const note =
-      gate && gateNote(gate, use.get(mine.findIndex(card => isGate(card) && card.round === match.round)), wins)
-    const choices = Object.keys(state.moves).length
-    const verdict =
-      now === 'still' ? { result: '', text: stillText(round, me, state.moves) } : sparText(now, all, round, me, choices)
-    Object.assign(state, { tried: { round, turn, use, note }, verdict, flash: '', sure: 0 })
-    state.beat = Math.min(state.beat, round.beats.length)
-  }
-
-  /** The button: shows the whole fight. Pressed again, it shows the next guess. */
-  function tryIt() {
-    test(state.bench && state.tried ? state.tried.turn + 1 : 0)
-    set({ bench: true, pick: null, tab: 'mine', beat: 1 })
-    playFrom(1)
-  }
-
-  function against(wish) {
-    memory.write('against', wish)
-    if (state.tried) onPreview(null)
-    Object.assign(state, { tried: null, verdict: null })
-    if (draft.board.length) tryIt()
-    else draw()
-  }
-
-  /** The test runs until it is paused. With `once` it shows one beat and holds. */
-  function playFrom(beat, once = false) {
-    const last = state.tried.round.beats.length
-    const from = Math.max(1, Math.min(beat, last))
-    set({ beat: from, live: from, runs: !once })
-    onPreview(state.tried.round, { beat: from, once, onBeat: follow })
-  }
-
-  /** While it runs, only the mark moves: a new panel under the finger would swallow a tap. */
-  function follow(live, holds) {
-    if (!state.tried) return
-    if (holds) {
-      if (live !== state.beat || state.runs) set({ live, beat: live, runs: false })
-      return
-    }
-    state.live = live
-    if (!state.runs) return set({ runs: true })
-    for (const beat of el.querySelectorAll('[data-beat]'))
-      beat.classList.toggle('live', Number(beat.dataset.beat) === live)
-    const strip = $('.beats')
-    const { offsetLeft, offsetWidth } = strip.querySelector('.live')
-    const at = offsetLeft - strip.scrollLeft
-    if (at < 0 || at + offsetWidth > strip.clientWidth)
-      strip.scrollTo({ left: offsetLeft - offsetWidth, behavior: 'smooth' })
-  }
-
-  /** The player decides what the rival does on this beat. Without a move the rival is left alone again. */
-  function decide(move) {
-    const { [state.beat]: _, ...others } = state.moves
-    state.moves = move ? { ...others, [state.beat]: move } : others
-    test(state.tried.turn)
-    playFrom(state.beat, !state.runs)
-  }
-
-  function endTest() {
-    onPreview(null)
-    set({ bench: false })
-  }
+  /* ---------- locking and leaving ---------- */
 
   /** The time of this turn is over: whatever lies on the board is locked. */
   function timeIsUp() {
@@ -419,39 +294,23 @@ export function createBuilder({
 
   async function lock() {
     if (state.busy || Date.now() - state.sure < SURE) return
-    if (draft.left && !state.sure) return set({ sure: Date.now(), flash: '', verdict: null })
+    if (draft.left && !state.sure) return set({ sure: Date.now(), flash: '' })
     await send()
   }
 
   async function send() {
     remember()
     onPreview(null)
-    set({ busy: true, sure: 0, flash: '', news: '', verdict: null, tried: null, bench: false, pick: null, tab: 'mine' })
+    trial.drop()
+    set({ busy: true, sure: 0, flash: '', news: '', pick: null, tab: 'mine' })
     const { round } = draft
-    const slow = setTimeout(() => set({ trying: true }), RETRY)
+    const lockIn = () => player.lock(match.match, draft.cards, state.taunt, { round, seat: me })
     try {
-      update(await persist(() => player.lock(match.match, draft.cards, state.taunt, { round, seat: me })))
+      update(await persist(lockIn, () => set({ trying: true })))
     } catch (error) {
       state.flash = `Not locked: ${named(error.message)}`
     }
-    clearTimeout(slow)
     set({ busy: false, trying: false })
-  }
-
-  /** Without a connection it goes on trying. The same cards count once, however often they arrive. */
-  async function persist(send) {
-    for (;;) {
-      try {
-        return await send()
-      } catch (error) {
-        if (!isLost(error)) throw error
-        set({ trying: true })
-        await new Promise(resolve => {
-          addEventListener('online', resolve, { once: true })
-          setTimeout(resolve, RETRY)
-        })
-      }
-    }
   }
 
   async function leave() {
@@ -481,7 +340,7 @@ export function createBuilder({
   }
 
   function select(at) {
-    if (state.bench) endTest()
+    if (trial.open) trial.end()
     if (at === state.pick && !state.swap) return
     // Without cards left, a cell only opens if there is a new card to change.
     const no = draft.find(at) || draft.left || !draft.gate ? '' : draft.refuse(at, 'jab')
@@ -556,23 +415,7 @@ export function createBuilder({
       draw()
     },
     refresh: draw,
-    try: tryIt,
-    beat: beat => playFrom(beat, !state.runs),
-    foe: decide,
-    step: () => playFrom((state.runs ? state.live : state.beat) + 1, true),
-    stepBack: () => playFrom((state.runs ? state.live : state.beat) - 1, true),
-    play() {
-      const runs = !state.runs
-      set({ runs, ...(!runs && { beat: state.live }) })
-      onHold(!runs)
-    },
-    forget() {
-      state.moves = {}
-      test(state.tried.turn)
-      playFrom(state.beat, !state.runs)
-    },
-    endTest,
-    against,
+    ...trial.commands,
     lock,
     leave,
     again: () => onAgain(),
@@ -581,7 +424,7 @@ export function createBuilder({
 
   setInterval(() => {
     if (!match) return
-    runClock()
+    clock.tick(canBuild() && !el.hidden && !document.hidden)
     tick()
   }, TICK)
   for (const change of ['online', 'offline']) addEventListener(change, () => match && drawStatus())
@@ -597,10 +440,10 @@ export function createBuilder({
         explainLaid({ card: cards[i], draft: mine ? draft : createDraft({ round, laid: cards }), round, mine })
       )
     },
-    endTest: () => state.tried && endTest(),
+    endTest: () => trial.tried && trial.end(),
     /** The player at this device has it now, so their time runs. */
     begin() {
-      if (clock) clock.runs = true
+      clock.begin()
       tick()
     },
     sit(seat) {
