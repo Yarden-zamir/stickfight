@@ -22,7 +22,7 @@ export function phaseOf(match, me) {
 export const rivalWaits = (match, me) =>
   phaseOf(match, me) === 'choose' && !match.house && !match.couch && !!match[otherSeat(me)]?.ready
 
-export const waitsText = (match, me) => `${plainName(rivalOf(match, me))} has locked and waits for you.`
+export const waitsText = (match, me) => `${plainName(rivalOf(match, me))} has locked.`
 
 export const rivalOf = (match, me) => match[otherSeat(me)]?.name || 'nobody yet'
 

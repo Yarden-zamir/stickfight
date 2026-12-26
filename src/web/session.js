@@ -134,7 +134,7 @@ export function wasUpdated() {
 
 /** The fight is on the next page, so without a place to keep it nobody would find it there. */
 function checkRoom() {
-  if (!hasRoom()) throw Error('this browser has no room left to save a fight. Delete some data of this site.')
+  if (!hasRoom()) throw Error('no room left to save a fight. Delete some data of this site.')
 }
 
 /** Starts a fight and goes there. `room` is null for the bot, '' for a stranger, otherwise what a friend's link carries. */

@@ -1143,7 +1143,7 @@ const stories = {
     await anna.shot('locked')
     await ben.page.waitForFunction(() => /has locked/.test(document.querySelector('.score').textContent))
     await ben.press('.tile[data-take="uppercut"]')
-    assert.match(await ben.text('.status'), /has locked and waits for you/)
+    assert.match(await ben.text('.status'), /has locked\.$/)
     await ben.shot('rival-locked')
     await ben.press('[data-act="lock"]')
     assert.equal(await ben.text('[data-act="lock"]'), 'Lock anyway')

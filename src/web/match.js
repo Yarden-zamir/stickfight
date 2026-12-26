@@ -200,8 +200,8 @@ export async function openMatch(id) {
     const worn = $('arena').style.getPropertyValue('--b').trim()
     if (match.rounds.length > 1 || !worn || worn.toLowerCase() === match.b.color.toLowerCase()) return ''
     return match.couch
-      ? `${nameTag(match.b.name)} wears a new color, because yours are alike.`
-      : `${me === 'b' ? 'You wear' : 'Your rival wears'} a new color, because yours were alike.`
+      ? `${nameTag(match.b.name)} wears a new color.`
+      : `${me === 'b' ? 'You wear' : 'Your rival wears'} a new color.`
   }
 
   /** What had the focus is gone when the page changes between the fight and the cards. The keyboard goes on from here. */
@@ -283,9 +283,7 @@ export async function openMatch(id) {
   }
 
   stage.explainLaidWith(builder.explain)
-  forgetful.then(() =>
-    builder.tell('This browser is out of room to save. Keep this page open until the fight is over.'),
-  )
+  forgetful.then(() => builder.tell('No room to save. Keep this page open until the fight is over.'))
 
   /** Either a round plays and the arena is large, or the player builds and the board is. */
   function arrange() {
