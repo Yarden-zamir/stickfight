@@ -27,6 +27,11 @@ test('the page names only files that exist, and nothing in it needs more than it
   for (const [, code] of page.matchAll(/<script>([^]*?)<\/script>/g))
     assert.ok(allowed.includes(createHash('sha256').update(code).digest('base64')), 'the policy knows this script')
   assert.doesNotMatch(allowed, /unsafe/)
+  assert.deepEqual(
+    allowed.match(/https:\S+/g),
+    ['https://static.cloudflareinsights.com'],
+    'only the statistics of the host',
+  )
   assert.doesNotMatch(page, /<script(?! src=| type="module" src=|>)|\son\w+="/, 'no other kind of script')
 })
 

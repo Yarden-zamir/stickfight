@@ -28,18 +28,21 @@ export async function buildSite({ site = SITE, out = from('dist') } = {}) {
 
 const HERO = 'src/web/hero.jpg'
 
+/** Cloudflare puts its visitor statistics into every page on the way to the visitor. A local site never shows that. */
+const STATISTICS = { script: 'https://static.cloudflareinsights.com', report: 'https://cloudflareinsights.com' }
+
 /**
- * What the page may load: only its own files. Names and taunts come from strangers, and this is the second lock behind
+ * What the page may load: only its own files and those statistics. Names and taunts come from strangers, and this is the second lock behind
  * the escaping: a script that slips through does not run. Styles in attributes stay allowed, because the page draws with
  * them. `frame-ancestors` would need a header, and the site does not send one.
  */
 const policy = scripts =>
   [
     "default-src 'none'",
-    ['script-src', "'self'", ...scripts].join(' '),
+    ['script-src', "'self'", ...scripts, STATISTICS.script].join(' '),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
-    "connect-src 'self'",
+    `connect-src 'self' ${STATISTICS.report}`,
     "base-uri 'none'",
     "form-action 'none'",
   ].join('; ')
