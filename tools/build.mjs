@@ -1,4 +1,5 @@
 // Builds the whole site into dist/.   SITE=http://127.0.0.1:8787 node tools/build.mjs   for a local one
+import { createHash } from 'node:crypto'
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join, relative } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -21,7 +22,7 @@ export async function buildSite({ site = SITE, out = from('dist') } = {}) {
   // For the archive tool, which has to check the signatures and must not be older than the site.
   await put('site.json', JSON.stringify({ site, rules: VERSION }))
   // Names under /assets change with their content. Everything else is asked for again, and costs a 304 while it is the
-  // same. The site passes on only this header, so the rules of the page are in the page, see POLICY.
+  // same. The site passes on only this header, so the rules of the page are in the page, see `policy`.
   await put('_headers', '/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n')
 }
 
@@ -32,15 +33,16 @@ const HERO = 'src/web/hero.jpg'
  * the escaping: a script that slips through does not run. Styles in attributes stay allowed, because the page draws with
  * them. `frame-ancestors` would need a header, and the site does not send one.
  */
-const POLICY = [
-  "default-src 'none'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "connect-src 'self'",
-  "base-uri 'none'",
-  "form-action 'none'",
-].join('; ')
+const policy = scripts =>
+  [
+    "default-src 'none'",
+    ['script-src', "'self'", ...scripts].join(' '),
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ].join('; ')
 
 /**
  * The parts of three.js that the arena uses, as an entry of their own. What two entries share gets a file of its own, so
@@ -66,6 +68,12 @@ const parts = {
     build.onResolve({ filter: /^\/hero\.jpg$/ }, () => ({ path: from(HERO) }))
   },
 }
+
+/** The scripts in the page itself, by their hash: these may run, and nothing that somebody else brings in. */
+const ownScripts = html =>
+  [...html.matchAll(/<script>([^]*?)<\/script>/g)].map(
+    ([, code]) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`,
+  )
 
 /** index.html, with every script and style it names bundled under a hashed name. */
 async function page(site, out) {
@@ -109,14 +117,15 @@ async function page(site, out) {
   const early = chunksOf('lobby.js')
     .filter(file => match.has(file))
     .map(file => `<link rel="modulepreload" href="/assets/${file}">`)
+  const rules = policy(ownScripts(html))
   const linked = html
     .replace(
       '<meta charset="utf-8" />',
-      found => `${found}<meta http-equiv="Content-Security-Policy" content="${POLICY}">`,
+      found => `${found}<meta http-equiv="Content-Security-Policy" content="${rules}">`,
     )
     .replace(local, (_, attribute, name) => `${attribute}="/assets/${built.get(name).file}"`)
     .replace('</head>', () => [...styles, ...early].join('') + '</head>')
-  if (!linked.includes(POLICY)) throw Error('src/web/index.html has no <meta charset> to put the policy behind')
+  if (!linked.includes(rules)) throw Error('src/web/index.html has no <meta charset> to put the policy behind')
   await writeFile(join(out, 'index.html'), linked)
 }
 

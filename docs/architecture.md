@@ -148,7 +148,7 @@ Files under `/assets` have a hash in their name and are kept for a year. three.j
 
 A file that is missing is a 404. Only the address of a page, without an ending, answers with the page.
 
-**The policy of the page** stands in `index.html` as a `<meta>`, which the build puts there. Of a `_headers` file the site passes on only `Cache-Control`, `Access-Control-Allow-Origin` and `Content-Disposition`. `kitshn try` passes on all of them, so a header that works there may be missing on the real site. The page loads scripts and data only from itself. Styles in attributes are allowed, because the page draws with them. The clipboard, WebGL and sound need no permission. A worker, a font, a sound file, a `blob:` or an inline script would need a change of `POLICY` in `tools/build.mjs`. What a `<meta>` cannot say is `frame-ancestors`: another site can show the page in a frame.
+**The policy of the page** stands in `index.html` as a `<meta>`, which the build puts there. Of a `_headers` file the site passes on only `Cache-Control`, `Access-Control-Allow-Origin` and `Content-Disposition`. `kitshn try` passes on all of them, so a header that works there may be missing on the real site. The page loads scripts and data only from itself. Styles in attributes are allowed, because the page draws with them. The clipboard, WebGL and sound need no permission. A worker, a font, a sound file, or a `blob:` would need a change of `policy` in `tools/build.mjs`. A script in `index.html` itself may run, because the build names its hash there. What a `<meta>` cannot say is `frame-ancestors`: another site can show the page in a frame.
 
 ## Champions and names
 

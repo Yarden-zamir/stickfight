@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,7 +23,11 @@ test('the page names only files that exist, and nothing in it needs more than it
   assert.ok(named.length > 5)
   for (const name of named) assert.ok(assets.includes(name), name)
   assert.ok(page.indexOf('Content-Security-Policy') < page.indexOf('/assets/'), 'the policy comes before what it rules')
-  assert.doesNotMatch(page, /<script(?![^>]* src=)|\son\w+="/, 'no script in the page itself')
+  const [, allowed] = /script-src ([^;]*);/.exec(page)
+  for (const [, code] of page.matchAll(/<script>([^]*?)<\/script>/g))
+    assert.ok(allowed.includes(createHash('sha256').update(code).digest('base64')), 'the policy knows this script')
+  assert.doesNotMatch(allowed, /unsafe/)
+  assert.doesNotMatch(page, /<script(?! src=| type="module" src=|>)|\son\w+="/, 'no other kind of script')
 })
 
 test('three.js has a file of its own, which the game does not repeat', async () => {
