@@ -1,6 +1,8 @@
 // The sheet where a player chooses what a gate asks: common questions first, every field of the rules below them.
 import { MAX_TEST_LENGTH, cleanCards } from '../../engine/index.js'
-import { esc } from '../rulebook/index.js'
+import { menu } from '../menu.js'
+import { FIELD } from '../rulebook/conditions.js'
+import { esc, icon } from '../rulebook/index.js'
 import {
   COMPARE,
   FIELDS,
@@ -19,25 +21,19 @@ import {
 import { RULES, named } from './words.js'
 
 const LAST = [...RULES.cards, 'scrap', 'stunned', 'none']
-const groups = [...new Set(Object.values(FIELDS).map(field => field.group))]
-const options = (list, now) =>
-  list
-    .map(([value, text]) => `<option value="${esc(value)}" ${value === now ? 'selected' : ''}>${esc(text)}</option>`)
-    .join('')
+const symbolOf = field => icon(FIELD[field][0])
+const fieldOption = ([value, { name, group }]) => ({ value, name, group, icon: symbolOf(value) })
+/** `[value, name]` as options of a menu. */
+const plain = list => list.map(([value, name]) => ({ value, name }))
 
-function fieldSelect(now, i) {
-  return `<select data-field="${i}" aria-label="What to look at">${groups
-    .map(
-      group =>
-        `<optgroup label="${group}">${options(
-          Object.entries(FIELDS)
-            .filter(([, meta]) => meta.group === group)
-            .map(([field, meta]) => [field, meta.name]),
-          now,
-        )}</optgroup>`,
-    )
-    .join('')}</select>`
-}
+const fieldMenu = (now, i) =>
+  menu({
+    attrs: `data-field="${i}"`,
+    label: 'What to look at',
+    options: Object.entries(FIELDS).map(fieldOption),
+    now,
+    cls: 'wide',
+  })
 
 function numberControls({ field, op, values }, i) {
   const meta = FIELDS[field]
@@ -48,28 +44,27 @@ function numberControls({ field, op, values }, i) {
     op === 'in'
       ? `<label class="list"><span>Numbers, with commas between them</span><input data-list="${i}" inputmode="numeric" autocomplete="off" value="${esc(values.join(', '))}"></label>`
       : compared
-        ? `<select data-other="${i}" aria-label="Compare with">${options(
-            others.map(([other, { name }]) => [other, name]),
-            value,
-          )}</select>`
+        ? menu({ attrs: `data-other="${i}"`, label: 'Compare with', options: others.map(fieldOption), now: value })
         : `<span class="stepper"><button type="button" data-step="${i}" data-by="-1" aria-label="Less">−</button><output aria-live="polite">${esc(shown(field, value))}${meta.unit ? ` ${meta.unit}${Number(value) === 1 ? '' : 's'}` : ''}</output><button type="button" data-step="${i}" data-by="1" aria-label="More">+</button></span>`
   const kind =
     op === 'in'
       ? ''
       : `<button type="button" class="plain" data-kind="${i}">${compared ? 'Compare with a number' : 'Compare with something else'}</button>`
-  return `<select data-op="${i}" aria-label="How to compare">${options(Object.entries(COMPARE), op)}</select>${control}${kind}`
+  return `${menu({ attrs: `data-op="${i}"`, label: 'How to compare', options: plain(Object.entries(COMPARE)), now: op })}${control}${kind}`
 }
 
 function choiceControls({ field, op, values }, i) {
   const all = FIELDS[field].type === 'move' ? LAST : Object.keys(RESULTS)
   const not = op === '!='
-  return `<select data-not="${i}" aria-label="Is or is not">${options(
-    [
+  return `${menu({
+    attrs: `data-not="${i}"`,
+    label: 'Is or is not',
+    options: plain([
       ['is', 'is one of'],
       ['not', 'is not'],
-    ],
-    not ? 'not' : 'is',
-  )}</select><div class="chips" role="group" aria-label="Choices">${all.map(value => `<button type="button" data-choice="${i}" data-value="${value}" aria-pressed="${values.includes(value)}">${esc(valueWord(field, value))}</button>`).join('')}</div>`
+    ]),
+    now: not ? 'not' : 'is',
+  })}<div class="chips" role="group" aria-label="Choices">${all.map(value => `<button type="button" data-choice="${i}" data-value="${value}" aria-pressed="${values.includes(value)}">${esc(valueWord(field, value))}</button>`).join('')}</div>`
 }
 
 function flagControls({ field, op, values }, i) {
@@ -123,15 +118,17 @@ ${now.tests
     (test, i) =>
       `${
         i
-          ? `<div class="join"><select data-join="${i - 1}" aria-label="How the two belong together">${options(
-              [
+          ? `<div class="join">${menu({
+              attrs: `data-join="${i - 1}"`,
+              label: 'How the two belong together',
+              options: plain([
                 ['and', 'and also'],
                 ['or', 'or instead'],
-              ],
-              now.joins[i - 1],
-            )}</select></div>`
+              ]),
+              now: now.joins[i - 1],
+            })}</div>`
           : ''
-      }<div class="test" role="group" aria-label="Part ${i + 1}">${fieldSelect(test.field, i)}${controls(test, i)}${now.tests.length > 1 ? `<button type="button" class="plain" data-remove="${i}">Remove this part</button>` : ''}</div>`,
+      }<div class="test" role="group" aria-label="Part ${i + 1}">${fieldMenu(test.field, i)}${controls(test, i)}${now.tests.length > 1 ? `<button type="button" class="plain" data-remove="${i}">Remove this part</button>` : ''}</div>`,
   )
   .join('')}
 ${now.tests.length < MAX_TESTS ? '<button type="button" data-add>Add a part</button>' : ''}

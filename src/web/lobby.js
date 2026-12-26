@@ -2,6 +2,7 @@
 import { HOUSE, isPractice } from '../game/practice.js'
 import { cleanColor, isName } from '../game/protocol.js'
 import { copyText, promptFor } from './prompt.js'
+import { menu } from './menu.js'
 import { askForSecond } from './play/dialogs.js'
 import { esc, icon } from './rulebook/index.js'
 import {
@@ -76,13 +77,13 @@ const say = text => {
 
 /** Applies to every fight that starts here. A friend or a stranger who joins gets the same. */
 function turns() {
-  const say = minutes =>
-    minutes ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : 'No limit (online 15 minutes)'
-  const now = turnTime.read()
-  $('turn').innerHTML = turnTime.choices
-    .map(minutes => `<option value="${minutes}" ${minutes === now ? 'selected' : ''}>${say(minutes)}</option>`)
-    .join('')
-  $('turn').onchange = () => turnTime.save(Number($('turn').value))
+  const options = turnTime.choices.map(minutes => ({
+    value: String(minutes),
+    name: minutes ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : 'No limit',
+    about: minutes ? '' : 'Online 15 minutes',
+  }))
+  $('turn').innerHTML = menu({ label: 'Time per round', options, now: String(turnTime.read()) })
+  $('turn').onchange = event => turnTime.save(Number(event.target.value))
 }
 
 function ways(invited) {

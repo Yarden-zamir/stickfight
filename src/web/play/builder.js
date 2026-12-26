@@ -53,6 +53,8 @@ const FRESH = {
   tried: null, // the last test: its rounds, the one that is shown, and what the gates did in it
   bench: false, // the test is on the panel instead of the cards
   beat: 1, // of the test
+  live: 1, // the beat that the arena shows
+  runs: false, // the test plays on by itself
   moves: {}, // what the player decided for the rival, by beat. It stays for the next test of this round
   sure: 0, // when the player was asked whether to lock without all cards
   busy: false,
@@ -61,7 +63,7 @@ const FRESH = {
 
 /**
  * `me` is the seat of the visitor. `player` needs `lock`, `quit` and `cancel`. `onPreview` gets a round to show in the
- * arena, or null when it is out of date. `memory` keeps drafts for a closed tab, `now` is the clock of the match, and
+ * arena, or null when it is out of date, and `onHold` pauses it. `memory` keeps drafts for a closed tab, `now` is the clock of the match, and
  * `onAgain` starts the next fight. When two players share the device, `sit` gives the builder to the other one.
  */
 export function createBuilder({
@@ -69,6 +71,7 @@ export function createBuilder({
   me: first,
   player,
   onPreview = () => {},
+  onHold = () => {},
   memory = nowhere,
   now = Date.now,
   onAgain = () => {},
@@ -268,7 +271,17 @@ export function createBuilder({
     const rival = readout.nameTag(readout.rivalOf(match, me))
     if (state.bench && state.tried && canBuild()) {
       const { round, note } = state.tried
-      return benchPanel({ round, me, level: level(), moves: state.moves, beat: state.beat, note, rival })
+      return benchPanel({
+        round,
+        me,
+        level: level(),
+        moves: state.moves,
+        beat: state.beat,
+        live: state.live,
+        runs: state.runs,
+        note,
+        rival,
+      })
     }
     if (phase() === 'done')
       return ending(
@@ -346,7 +359,7 @@ export function createBuilder({
   function tryIt() {
     test(state.bench && state.tried ? state.tried.turn + 1 : 0)
     set({ bench: true, pick: null, tab: 'mine', beat: 1 })
-    onPreview(state.tried.round)
+    playFrom(1)
   }
 
   function against(wish) {
@@ -357,10 +370,30 @@ export function createBuilder({
     else draw()
   }
 
-  /** Shows one beat of the test and waits there. */
-  function lookAt(beat) {
-    set({ beat: Math.max(1, Math.min(beat, state.tried.round.beats.length)) })
-    onPreview(state.tried.round, { beat: state.beat })
+  /** The test runs until it is paused. With `once` it shows one beat and holds. */
+  function playFrom(beat, once = false) {
+    const last = state.tried.round.beats.length
+    const from = Math.max(1, Math.min(beat, last))
+    set({ beat: from, live: from, runs: !once })
+    onPreview(state.tried.round, { beat: from, once, onBeat: follow })
+  }
+
+  /** While it runs, only the mark moves: a new panel under the finger would swallow a tap. */
+  function follow(live, holds) {
+    if (!state.tried) return
+    if (holds) {
+      if (live !== state.beat || state.runs) set({ live, beat: live, runs: false })
+      return
+    }
+    state.live = live
+    if (!state.runs) return set({ runs: true })
+    for (const beat of el.querySelectorAll('[data-beat]'))
+      beat.classList.toggle('live', Number(beat.dataset.beat) === live)
+    const strip = $('.beats')
+    const { offsetLeft, offsetWidth } = strip.querySelector('.live')
+    const at = offsetLeft - strip.scrollLeft
+    if (at < 0 || at + offsetWidth > strip.clientWidth)
+      strip.scrollTo({ left: offsetLeft - offsetWidth, behavior: 'smooth' })
   }
 
   /** The player decides what the rival does on this beat. Without a move the rival is left alone again. */
@@ -368,7 +401,7 @@ export function createBuilder({
     const { [state.beat]: _, ...others } = state.moves
     state.moves = move ? { ...others, [state.beat]: move } : others
     test(state.tried.turn)
-    lookAt(state.beat)
+    playFrom(state.beat, !state.runs)
   }
 
   function endTest() {
@@ -524,17 +557,19 @@ export function createBuilder({
     },
     refresh: draw,
     try: tryIt,
-    beat: lookAt,
+    beat: beat => playFrom(beat, !state.runs),
     foe: decide,
-    step: () => lookAt(state.beat + 1),
-    stepBack: () => lookAt(state.beat - 1),
+    step: () => playFrom((state.runs ? state.live : state.beat) + 1, true),
+    stepBack: () => playFrom((state.runs ? state.live : state.beat) - 1, true),
     play() {
-      onPreview(state.tried.round)
+      const runs = !state.runs
+      set({ runs, ...(!runs && { beat: state.live }) })
+      onHold(!runs)
     },
     forget() {
       state.moves = {}
       test(state.tried.turn)
-      lookAt(state.beat)
+      playFrom(state.beat, !state.runs)
     },
     endTest,
     against,

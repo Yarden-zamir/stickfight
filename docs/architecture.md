@@ -119,12 +119,12 @@ A store belongs to one fighter. It keeps one key for all matches, so two tabs of
 
 ## The web side
 
-`src/web/arena` is the 3D fight, `play` the deck builder, `rulebook` the names, icons, drawings and rule cards that both use, and `figure` the stickman. Archived matches from older rules keep their numbers in `old-rules`; `arena/old` is the only code that knows about them, and `adapt(match)` its one door. `node tests/web/arena/compare.mjs` plays two versions of the arena side by side and reports every difference in the picture, the page and the sound: use it before a cleanup.
+`src/web/arena` is the 3D fight, `play` the deck builder, `menu.js` the lists to choose from (there is no `<select>`), `rulebook` the names, icons, drawings and rule cards that both use, and `figure` the stickman. Archived matches from older rules keep their numbers in `old-rules`; `arena/old` is the only code that knows about them, and `adapt(match)` its one door. `node tests/web/arena/compare.mjs` plays two versions of the arena side by side and reports every difference in the picture, the page and the sound: use it before a cleanup.
 
 `src/web/main.js` starts the lobby or a match. The two halves meet here:
 
 - `arena(id, { source, me })` (`src/web/arena/index.js`) draws a match and follows it by itself. `me` is the seat of this visitor or null. A player who comes back to a live match has seen its rounds, so the arena stands by for the next one. It returns `{ preview(round), stopPreview(), skip(), onPhase(callback), state() }`.
-  - `preview` plays a round object that the deck builder simulated, in the shape of `match.rounds` with `decks`, `prize`, `bonus`, `taunts` and `cheese`. It is clearly marked as a preview and leaves the match, its log and the lines of the crowd alone. `stopPreview` goes back to where the match was.
+  - `preview` plays only the fight, again and again until `holdPreview(true)`, or one beat with `once`. It takes a round object that the deck builder simulated, in the shape of `match.rounds` with `decks`, `prize`, `bonus`, `taunts` and `cheese`. It is clearly marked as a preview and leaves the match, its log and the lines of the crowd alone. `stopPreview` goes back to where the match was.
   - `skip` ends the round that is playing, picture and sound, and stands by for the next one. For a match that is done it goes to the finale. During a preview it does nothing.
   - `onPhase` calls back with every new phase of the match, never of a preview: `missing`, `wait` (every round so far was shown), `intro`, `route` (the sparks run), `beat` (the blow), `outro` (the result), `end` (the finale).
   - `state()` is `{ phase, round, beat, preview, paused }`, with `round` and `beat` counted from 1.

@@ -84,10 +84,11 @@ const tells = ({ move, result, dmg }) =>
 const small = event => `<i class="k-${KIND[event.move] ?? 'start'}">${art(event.move)}</i>`
 
 /**
- * The panel of a test. `moves` are the choices of the player by beat, `beat` is the one to look at, `note` what a gate did.
+ * The panel of a test. `moves` are the choices of the player by beat, `beat` is the one to look at,
+ * `live` the one that the arena shows while the test `runs`, `note` what a gate did.
  * `rival` is HTML.
  */
-export function benchPanel({ round, me, level, moves, beat, note, rival }) {
+export function benchPanel({ round, me, level, moves, beat, live, runs, note, rival }) {
   const foe = otherSeat(me)
   const now = round.beats[beat - 1]
   const [x, y] = [now[me], now[foe]]
@@ -101,7 +102,7 @@ export function benchPanel({ round, me, level, moves, beat, note, rival }) {
     .map((each, i) => {
       const [mine, theirs] = [each[me], each[foe]]
       const n = i + 1
-      return `<button data-beat="${n}" data-f="beat-${n}" aria-pressed="${n === beat}" class="${mine.dmg > theirs.dmg ? 'win' : theirs.dmg > mine.dmg ? 'lose' : ''} ${moves[n] ? 'chosen' : ''}" aria-label="Beat ${n}: you ${esc(tells(mine))}, they ${esc(tells(theirs))}"><b>${n}</b>${small(mine)}${small(theirs)}</button>`
+      return `<button data-beat="${n}" data-f="beat-${n}" aria-pressed="${n === beat}" class="${mine.dmg > theirs.dmg ? 'win' : theirs.dmg > mine.dmg ? 'lose' : ''} ${moves[n] ? 'chosen' : ''} ${n === live ? 'live' : ''}" aria-label="Beat ${n}: you ${esc(tells(mine))}, they ${esc(tells(theirs))}"><b>${n}</b>${small(mine)}${small(theirs)}</button>`
     })
     .join('')}</div>
 <p class="told"><b>Beat ${beat}.</b> You: ${esc(tells(x))}. ${rival}: ${esc(tells(y))}.${refused} <span>Health ${x.hp} : ${y.hp}, ${count(Math.abs(x.x - y.x), 'tile')} apart.</span></p>
@@ -112,5 +113,5 @@ ${note ? `<ul class="notes"><li class="${note.tone}">${esc(note.text)}</li></ul>
   )
     .map(option)
     .join('')}</div>
-<div class="steps"><button data-act="stepBack" data-f="stepBack" ${beat === 1 ? 'disabled' : ''}>Back</button><button data-act="step" data-f="step" class="go" ${beat === round.beats.length ? 'disabled' : ''}>Next beat</button><button data-act="play" data-f="play">Play all</button><button data-act="forget" data-f="forget" ${Object.keys(moves).length ? '' : 'disabled'}>Clear choices</button></div>`
+<div class="steps"><button data-act="stepBack" data-f="stepBack">Back</button><button data-act="play" data-f="play" class="go">${runs ? 'Pause' : 'Play'}</button><button data-act="step" data-f="step">Next beat</button><button data-act="forget" data-f="forget" ${Object.keys(moves).length ? '' : 'disabled'}>Clear choices</button></div>`
 }

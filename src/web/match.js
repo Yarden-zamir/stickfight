@@ -130,6 +130,7 @@ export async function openMatch(id) {
       cancel: stopWaiting,
     },
     onPreview: preview,
+    onHold: stage.holdPreview,
     onAgain: () => (match.couch ? beginCouch({ name: match.b.name, color: match.b.color }) : begin(fights.room(id))),
   })
 

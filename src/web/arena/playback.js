@@ -32,6 +32,7 @@ export function createPlayback({
   const { beginRound, nextBeat, fightBeat, beginFinale } = rounds
   const { moveFighters } = movement
   const listeners = []
+  let onFrame = null
   let last = 0
   let announced = show.phase
 
@@ -69,7 +70,9 @@ export function createPlayback({
       show.t += dt * (show.phase === 'beat' ? feel.slowMotion / show.beatSeconds : 1)
     const stay = show.phase === 'outro' && !show.round.ko ? 5 : 3.6
     const end = show.phase === 'beat' ? show.score.end : show.phase === 'outro' ? stay + 0.01 : 0
-    show.held = show.turnByTurn && !show.skipHold && end > 0 && show.t >= end
+    // A preview shows no result: its last beat stays until the preview begins again.
+    const last = show.preview && show.phase === 'beat' && show.beatIndex === show.round.beats.length - 1
+    show.held = ((show.turnByTurn && !show.skipHold) || last) && end > 0 && show.t >= end
     if (show.held) show.t = end - 0.001 // Turn by turn: hold the last pose until the viewer asks for more.
     if (show.phase === 'beat' && feel.slowMotion < 1) feel.slowMotion = Math.min(1, feel.slowMotion + dt * 0.9)
     if (show.phase === 'intro') playIntro()
@@ -109,7 +112,6 @@ export function createPlayback({
   }
 
   function afterRound() {
-    if (show.preview) return // the result stays until the player goes back to the match
     if (show.roundIndex + 1 < show.match.rounds.length) beginRound(show.roundIndex + 1)
     else if (show.match.status === 'done') beginFinale()
     else {
@@ -146,6 +148,7 @@ export function createPlayback({
     hud.drawHud()
     picture.render()
     if (!document.hidden && ms < 400) picture.keepUp(ms)
+    onFrame?.(ms)
     announce()
     requestAnimationFrame(frame)
   }
@@ -165,5 +168,12 @@ export function createPlayback({
     paused: show.paused,
   })
 
-  return { step, state, start: () => requestAnimationFrame(frame), onPhase: listener => void listeners.push(listener) }
+  return {
+    step,
+    state,
+    start: () => requestAnimationFrame(frame),
+    /** The preview looks after itself with this. */
+    eachFrame: listener => (onFrame = listener),
+    onPhase: listener => void listeners.push(listener),
+  }
 }

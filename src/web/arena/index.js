@@ -19,6 +19,7 @@ export function arena(id, options) {
   return {
     preview: preview.start,
     stopPreview: preview.stop,
+    holdPreview: preview.hold,
     skip,
     /** Who explains the cards of the deck builder. Its page is part of the arena, and one thing shows all rule cards. */
     explainLaidWith: tooltips.explainLaidWith,

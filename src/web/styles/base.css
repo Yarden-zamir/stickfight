@@ -99,8 +99,7 @@ h2 {
   margin-bottom: 10px;
 }
 input,
-textarea,
-select {
+textarea {
   color-scheme: light;
 }
 .ic {
@@ -159,5 +158,117 @@ button,
 @media (pointer: coarse) {
   header .btn {
     line-height: 40px;
+  }
+}
+
+/* The menu, see menu.js */
+.menu {
+  position: relative;
+  display: inline-block;
+  min-width: 0;
+}
+.menu > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.menu .now {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.menu > button > i {
+  font-style: normal;
+  font-size: 18px;
+  line-height: 1;
+}
+.menu [aria-expanded='true'] > i {
+  transform: rotate(180deg);
+}
+.options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #1d1530;
+  color: #fff;
+  border: 3px solid var(--cheese);
+  box-shadow: 6px 6px 0 #000c;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+.options:popover-open {
+  display: block;
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 5px 14px 5px 10px;
+  cursor: pointer;
+  outline: 0;
+}
+.option > .ic {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  color: var(--cheese);
+}
+.option b,
+.option small {
+  display: block;
+}
+.option small {
+  font-size: 14px;
+  color: #cfc6e6;
+}
+.option:focus {
+  background: #43336a;
+}
+@media (hover: hover) {
+  .option:hover {
+    background: #43336a;
+  }
+}
+.option:focus-visible {
+  box-shadow: inset 4px 0 0 var(--cheese);
+}
+.option[aria-selected='true'],
+.option[aria-selected='true'] :is(small, .ic) {
+  background: var(--cheese);
+  color: var(--ink);
+}
+.option[aria-disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+.options .group {
+  padding: 10px 10px 4px;
+  font-size: 14px;
+  font-weight: 900;
+  font-style: italic;
+  color: var(--cheese);
+}
+@media (max-width: 800px) {
+  .options {
+    inset: auto 0 0 !important;
+    width: 100%;
+    max-width: none;
+    max-height: 70dvh !important;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom));
+    border-width: 3px 0 0;
+    box-shadow: 0 0 0 100vmax #0b0712b0;
+  }
+  .option {
+    min-height: 50px;
   }
 }

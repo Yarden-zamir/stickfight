@@ -138,7 +138,7 @@ export function createRounds({
     }
     show.phase = 'route'
     sendSparks()
-    holdSparks(countdown())
+    holdSparks(show.preview ? 0 : countdown()) // the numbers of the meltdown belong to the show
   }
 
   function showResult() {

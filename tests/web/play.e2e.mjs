@@ -153,6 +153,12 @@ async function visitor(name, view) {
         broken,
         page.waitForSelector('#play[data-phase="waiting"] .b-head', { visible: true, timeout: patience(12) }),
       ]),
+    /** Opens a menu of ours and picks one of its options. */
+    async choose(selector, value) {
+      await press(selector.startsWith('#') ? `${selector} button` : selector)
+      await press(`.options:popover-open [data-pick="${value}"]`)
+      await page.waitForFunction(() => !document.querySelector('.options:popover-open'))
+    },
     /** A finger that rests on something asks what it is. */
     async hold(selector) {
       const element = await page.waitForSelector(selector, { visible: true })
@@ -308,9 +314,12 @@ const stories = {
       assert.match(await who.text('.status'), /^Against somebody who stands still: /)
       await check(who, `test fight, round ${round}`, true)
       if (round < 3) {
-        assert.equal(await who.page.$eval('[value="known"]', option => option.disabled), round === 1)
+        assert.equal(
+          await who.page.$eval('[data-pick="known"]', option => option.hasAttribute('aria-disabled')),
+          round === 1,
+        )
         for (const level of ['hard', 'known', 'normal', 'easy', 'still'].slice(round === 1 ? 2 : 0)) {
-          await who.page.select('[data-against]', level)
+          await who.choose('[data-against]', level)
           const said =
             { known: /^Without their new cards/, still: /^Against somebody/ }[level] ??
             new RegExp(`of 5 ${level} guesses`)
@@ -444,6 +453,21 @@ const stories = {
     await check(who, 'the test', true)
     await pause(300)
     await who.shot('test')
+    // It runs at once, without the show of a round, and goes on until it is paused.
+    assert.equal(await who.text('[data-act="play"]'), 'Pause')
+    const live = () => who.page.$eval('.beats .live', beat => Number(beat.dataset.beat))
+    await who.page.waitForFunction(() => Number(document.querySelector('.beats .live').dataset.beat) >= 2)
+    await who.press('[data-act="play"]')
+    assert.equal(await who.text('[data-act="play"]'), 'Play')
+    const stopped = await live()
+    assert.match(await who.text('.told'), new RegExp(`^Beat ${stopped}\\.`), 'the choice is for the beat on screen')
+    await pause(1500)
+    assert.equal(await live(), stopped)
+    await who.press('[data-act="play"]')
+    await who.page.waitForFunction(n => Number(document.querySelector('.beats .live').dataset.beat) !== n, {}, stopped)
+    await who.press('[data-beat="1"]')
+    await who.press('[data-act="play"]')
+    await who.press('[data-beat="1"]')
     const damage = () => who.page.$$eval('.beats [data-beat]', all => all.map(each => each.getAttribute('aria-label')))
     const before = await damage()
     await who.press('[data-act="step"]')
@@ -466,8 +490,8 @@ const stories = {
   async 'the time for a turn is over, and what lies on the board is locked'() {
     const who = await visitor('clock', PHONE)
     await who.lobby()
-    assert.equal(await who.page.$eval('#turn', select => select.value), '3')
-    await who.page.select('#turn', '1')
+    assert.equal(await who.page.$eval('#turn button', button => button.value), '3')
+    await who.choose('#turn', '1')
     await who.go('#bot')
     await who.round(1)
     assert.match(await who.text('.clock'), /^(1:00|0:5\d)$/)
@@ -484,7 +508,7 @@ const stories = {
     assert.equal((await who.page.$$('.host .cell.old')).length, 1, 'the card that lay there')
     assert.match(await who.text('.clock'), /^(1:00|0:5\d)$/, 'a new round, a new minute')
     await who.lobby()
-    await who.page.select('#turn', '0')
+    await who.choose('#turn', '0')
     await who.go('#bot')
     await who.round(1)
     assert.equal(await who.page.$eval('.clock', clock => clock.hidden), true, 'no limit, no clock')
@@ -590,6 +614,48 @@ const stories = {
     return { errors: [] }
   },
 
+  async 'our menus work with the keyboard, and there is no other kind'() {
+    const who = await visitor('menu', DESK)
+    const { keyboard } = who.page
+    const open = () => who.page.$('.options:popover-open')
+    const now = () => who.page.$eval('#turn button', button => button.value)
+    await who.lobby()
+    await who.page.focus('#turn button')
+    await keyboard.press('ArrowDown')
+    assert.ok(await open())
+    await check(who, 'an open menu', false)
+    await who.shot('open')
+    await keyboard.press('ArrowDown')
+    await keyboard.press('Enter')
+    assert.deepEqual([await now(), await open()], ['5', null])
+    await keyboard.press('Enter')
+    await keyboard.type('no')
+    await keyboard.press('Enter')
+    assert.equal(await now(), '0')
+    await keyboard.press('Enter')
+    await keyboard.press('ArrowUp')
+    await keyboard.press('Escape')
+    assert.deepEqual([await now(), await open()], ['0', null], 'Escape changes nothing')
+    assert.ok(await who.page.$eval('#turn button', button => button === document.activeElement))
+    await who.press('#turn button')
+    await who.press('.hero h1')
+    assert.equal(await open(), null, 'a click elsewhere closes it')
+    await who.go('#bot')
+    await who.round(1)
+    assert.equal(await who.page.$('select'), null)
+    await who.press('[data-against]')
+    await who.shot('against')
+    await keyboard.press('Escape')
+    await who.press('[data-take="gate"]')
+    await who.press('[data-other]')
+    assert.equal(await who.page.$('select'), null)
+    await who.press('[data-field]')
+    await who.shot('field')
+    await keyboard.press('Escape')
+    assert.ok(await who.page.$('dialog [data-field]'), 'Escape closes the menu and not the sheet')
+    return who
+  },
+
   async 'asking a gate everything'() {
     const who = await visitor('gate', PHONE)
     await who.lobby()
@@ -603,11 +669,11 @@ const stories = {
     await who.press('[data-ask="0"]')
     await check(who, 'question', true)
     await who.shot('question')
-    await who.page.select('[data-field="0"]', 'opp_last')
+    await who.choose('[data-field="0"]', 'opp_last')
     await who.press('[data-choice="0"][data-value="jab"]')
     await who.press('[data-add]')
-    await who.page.select('[data-join="0"]', 'or')
-    await who.page.select('[data-field="1"]', 'my_hp')
+    await who.choose('[data-join="0"]', 'or')
+    await who.choose('[data-field="1"]', 'my_hp')
     await who.press('[data-kind="1"]')
     await check(who, 'question with two parts', true)
     await who.shot('question-2')

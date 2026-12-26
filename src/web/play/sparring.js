@@ -11,11 +11,11 @@ const SECOND_LOOK = 15 // hands that all the judges see
 
 /** `tries` is how many hands a guessed rival thinks through before laying the best one. */
 export const LEVELS = {
-  still: { name: 'Nobody', about: 'they stand still, or do what you choose' },
-  known: { name: 'Known cards', about: 'without the new ones' },
-  easy: { name: 'Easy guess', about: 'they lay anything', tries: 1 },
-  normal: { name: 'Normal guess', about: 'they think a little', tries: 30 },
-  hard: { name: 'Hard guess', about: 'they think a lot', tries: 200 },
+  still: { name: 'Nobody', about: 'Stands still, or does what you choose', icon: 'fighter' },
+  known: { name: 'Known cards', about: 'Without the ones they add now', icon: 'card' },
+  easy: { name: 'Easy guess', about: 'They lay anything', icon: 'bored', tries: 1 },
+  normal: { name: 'Normal guess', about: 'They think a little', icon: 'cross', tries: 30 },
+  hard: { name: 'Hard guess', about: 'They think a lot', icon: 'mad', tries: 200 },
 }
 const LEVEL = 'still'
 

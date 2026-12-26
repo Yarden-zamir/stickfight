@@ -208,7 +208,7 @@ export function tips(root, explain) {
     }
   })
   /** Something that a press does something else with, so its rule card opens when it is held. */
-  const isPressed = target => !!target.closest?.('.build button, .cell[role="button"]')
+  const isPressed = target => !!target.closest?.('.build button, .cell[role="button"], .options')
   // A finger that moves drags or scrolls, it does not ask.
   document.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 9) clearTimeout(hold)

@@ -98,7 +98,8 @@ export function createArena(id, { source, me = null }) {
   add('follow', createFollow)
   add('preview', createPreview)
 
-  const { stage, picture, follow, playback } = parts
+  const { stage, picture, follow, playback, preview } = parts
+  playback.eachFrame(preview.watch)
   stage.setScene(0)
   picture.resize()
   follow.start()

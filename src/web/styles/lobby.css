@@ -353,7 +353,7 @@ pre {
   }
 }
 
-#lobby label.turn0 {
+.turn0 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -361,11 +361,7 @@ pre {
   margin-bottom: 12px;
   font-weight: 700;
 }
-.box .turn0 select {
-  min-height: 44px;
-  font: inherit;
-  padding: 0 8px;
-  border: 2px solid var(--ink);
-  border-radius: 0;
-  background: #fff;
+#turn .menu > button {
+  min-width: 190px;
+  box-shadow: none;
 }

@@ -1,6 +1,7 @@
 // The panel beside the board: the hand, a card on the board, a gate, and what to do before and after the lock.
 // Everything here only returns HTML. What a button does is in builder.js, found by its data attributes.
 import { MAX_NAME_LENGTH, MOVES, exits, isGate } from '../../engine/index.js'
+import { menu } from '../menu.js'
 import { art } from '../rulebook/art.js'
 import { createRulebook, esc, gateFace, icon, moveFace, tagOf } from '../rulebook/index.js'
 import { MAX_QUESTIONS } from './draft.js'
@@ -172,13 +173,19 @@ ${free ? `<button class="gate1" data-take="gate" data-t="gate" data-f="gate1">${
 export function buttons({ draft, busy, sure, alone, taunt, level, known }) {
   const off = no => (no ? 'disabled' : '')
   const lock = busy ? 'Locking...' : alone ? 'No rival yet' : sure ? 'Lock anyway' : 'Lock in'
-  const options = Object.entries(LEVELS)
-    .map(([id, { name, about }]) => {
-      const none = id === 'known' && !known
-      return `<option value="${id}" ${id === level ? 'selected' : ''} ${off(none)}>${name}: ${none ? 'none yet' : about}</option>`
-    })
-    .join('')
-  return `<button data-act="say" data-f="say" class="say0 ${taunt ? 'set' : ''}" aria-label="${taunt ? `You say: ${esc(taunt)}. Change it` : 'Say something to your rival'}">${icon('coach')}<span class="roomy">${taunt ? 'Said' : 'Say something'}</span></button><button data-act="undo" data-f="undo" ${off(!draft.canUndo)}>Undo</button><button data-act="try" data-f="try" ${off(!draft.board.length)}>Try it<small>vs ${level === 'still' ? 'nobody' : level}</small></button><label class="against" title="Who you try it against"><span aria-hidden="true">▾</span><select data-against data-f="against" aria-label="Who you try it against">${options}</select></label><button class="go" data-act="lock" data-f="lock" ${off(busy || alone)}>${lock}</button>`
+  const options = Object.entries(LEVELS).map(([value, { name, about, icon: symbol }]) => {
+    const none = value === 'known' && !known
+    return { value, name, about: none ? 'They have none yet' : about, icon: icon(symbol), disabled: none }
+  })
+  const against = menu({
+    attrs: 'data-against data-f="against"',
+    label: 'Who you try it against',
+    options,
+    now: level,
+    face: '▾',
+    cls: 'against',
+  })
+  return `<button data-act="say" data-f="say" class="say0 ${taunt ? 'set' : ''}" aria-label="${taunt ? `You say: ${esc(taunt)}. Change it` : 'Say something to your rival'}">${icon('coach')}<span class="roomy">${taunt ? 'Said' : 'Say something'}</span></button><button data-act="undo" data-f="undo" ${off(!draft.canUndo)}>Undo</button><button data-act="try" data-f="try" ${off(!draft.board.length)}>Try it<small>vs ${level === 'still' ? 'nobody' : level}</small></button>${against}<button class="go" data-act="lock" data-f="lock" ${off(busy || alone)}>${lock}</button>`
 }
 
 /** In the next two, `rival` is HTML. */

@@ -1,17 +1,24 @@
 import { $, message } from './lib/dom.js'
 
+const REST = 1100 // milliseconds between the last beat and the first one
 const NOBODY_YET = { name: 'Your rival', color: '#8fa3b8' }
 
 /**
  * Plays a round that was only simulated, for a player who builds a board.
  * The match, its log and the lines of the crowd stay as they are, and stop() goes back to where the match was.
  */
-export function createPreview({ stageEl, show, fighters, follow, rounds, seeking, controls }) {
+export function createPreview({ stageEl, show, fighters, follow, seeking, controls }) {
   let kept = null
+  let tell = () => {}
+  let told = ''
+  let rested = 0
   const label = stageEl.appendChild(createLabel())
 
-  /** With a `beat`, counted from 1, only that one plays, and then the picture waits. */
-  function start(round, { beat } = {}) {
+  /**
+   * Plays only the fight, without the show around it, from `beat` on (counted from 1), again and again. With `once`
+   * it plays that one beat and holds. `onBeat(beat, holds)` tells where it is.
+   */
+  function start(round, { beat = 1, once = false, onBeat = () => {} } = {}) {
     if (!show.match) return
     kept ??= {
       match: show.match,
@@ -34,9 +41,32 @@ export function createPreview({ stageEl, show, fighters, follow, rounds, seeking
     mark(true)
     if (show.paused) controls.pause(false)
     message('')
-    show.turnByTurn = !!beat
-    if (beat) seeking.route(index, beat - 1, 0.02)
-    else rounds.beginRound(index)
+    show.turnByTurn = once
+    tell = onBeat
+    told = ''
+    rested = 0
+    seeking.route(index, beat - 1, 0.02)
+  }
+
+  /** Once per frame: after the last beat it rests for a moment and begins again. */
+  function watch(milliseconds) {
+    if (!kept) return
+    const holds = show.paused || show.turnByTurn
+    const now = `${show.beatIndex} ${holds}`
+    if (now !== told) tell(show.beatIndex + 1, holds)
+    told = now
+    if (holds || !show.held) return
+    rested += milliseconds * show.speed
+    if (rested < REST) return
+    rested = 0
+    seeking.route(show.roundIndex, 0, 0.02)
+  }
+
+  /** Stops the picture where it is, or lets it run on. */
+  function hold(on) {
+    if (!kept) return
+    show.turnByTurn = false
+    if (show.paused !== on) controls.pause(on)
   }
 
   function stop() {
@@ -65,7 +95,7 @@ export function createPreview({ stageEl, show, fighters, follow, rounds, seeking
     $('jump').inert = on
   }
 
-  return { start, stop }
+  return { start, stop, hold, watch }
 }
 
 /** A preview must never pass for the real fight. */

@@ -814,29 +814,15 @@ body[data-mode='build'] #msg.top {
   line-height: 1.1;
 }
 .against {
-  position: relative;
-  display: grid;
-  place-items: center;
   flex: none;
   width: 44px;
   margin-left: -10px;
-  border: 2px solid #6a579a;
-  background: #2d2148;
-  color: #fff;
+}
+.build .acts .against > button {
+  justify-content: center;
+  height: 100%;
+  padding: 0;
   font-size: 24px;
-}
-.against select {
-  position: absolute;
-  inset: -2px; /* the border belongs to it */
-  width: calc(100% + 4px);
-  height: calc(100% + 4px);
-  opacity: 0;
-  cursor: pointer;
-  font-size: 16px; /* iPhones zoom in on anything smaller */
-}
-.against:focus-within {
-  outline: 3px solid #5b8cff;
-  outline-offset: 2px;
 }
 
 /* Two players on one device: nothing of the page shows through until the next one has it */
@@ -1156,6 +1142,10 @@ body[data-mode='build']:not(.previewing) :is(#msg, #hud, #count, #pops, .mv) {
 .build .beats button[aria-pressed='true'] {
   outline: 3px solid #fff;
 }
+.build .beats .live b {
+  background: var(--cheese);
+  color: var(--ink);
+}
 .told {
   line-height: 1.4;
 }
@@ -1307,4 +1297,44 @@ body[data-mode='build']:not(.previewing) :is(#msg, #hud, #count, #pops, .mv) {
 }
 .sentence .tile[aria-disabled] {
   opacity: 0.35;
+}
+
+/* The colors of the lobby, in the question for the second player */
+.question .colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 14px 4px;
+  border: 0;
+  font-weight: 700;
+}
+.colors legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+.question.small .colors label {
+  display: block;
+  width: 48px;
+  height: 48px;
+  background: var(--h);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.question .colors input {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.colors label:has(:checked) {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.colors label:has(:focus-visible) {
+  outline: 4px solid #5b8cff;
+  outline-offset: 2px;
 }

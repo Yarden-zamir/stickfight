@@ -63,7 +63,6 @@ dialog.question[open] form {
   color: var(--ink);
   border-color: var(--cheese);
 }
-.question select,
 .question input {
   min-height: 44px;
   font: inherit;
@@ -83,7 +82,7 @@ dialog.question[open] form {
   border: 2px solid #3b2d5c;
   padding: 10px;
 }
-.test > [data-field] {
+.test > .wide {
   flex: 1 0 100%;
 }
 .test .chips {
