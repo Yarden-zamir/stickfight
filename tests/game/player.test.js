@@ -374,7 +374,17 @@ const stranger = async (site, name = 'Eve') => {
     ...me,
     post,
     open: (match, more) =>
-      post({ match, kind: 'open', at: site.time, name, key: me.key, rules: VERSION, room: '', ...more }),
+      post({
+        match,
+        kind: 'open',
+        at: site.time,
+        name,
+        key: me.key,
+        rules: VERSION,
+        turn: TURN / 1000,
+        room: '',
+        ...more,
+      }),
     join: (match, more) => post({ match, kind: 'join', name, key: me.key, ...more }),
   }
 }

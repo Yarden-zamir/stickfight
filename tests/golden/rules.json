@@ -1,6 +1,6 @@
 {
  "goal": "Win the Big Cheese: hold more cheese wedges than your opponent after 6 rounds.",
- "version": 5,
+ "version": 6,
  "rounds": 6,
  "beats_per_round": 16,
  "half": 0.5,

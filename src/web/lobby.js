@@ -16,6 +16,7 @@ import {
   saveFighter,
   secondFighter,
   source,
+  turnTime,
 } from './session.js'
 
 const $ = id => document.getElementById(id)
@@ -73,7 +74,19 @@ const say = text => {
 
 /* ---------- fight yourself ---------- */
 
+/** Applies to every fight that starts here. A friend or a stranger who joins gets the same. */
+function turns() {
+  const say = minutes =>
+    minutes ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} per round` : 'No limit (online 15 minutes)'
+  const now = turnTime.read()
+  $('turn').innerHTML = turnTime.choices
+    .map(minutes => `<option value="${minutes}" ${minutes === now ? 'selected' : ''}>${say(minutes)}</option>`)
+    .join('')
+  $('turn').onchange = () => turnTime.save(Number($('turn').value))
+}
+
 function ways(invited) {
+  turns()
   const buttons = [$('bot'), $('couch'), $('stranger'), $('friend')]
   const start = (button, go) => {
     button.onclick = async () => {

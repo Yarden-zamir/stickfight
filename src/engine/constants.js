@@ -1,5 +1,5 @@
 // Of the rules. Matches remember it, so that old ones are explained the way they were fought.
-export const VERSION = 5
+export const VERSION = 6 // 6 only gave every match its own time per turn
 /** The first version whose matches still play today, by the moves of their time. */
 export const OLDEST = 3
 

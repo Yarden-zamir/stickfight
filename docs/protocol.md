@@ -16,7 +16,7 @@ The rows of the ledger are the only record. Their order and their `createdAt` co
 | `waiting`      | time              | 5 min after `open`                                                                                                 | `done`, `nobody came`                                                                                                        |
 | `seal`         | `seal`            | this round, this seat has not sealed                                                                               | the seat is ready. If both are: `show`                                                                                       |
 | `seal`         | `show`            | this round, this seat has not sealed, **the rival has**                                                            | counts as seal and show in one: `show`, this seat is ready, the rival owes a `show`                                          |
-| `seal`         | `late`            | this round, 300 s after `since`, sender did its part, rival did not                                                | the rival passes: `show`. Second pass in a row: `done`, sender wins, `opponent missed two rounds in a row`                   |
+| `seal`         | `late`            | this round, `turn` after `since`, sender did its part, rival did not                                               | the rival passes: `show`. Second pass in a row: `done`, sender wins, `opponent missed two rounds in a row`                   |
 | `show`         | `show`            | this round, opens the seal of this seat, not shown yet                                                             | the seat is ready. If both are: fight, then `seal` of the next round, or `done` after round 6                                |
 | `show`         | `late`            | this round, 300 s after `since`, sender did its part, rival did not                                                | `done`, sender wins, `opponent did not show the sealed cards`                                                                |
 | `seal`, `show` | `quit`            |                                                                                                                    | `done`, the other seat wins, `forfeit`                                                                                       |
@@ -43,7 +43,7 @@ For a user interface:
 
 |                   | `phase` | `ready`                 | `since`, `deadline`                                                                        |
 | ----------------- | ------- | ----------------------- | ------------------------------------------------------------------------------------------ |
-| nobody has locked | `seal`  | neither                 | the start of the round, 300 s later                                                        |
+| nobody has locked | `seal`  | neither                 | the start of the round, `turn` later                                                       |
 | one has sealed    | `seal`  | that seat               | the same: the rival has until then to lock                                                 |
 | both have locked  | `show`  | who has shown or passed | the move that locked the second, 300 s later: who is not ready has to be online until then |
 

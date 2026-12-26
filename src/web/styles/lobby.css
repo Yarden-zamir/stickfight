@@ -352,3 +352,20 @@ pre {
     gap: 8px;
   }
 }
+
+.box .turn0 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+.turn0 select {
+  min-height: 44px;
+  font: inherit;
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  border-radius: 0;
+  background: #fff;
+}

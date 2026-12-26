@@ -187,6 +187,7 @@ async function layByTap(who, kind) {
   await who.press(cell)
   if (kind === 'gate') {
     await who.press('[data-take="gate"]')
+    await who.press('dialog.sentence [data-hand]')
     return who.page.waitForSelector('.b-panel [data-ask]')
   }
   // On a phone the hand shows one kind of card at a time.
@@ -304,12 +305,15 @@ const stories = {
         assert.equal((await who.page.$$('.host .cell.mine')).length, 5, 'the draft survives')
       }
       await who.press('[data-act="try"]')
-      assert.match(await who.text('.status'), /^You beat [0-5] of 5 normal guesses. In this one: /)
+      assert.match(await who.text('.status'), /^Against somebody who stands still: /)
+      await check(who, `test fight, round ${round}`, true)
       if (round < 3) {
         assert.equal(await who.page.$eval('[value="known"]', option => option.disabled), round === 1)
-        for (const level of ['hard', 'known', 'easy', 'normal'].slice(round === 1 ? 2 : 0)) {
+        for (const level of ['hard', 'known', 'normal', 'easy', 'still'].slice(round === 1 ? 2 : 0)) {
           await who.page.select('[data-against]', level)
-          const said = level === 'known' ? /^Without their new cards/ : new RegExp(`of 5 ${level} guesses`)
+          const said =
+            { known: /^Without their new cards/, still: /^Against somebody/ }[level] ??
+            new RegExp(`of 5 ${level} guesses`)
           assert.match(await who.text('.status'), said)
           await who.shot(`try-${round}-${level}`)
         }
@@ -408,6 +412,82 @@ const stories = {
     await who.page.waitForSelector('#play[data-phase="done"]')
     await who.go('[data-act="again"]')
     await takes(first)
+    return who
+  },
+
+  async 'a gate as a sentence, and a test fight where the player steers the rival'() {
+    const who = await visitor('sentence', PHONE)
+    await who.lobby()
+    await who.go('#bot')
+    await who.round(1)
+    await who.press('[data-take="gate"]')
+    await who.page.waitForSelector('dialog.sentence')
+    await check(who, 'the sentence', true)
+    await who.shot('open')
+    await who.press('[data-test="3"]')
+    assert.match(await who.text('.q-say'), /^If the rival is down, play Rising Uppercut. Otherwise play Leg Sweep.$/)
+    await who.press('[data-part="no"]')
+    await check(who, 'the moves of the sentence', true)
+    await who.shot('moves')
+    await who.press('[data-move="kick"]')
+    await who.press('[data-part="test"]')
+    await who.press('[data-test="0"]')
+    assert.match(await who.text('.q-say'), /the rival is close, play Rising Uppercut. Otherwise play Roundhouse/)
+    await who.press('dialog.sentence [data-use]')
+    await who.page.waitForSelector('.host .cell.mine')
+    assert.equal((await who.page.$$('.host .cell.mine')).length, 3)
+    await who.shot('laid')
+
+    await who.press('[data-act="try"]')
+    assert.match(await who.text('.status'), /^Against somebody who stands still: /)
+    assert.match(await who.text('.b-panel .notes'), /The gate on A2 (said yes|always said)/)
+    await check(who, 'the test', true)
+    await pause(300)
+    await who.shot('test')
+    const damage = () => who.page.$$eval('.beats [data-beat]', all => all.map(each => each.getAttribute('aria-label')))
+    const before = await damage()
+    await who.press('[data-act="step"]')
+    assert.match(await who.text('.told'), /^Beat 2./)
+    await who.press('[data-foe="block"]')
+    assert.match(await who.text('.told'), /^Beat 2\..*Shield Push/)
+    assert.match(await who.text('.status'), /^With your 1 choice for them: /)
+    assert.notDeepEqual(await damage(), before)
+    await pause(900)
+    await who.shot('steered')
+    await who.press('[data-act="endTest"]')
+    assert.equal(await who.page.$('.beats'), null)
+    await who.press('[data-act="try"]')
+    assert.match(await who.text('.status'), /^With your 1 choice/, 'the choices stay for the next test')
+    await who.press('[data-act="forget"]')
+    assert.match(await who.text('.status'), /^Against somebody/)
+    return who
+  },
+
+  async 'the time for a turn is over, and what lies on the board is locked'() {
+    const who = await visitor('clock', PHONE)
+    await who.lobby()
+    assert.equal(await who.page.$eval('#turn', select => select.value), '3')
+    await who.page.select('#turn', '1')
+    await who.go('#bot')
+    await who.round(1)
+    assert.match(await who.text('.clock'), /^(1:00|0:5\d)$/)
+    await layByTap(who, 'jab')
+    await who.page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith('cheese:clock:')))
+    await who.page.evaluate(() => {
+      const key = Object.keys(localStorage).find(each => each.startsWith('cheese:clock:'))
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)), left: 3000 }))
+    })
+    await who.page.reload()
+    await who.page.waitForSelector('[data-skip]', { visible: true })
+    await who.skip()
+    await who.round(2)
+    assert.equal((await who.page.$$('.host .cell.old')).length, 1, 'the card that lay there')
+    assert.match(await who.text('.clock'), /^(1:00|0:5\d)$/, 'a new round, a new minute')
+    await who.lobby()
+    await who.page.select('#turn', '0')
+    await who.go('#bot')
+    await who.round(1)
+    assert.equal(await who.page.$eval('.clock', clock => clock.hidden), true, 'no limit, no clock')
     return who
   },
 

@@ -3,6 +3,7 @@ import { Spark } from './spark.js'
 
 const ATTACKS = ['strike', 'grab', 'throw', 'ult']
 const STUNNED = { kind: 'stunned' }
+const IDLE = { kind: 'idle' } // only a puppet stands still
 
 let moves = movesOf(VERSION)
 /** The next round goes by the moves of this version. A round is fought in one go, so two never mix. */
@@ -11,7 +12,7 @@ export function fightBy(version) {
   if (!moves) throw new RangeError(`no fights with rules ${version}`)
 }
 
-export const ruleOf = move => (move === 'stunned' ? STUNNED : moves[move])
+export const ruleOf = move => (move === 'stunned' ? STUNNED : move === 'idle' ? IDLE : moves[move])
 export const isAttack = move => ATTACKS.includes(ruleOf(move).kind)
 /** Close attacks: they lunge when they start out of range. */
 export const isMelee = move => ['strike', 'grab'].includes(moves[move]?.kind)

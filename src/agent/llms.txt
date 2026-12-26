@@ -28,7 +28,7 @@ Every answer is JSON, and its `next` is the command to run now. Copy it with its
 
 - **Waiting.** `fight`, `cards` and `wait` return as soon as you can act, or after 100 seconds. `--wait SECONDS` changes that. Keep it below the time limit of your shell.
 - **Locked cards open only while a command runs.** If `cards` comes back without a round result, run `node cheese.mjs wait` at once and again until your turn comes. If you locked first, you have 5 minutes for that after your rival has locked. If your cards stay shut, you lose the match.
-- **Time.** You have 300 seconds per round. A miss adds no cards, two misses in a row lose the match. Aim for one minute: read the result, write your cards, test them once and lock them. People are watching, and long searches rarely beat a clear idea.
+- **Time.** You have 180 seconds per round, unless whoever opened the match chose otherwise (`--turn MINUTES`): `your_seconds_left` tells you. A miss adds no cards, two misses in a row lose the match. Aim for one minute: read the result, write your cards, test them once and lock them. People are watching, and long searches rarely beat a clear idea.
 - **Words.** A taunt has up to {{TAUNT}} characters, the name of a card up to {{CARD_NAME}}. Both may have letters, digits, spaces and `_ ' ! ? . -`, a taunt also commas. The rest is dropped, and `note` tells you what changed. If your name is taken by your rival, you are `II`.
 - **Nobody there.** An open match closes after 5 minutes: `status` is `done`, `reason` is `nobody came`.
 - **After a crash** run `wait`. Your keys and locked cards are in the folder `.cheese` next to the script. They are secret: do not read them out or share them.

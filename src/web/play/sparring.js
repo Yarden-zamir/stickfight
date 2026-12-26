@@ -1,6 +1,7 @@
 // Who a player can try a board against: the cards of the rival as last seen, or a guess of what they lay on top of them.
 import { cleanCards, improvise, otherSeat, runRound } from '../../engine/index.js'
 import { simulated, verdict } from './verdict.js'
+import { count } from './words.js'
 
 const GUESSES = 5 // boards per level, because one alone is luck
 const POOL = 100 // hands of the player that the judges are picked from
@@ -10,12 +11,13 @@ const SECOND_LOOK = 15 // hands that all the judges see
 
 /** `tries` is how many hands a guessed rival thinks through before laying the best one. */
 export const LEVELS = {
+  still: { name: 'Nobody', about: 'they stand still, or do what you choose' },
   known: { name: 'Known cards', about: 'without the new ones' },
   easy: { name: 'Easy guess', about: 'they lay anything', tries: 1 },
   normal: { name: 'Normal guess', about: 'they think a little', tries: 30 },
   hard: { name: 'Hard guess', about: 'they think a lot', tries: 200 },
 }
-const LEVEL = 'normal'
+const LEVEL = 'still'
 
 /** Known cards only make sense when there are some. */
 export const isKnown = (match, me) => match.boards[otherSeat(me)].length > 0
@@ -76,18 +78,22 @@ export function guess(match, me, level) {
 }
 
 /** Fights `mine` against every guess, and says how many it wins. The usual result comes first, so it is seen first. */
-export function spar(match, me, mine, boards) {
+export function spar(match, me, mine, boards, puppet) {
   const foe = otherSeat(me)
-  const rounds = boards.map(board => simulated({ ...match, boards: { ...match.boards, [foe]: board } }, me, mine))
+  const rounds = boards.map(board =>
+    simulated({ ...match, boards: { ...match.boards, [foe]: board } }, me, mine, puppet),
+  )
   const wins = rounds.filter(round => round.winner === me).length
   const mostly = wins * 2 > rounds.length
   const usual = round => (round.winner === me) === mostly
   return { rounds: [...rounds.filter(usual), ...rounds.filter(round => !usual(round))], wins, mostly }
 }
 
-/** What to say about one round of a try. */
-export function sparText(level, { rounds, wins, mostly }, round, me) {
+/** What to say about one round of a try. With `choices`, the player steered the rival on that many beats. */
+export function sparText(level, { rounds, wins, mostly }, round, me, choices = 0) {
   const { result, text } = verdict(round, me)
+  if (choices)
+    return { result, text: `With your ${count(choices, 'choice')} for them: ${text[0].toLowerCase()}${text.slice(1)}` }
   if (level === 'known') return { result, text: `Without their new cards: ${text[0].toLowerCase()}${text.slice(1)}` }
   const told = text.replace('Nobody falls. You', 'Nobody falls, and you').split('. ')[0].replace(/\.$/, '')
   return {

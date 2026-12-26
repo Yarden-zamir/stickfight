@@ -315,3 +315,25 @@ test('even on the last beat of the last round the beam alone does not fell a hea
   const power = 1 + POWER_HIT * (ROUNDS - 1)
   assert.ok(MOVES.fondue.dmg * power * Math.max(...HEAT) < HP)
 })
+
+test('a puppet stands still, does what it is told on a beat, and keeps the rules', () => {
+  const mine = cleanBoard([{ at: 'A2', move: 'jab', out: 'right' }])
+  const theirs = cleanBoard([{ at: 'A2', move: 'kick', out: 'right' }])
+  const with_ = puppet => runRound(mine, theirs, 1, { explain: true, puppet: { seat: 'b', ...puppet } })
+  const still = with_({ still: true })
+  assert.ok(still.beats.every(({ b }) => b.move === 'idle' && b.dmg === 0 && !b.boo && b.puppet))
+  assert.equal(still.winner, 'a')
+  const told = with_({ still: true, moves: { 2: 'block', 3: 'block', 4: 'uppercut' } })
+  assert.deepEqual(
+    told.beats.slice(0, 4).map(({ b }) => b.move),
+    ['idle', 'block', 'idle', 'uppercut'],
+  )
+  assert.equal(told.beats[2].b.refused, 'guarded last beat')
+  const some = with_({ moves: { 1: 'grab' } })
+  assert.deepEqual([some.beats[0].b.move, some.beats[1].b.move], ['grab', 'kick'], 'the rest comes from the board')
+  const swept = runRound(cleanBoard([{ at: 'A2', move: 'sweep', out: 'right' }]), [], 1, {
+    puppet: { seat: 'b', still: true, moves: Object.fromEntries(told.beats.map((_, i) => [i + 1, 'charge'])) },
+  })
+  const down = swept.beats.findIndex(({ b }) => b.stunned)
+  assert.equal(swept.beats[down + 1].b.move, 'stunned', 'a puppet can be knocked down too')
+})

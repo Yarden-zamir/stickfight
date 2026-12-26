@@ -90,10 +90,26 @@ export function fighter() {
 }
 export const saveFighter = change => mine.write('fighter', { ...fighter(), ...change })
 
+const MOST = 15 // minutes. Online somebody waits, so there is always an end
+/** Minutes for the cards of one round, as this visitor wants them. 0 is without a limit. */
+export const turnTime = {
+  choices: [1, 2, 3, 5, 10, 0],
+  read() {
+    const saved = mine.read('turn')
+    return this.choices.includes(saved) ? saved : 3
+  },
+  save: minutes => mine.write('turn', minutes),
+  here: () => turnTime.read() * 60,
+  online: () => (turnTime.read() || MOST) * 60,
+}
+
 /** Starts a fight and goes there. `room` is null for the bot, '' for a stranger, otherwise what a friend's link carries. */
 export async function begin(room) {
   const { name, color } = fighter()
-  const id = room === null ? await practice.start({ name, color }) : await player.start({ name, color, room })
+  const id =
+    room === null
+      ? await practice.start({ name, color, turn: turnTime.here() })
+      : await player.start({ name, color, room, turn: turnTime.online() })
   fights.add(id, room)
   location.href = `/m/${id}`
 }
@@ -101,7 +117,7 @@ export async function begin(room) {
 /** Starts a fight of two players on this device. */
 export async function beginCouch(rival) {
   mine.write('rival', rival)
-  const id = await practice.start({ ...fighter(), rival })
+  const id = await practice.start({ ...fighter(), rival, turn: turnTime.here() })
   fights.add(id)
   location.href = `/m/${id}`
 }

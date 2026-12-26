@@ -18,6 +18,7 @@ export const NAMES = {
   nibble: 'MAGIC CHEESE',
   scrap: 'SCRAP',
   stunned: 'DOWN',
+  idle: 'STANDS STILL',
 }
 export const KIND = {
   jab: 'strike',

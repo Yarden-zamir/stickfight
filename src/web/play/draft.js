@@ -98,6 +98,11 @@ export function createDraft({ round, laid = [], cards = [], onChange = () => {} 
       const card = fresh(at, kind)
       return change(here ? now.map(old => (old === here ? card : old)) : [...now, card])
     },
+    /** Lays the gate and the moves of a plan in one step, so one undo takes them all back. */
+    layPlan(cards) {
+      const covered = cards.map(card => card.at)
+      return change([...now.filter(card => !isGate(card) && !covered.includes(card.at)), ...cards])
+    },
     /** Moves a new card to another cell. If a new card is there already, the two trade places. */
     carry(from, to) {
       if (!find(from) || from === to) return ''

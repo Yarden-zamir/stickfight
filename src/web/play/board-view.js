@@ -12,16 +12,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const mark = `<span class="mark"><span class="roomy">never reached</span><span class="slim" aria-hidden="true">!</span></span>`
 
 /** The card of the arena, without its foot: here the pipes are always bright. */
-function face(card, i, { fresh, lost, mine }) {
+function face(card, i, { fresh, lost, mine, ways }) {
   const cls = `cd ${kindClass(card)} ${fresh ? 'fresh' : ''} ${lost ? 'lost' : ''}`
-  return `<div class="${cls}" data-i="${i}" data-t="laid" data-x="${mine ? 'mine' : 'rival'}">${laidFace(card)}${lost ? mark : ''}</div>`
+  return `<div class="${cls}" data-i="${i}" data-t="laid" data-x="${mine ? 'mine' : 'rival'}">${laidFace(card, ways)}${lost ? mark : ''}</div>`
 }
 
 /**
  * `draft` gives the words for the ways out, `insight` is the analysis of `cards`. `mine` is false for the board of the
- * rival, and a board that is not `live` is only for looking.
+ * rival, and a board that is not `live` is only for looking. `use` says how often the ways of a gate were taken in a try.
  */
-export function drawBoard(host, { cards, draft, insight, round, pick, next, live, mine }) {
+export function drawBoard(host, { cards, draft, insight, round, pick, next, live, mine, use = new Map() }) {
   const box = document.createElement('div')
   host.replaceChildren(box)
   const lost = new Set(insight.idle)
@@ -32,6 +32,7 @@ export function drawBoard(host, { cards, draft, insight, round, pick, next, live
         fresh: mine && card.round === round,
         lost: lost.has(i),
         mine,
+        ways: use.get(i),
       }),
   })
   // One rule card for the whole card, however small the thing under the pointer is.

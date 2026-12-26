@@ -13,16 +13,18 @@ export const rulebook = createRulebook({ names: () => ['me', 'the rival'] })
 
 export const cardName = card => (isGate(card) ? 'Gate' : title(card.move))
 
-/** The inside of a card on the board, as the arena draws it. */
-export const laidFace = card =>
-  isGate(card)
-    ? gateFace(card, {
-        condition: way =>
-          way === 'else'
-            ? '<span class="cond">else</span>'
-            : `<span class="roomy cond">${esc(nameOf(card.if[way].test))}?</span><span class="slim">${rulebook.drawCondition(card.if[way].test)}</span>`,
-      })
-    : moveFace(card, { rulebook })
+/** The inside of a card on the board, as the arena draws it. After a try, a gate counts its answers: `ways` by way out. */
+export function laidFace(card, ways) {
+  if (!isGate(card)) return moveFace(card, { rulebook })
+  const condition = way => {
+    const times = ways ? `<b class="times">${ways[way] ?? 0}×</b>` : ''
+    if (way === 'else') return times || '<span class="cond">else</span>'
+    const { test } = card.if[way]
+    const icons = times || rulebook.drawCondition(test)
+    return `<span class="roomy cond">${esc(nameOf(test))}?</span><span class="slim">${icons}</span>${times && `<span class="roomy">${times}</span>`}`
+  }
+  return gateFace(card, { condition })
+}
 
 /* ---------- the hand ---------- */
 
@@ -135,10 +137,12 @@ ${way(draft, card, 'miss', 'It failed', card.miss, 'same way')}
 ${foot(card)}`
 }
 
-export function gateCard({ draft, card }) {
+/** `note` says what the gate did in the last try. */
+export function gateCard({ draft, card, note }) {
   const many = card.if.length > 1
   return `<div class="b-head"><h3><b>${card.at}</b> Gate</h3><button data-act="done" data-f="done">Done</button></div>
 <p class="what"><span>${many ? 'The spark asks from top to bottom and takes the first yes.' : 'The spark asks this on its way.'} It costs no beat.</span></p>
+${note ? `<ul class="notes"><li class="${note.tone}">${esc(note.text)}</li></ul>` : ''}
 ${card.if
   .map(
     (
@@ -158,9 +162,9 @@ ${foot(card)}`
 export const noteList = notes =>
   `<ul class="notes">${notes.map(note => `<li class="${note.tone}">${note.at ? `<button data-look="${note.at}">${esc(note.text)}</button>` : esc(note.text)}</li>`).join('')}</ul>`
 
-/** All moves are laid. `free` says that the gate is not, and `at` where it would go. */
-export const ready = ({ notes, free, at }) => `<div class="b-head"><h3>All cards are laid</h3></div>
-${free ? `<button class="gate1" data-take="gate" data-t="gate" data-f="gate1">${icon('gate')}<span><b>Lay your free gate${at ? ` on ${at}` : ''}</b><small>It asks something about the fight, like "Is the rival close?", and sends the spark one way or the other. It costs no card and no beat.</small></span></button>` : ''}
+/** All moves are laid. `free` says that the gate is not. */
+export const ready = ({ notes, free }) => `<div class="b-head"><h3>All cards are laid</h3></div>
+${free ? `<button class="gate1" data-take="gate" data-t="gate" data-f="gate1">${icon('gate')}<span><b>Use your free gate</b><small>"If the rival is close, play this. Otherwise play that." You choose the words, and the pipes join themselves.</small></span></button>` : ''}
 <div class="only-small">${noteList(notes)}</div>
 <p class="quiet">Tap a glowing card on the board to change it, or drag it. The others are locked. Try your board, say something to your rival, or lock in.</p>`
 
@@ -174,7 +178,7 @@ export function buttons({ draft, busy, sure, alone, taunt, level, known }) {
       return `<option value="${id}" ${id === level ? 'selected' : ''} ${off(none)}>${name}: ${none ? 'none yet' : about}</option>`
     })
     .join('')
-  return `<button data-act="say" data-f="say" class="say0 ${taunt ? 'set' : ''}" aria-label="${taunt ? `You say: ${esc(taunt)}. Change it` : 'Say something to your rival'}">${icon('coach')}<span class="roomy">${taunt ? 'Said' : 'Say something'}</span></button><button data-act="undo" data-f="undo" ${off(!draft.canUndo)}>Undo</button><button data-act="try" data-f="try" ${off(!draft.board.length)}>Try it<small>vs ${level}</small></button><label class="against" title="Who you try it against"><span aria-hidden="true">▾</span><select data-against data-f="against" aria-label="Who you try it against">${options}</select></label><button class="go" data-act="lock" data-f="lock" ${off(busy || alone)}>${lock}</button>`
+  return `<button data-act="say" data-f="say" class="say0 ${taunt ? 'set' : ''}" aria-label="${taunt ? `You say: ${esc(taunt)}. Change it` : 'Say something to your rival'}">${icon('coach')}<span class="roomy">${taunt ? 'Said' : 'Say something'}</span></button><button data-act="undo" data-f="undo" ${off(!draft.canUndo)}>Undo</button><button data-act="try" data-f="try" ${off(!draft.board.length)}>Try it<small>vs ${level === 'still' ? 'nobody' : level}</small></button><label class="against" title="Who you try it against"><span aria-hidden="true">▾</span><select data-against data-f="against" aria-label="Who you try it against">${options}</select></label><button class="go" data-act="lock" data-f="lock" ${off(busy || alone)}>${lock}</button>`
 }
 
 /** In the next two, `rival` is HTML. */

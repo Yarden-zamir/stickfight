@@ -92,23 +92,25 @@ export function createPractice({ store, random = Math.random }) {
   function show(id, game) {
     const match = replay(game.rows)
     if (!match) throw missing(id) // saved by an older version of the page
-    if (game.couch) return { ...match, match: id, couch: true, deadline: null }
-    return { ...match, match: id, house: true, deadline: null, b: { ...match.b, name: HOUSE, color: HOUSE_COLOR } }
+    // Nobody waits here, so the time runs only while somebody looks at the page. The builder keeps it.
+    const here = { ...match, match: id, deadline: null, turn: game.timed ? match.turn : null }
+    if (game.couch) return { ...here, couch: true }
+    return { ...here, house: true, b: { ...match.b, name: HOUSE, color: HOUSE_COLOR } }
   }
 
   async function forget(ids) {
     for (const id of ids) await store.delete(id)
   }
 
-  /** With a `rival`, `{ name, color }`, two people play. Without one it is the house. */
-  async function start({ name, color, rival } = {}) {
+  /** With a `rival`, `{ name, color }`, two people play. Without one it is the house. `turn` is in seconds, 0 for no limit. */
+  async function start({ name, color, rival, turn = 0 } = {}) {
     const fighter = checkFighter({ name, color })
     const other = rival ? checkFighter(rival) : { name: 'The house', color: HOUSE_COLOR }
     const match = randomHex(16)
     const id = PREFIX + match
     const game = add(
-      { match, couch: !!rival, style: Math.floor(random() * OPENINGS.length), rows: [] },
-      { kind: 'open', at: Date.now(), ...fighter, key: YOU, rules: VERSION, room: '' },
+      { match, couch: !!rival, timed: turn > 0, style: Math.floor(random() * OPENINGS.length), rows: [] },
+      { kind: 'open', at: Date.now(), ...fighter, key: YOU, rules: VERSION, turn, room: '' },
       { kind: 'join', ...other, key: RAT },
     )
     await store.set(id, game)

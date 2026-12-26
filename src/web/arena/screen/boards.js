@@ -50,7 +50,7 @@ export function createBoards({ fighters, show, cards, texts, old }) {
     const b = show.round.beats
     for (let k = index - 1; k >= 0; k--) {
       const e = b[k][side]
-      if (e.move === 'stunned') continue
+      if (e.move === 'stunned' || e.puppet) continue
       const p = b[index]?.[side].path?.[0]
       return [e.card, p?.card === e.card && e.card != null ? p.exit !== 'miss' : true]
     }

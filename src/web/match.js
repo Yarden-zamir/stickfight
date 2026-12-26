@@ -5,7 +5,19 @@ import { createBuilder } from './play/builder.js'
 import { copyText, promptFor } from './prompt.js'
 import { nameTag } from './play/readout.js'
 import { esc } from './rulebook/index.js'
-import { begin, beginCouch, fighter, fights, ledger, mine, player, playerOf, roomLink, source } from './session.js'
+import {
+  begin,
+  beginCouch,
+  fighter,
+  fights,
+  ledger,
+  mine,
+  player,
+  playerOf,
+  roomLink,
+  source,
+  turnTime,
+} from './session.js'
 
 const $ = id => document.getElementById(id)
 const REOPEN = 6 // how often an invitation opens again by itself while its page stays open
@@ -67,16 +79,16 @@ export async function openMatch(id) {
   let colorsTold = false
 
   /** Shows a simulated round in the arena, or null to go back to the match. On a phone it lies over the page. */
-  function preview(round) {
+  function preview(round, options) {
     document.body.classList.toggle('previewing', !!round)
-    if (round) stage.preview(round)
+    if (round) stage.preview(round, options)
     else stage.stopPreview()
   }
   const shut = document.createElement('button')
   shut.className = 'shut'
   shut.setAttribute('aria-label', 'Close the preview')
   shut.textContent = '×'
-  shut.onclick = () => preview(null)
+  shut.onclick = () => (preview(null), builder.endTest())
   $('player').append(shut)
 
   /** The arena recolors the fighter on the right when both look alike. Without a word that is confusing. */
@@ -147,6 +159,7 @@ export async function openMatch(id) {
       if (pass.returnValue !== 'yes') return pass.showModal() // a second Escape closes any dialog
       holder = turn
       pass.remove()
+      builder.begin()
     }
     document.body.append(pass)
     pass.showModal()
@@ -228,7 +241,7 @@ export async function openMatch(id) {
     const tries = Number(sessionStorage.getItem('reopened') || 0)
     if (match.reason !== 'nobody came' || room === null || tries >= REOPEN) return false
     sessionStorage.setItem('reopened', tries + 1)
-    const next = await player.start({ ...fighter(), room })
+    const next = await player.start({ ...fighter(), room, turn: turnTime.online() })
     const draft = mine.read(`draft:${id}`)
     if (draft) mine.write(`draft:${next}`, draft)
     fights.add(next, room)

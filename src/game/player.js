@@ -5,6 +5,7 @@ import { isSmall } from './canon.js'
 import { tidyCard } from './clean.js'
 import { look } from './look.js'
 import {
+  TURN,
   WAIT,
   cleanColor,
   cleanTaunt,
@@ -184,7 +185,7 @@ export function createPlayer({ ledger, store }) {
    * Two players who arrive together both find nobody and both open a match. The site gives every row its own place in
    * time, so each looks again after opening: the older open stays, the younger player takes theirs back and joins.
    */
-  async function pairUp(fighter, roomName) {
+  async function pairUp(fighter, roomName, turn) {
     const room = roomId(roomName)
     const me = await identity()
     const tried = new Set()
@@ -214,7 +215,7 @@ export function createPlayer({ ledger, store }) {
       await remember(mine, me, room)
       await post(
         me,
-        { match: mine, kind: 'open', at, ...fighter, key: me.key, rules: VERSION, room, ...door },
+        { match: mine, kind: 'open', at, ...fighter, key: me.key, rules: VERSION, turn, room, ...door },
         { until: at + WAIT },
       )
     }
@@ -229,9 +230,10 @@ export function createPlayer({ ledger, store }) {
     return false
   }
 
-  async function start({ name, color, room } = {}) {
+  /** `turn` is the time for the cards of a round, in seconds. It counts if nobody waits already. */
+  async function start({ name, color, room, turn = TURN / 1000 } = {}) {
     const fighter = checkFighter({ name, color })
-    return inOrder('start', async () => (await resume(roomId(room))) ?? (await pairUp(fighter, room)))
+    return inOrder('start', async () => (await resume(roomId(room))) ?? (await pairUp(fighter, room, turn)))
   }
 
   // ---------- playing ----------

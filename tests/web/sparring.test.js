@@ -62,12 +62,12 @@ test('a guess adds a legal hand to the known cards, stays the same, and knows no
   }
 })
 
-test('without known cards that choice falls back to a guess', () => {
+test('without a choice nobody fights back', () => {
   const later = matchOf('one', { boards: { a: [], b: row('jab') } })
-  assert.equal(levelFor(matchOf('one'), 'a', 'known'), 'normal')
+  assert.equal(levelFor(matchOf('one'), 'a', 'known'), 'still')
   assert.equal(levelFor(later, 'a', 'known'), 'known')
-  assert.equal(levelFor(later, 'b', 'known'), 'normal')
-  for (const odd of [undefined, 'toString', 'nonsense']) assert.equal(levelFor(later, 'a', odd), 'normal')
+  assert.equal(levelFor(later, 'b', 'known'), 'still')
+  for (const odd of [undefined, 'toString', 'nonsense']) assert.equal(levelFor(later, 'a', odd), 'still')
 })
 
 test('the line says how many guesses fall, and the usual result is shown first', () => {

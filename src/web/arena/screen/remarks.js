@@ -111,7 +111,7 @@ function aboutFighter({ round: { beats }, i, side, mood }, sayTopic) {
   if (event.result === 'healed') say('snack', 0.65, null)
   if (event.result === 'interrupted') say('snack lost', 0.75, null)
   if (event.stunned && event.hp > 0) say('down', 0.4, rival)
-  const same = event.move === 'stunned' ? 0 : inARow(beats, i, side, ({ move }) => move === event.move)
+  const same = ['stunned', 'idle'].includes(event.move) ? 0 : inARow(beats, i, side, ({ move }) => move === event.move)
   if (same === 3) say('same move', 0.6, null)
   if (same >= 4) say('same move forever', 0.8, null)
   if (event.move === 'fly' && event.air) say('fly', 0.4, side)

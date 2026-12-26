@@ -10,7 +10,8 @@ export function createPreview({ stageEl, show, fighters, follow, rounds, seeking
   let kept = null
   const label = stageEl.appendChild(createLabel())
 
-  function start(round) {
+  /** With a `beat`, counted from 1, only that one plays, and then the picture waits. */
+  function start(round, { beat } = {}) {
     if (!show.match) return
     kept ??= {
       match: show.match,
@@ -21,6 +22,7 @@ export function createPreview({ stageEl, show, fighters, follow, rounds, seeking
       watched: show.watched,
       finished: show.finished,
       paused: show.paused,
+      turnByTurn: show.turnByTurn,
     }
     const index = round.round - 1
     const { match } = kept
@@ -32,7 +34,9 @@ export function createPreview({ stageEl, show, fighters, follow, rounds, seeking
     mark(true)
     if (show.paused) controls.pause(false)
     message('')
-    rounds.beginRound(index)
+    show.turnByTurn = !!beat
+    if (beat) seeking.route(index, beat - 1, 0.02)
+    else rounds.beginRound(index)
   }
 
   function stop() {
@@ -40,6 +44,7 @@ export function createPreview({ stageEl, show, fighters, follow, rounds, seeking
     const { paused, ...before } = kept
     kept = null
     show.preview = false
+    show.turnByTurn = before.turnByTurn
     Object.assign(show, { match: before.match, watched: before.watched, finished: before.finished })
     mark(false)
     message('')

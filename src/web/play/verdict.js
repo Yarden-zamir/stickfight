@@ -41,10 +41,10 @@ export function verdict(round, me, fought = false) {
   return { result, text: `${how} ${what}`.trim() }
 }
 
-/** The round between `mine` and the cards of the rival as last seen. Sides stay as they are in the match. */
-export function simulated(match, me, mine) {
+/** The round between `mine` and the cards of the rival as last seen, or a rival who is steered as a `puppet`. Sides stay as they are in the match. */
+export function simulated(match, me, mine, puppet) {
   const decks = { ...match.boards, [me]: mine }
-  const round = runRound(decks.a, decks.b, match.round, { explain: true, version: match.rules })
+  const round = runRound(decks.a, decks.b, match.round, { explain: true, version: match.rules, puppet })
   return {
     ...round,
     decks,

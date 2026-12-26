@@ -39,6 +39,7 @@ function game() {
           color: '#ff4d6d',
           key: ann.key,
           rules: VERSION,
+          turn: TURN / 1000,
           room: '',
           ...more,
         },
@@ -252,6 +253,20 @@ test('sealed cards that break a rule count as no cards, not as a miss', () => {
   assert.equal(g.state().status, 'live')
   assert.deepEqual(g.state().boards.a, [])
   assert.equal(g.state().boards.b.length, 3)
+})
+
+test('the open says how long a turn is, within bounds, and an old one that says nothing gave five minutes', () => {
+  const time = turn => {
+    const g = game().open({ turn }).join()
+    return g.state().deadline - g.time
+  }
+  assert.deepEqual([time(60), time(900), time(undefined)], [60_000, 900_000, 300_000])
+  for (const odd of [0, 59, 901, 90.5, '120', null, {}, Infinity]) assert.equal(time(odd), 300_000)
+  const g = game().open({ turn: 60 }).join()
+  const start = g.time - T0
+  g.seal('a', 1)
+  assert.equal(g.late('a', 1, start + 59_000).state().phase, 'seal')
+  assert.equal(g.late('a', 1, start + 60_000).state().phase, 'show')
 })
 
 test('late: not before the deadline, not by somebody who owes something, not against somebody who does not', () => {

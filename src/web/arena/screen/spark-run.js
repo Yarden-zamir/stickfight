@@ -1,4 +1,4 @@
-import { title } from '../../rulebook/index.js'
+import { KIND, title } from '../../rulebook/index.js'
 import { esc } from '../lib/dom.js'
 import { clamp } from '../lib/math.js'
 import { SIDES } from '../lib/ring.js'
@@ -20,6 +20,14 @@ export function createSparkRun({ show, fighters, cards, boards, texts, sound }) 
     for (const side of SIDES) {
       const { floorClock, stunned, hp } = fighters[side]
       if (floorClock != null && !stunned && hp > 0) arrives = Math.max(arrives, STANDS_UP - floorClock)
+      if (show.beat[side].puppet) {
+        tell(side, 'You decide')
+        for (const board of show.boards[side]) {
+          board.paint()
+          board.go(board.home)
+        }
+        continue
+      }
       const next = options(side, show.beatIndex)
       if (show.beat[side].move === 'stunned') {
         tell(side, 'Stunned: loses this beat')
@@ -116,6 +124,11 @@ export function createSparkRun({ show, fighters, cards, boards, texts, sound }) 
   function showPlayed() {
     for (const side of SIDES) {
       const event = show.beat[side]
+      if (event.puppet) {
+        playSlot(side).innerHTML = puppetCard(event.move)
+        tell(side, moveName(event.move))
+        continue
+      }
       const down = event.move === 'stunned'
       const scrap = event.move === 'scrap'
       if (scrap || down) {
@@ -132,6 +145,9 @@ export function createSparkRun({ show, fighters, cards, boards, texts, sound }) 
   const downCard = () =>
     `<div class="cd k-guard show none" data-t="stunned"><header><b>${title('stunned')}</b></header>${art('kneel')}<div class="if"><span class="any">loses this beat</span></div></div>`
 
+  const puppetCard = move =>
+    `<div class="cd k-${KIND[move] ?? 'start'} show" data-t="move:${move}"><header><b>${title(move)}</b></header>${art(move)}${rulebook.stats(move)}</div>`
+
   const startCard = why =>
     `<div class="cd k-start show " data-t="start"><header><b>${title('scrap')}</b><i>START</i></header>${art('scrap')}${rulebook.stats('scrap')}<div class="if"><span class="any">${why}</span></div></div>`
 
@@ -139,6 +155,10 @@ export function createSparkRun({ show, fighters, cards, boards, texts, sound }) 
   function sayNext() {
     for (const side of SIDES) {
       if (show.beat[side].stunned) continue
+      if (show.round.beats[show.beatIndex + 1][side].puppet) {
+        tell(side, 'You decide')
+        continue
+      }
       const { text, start, near, from } = options(side, show.beatIndex + 1)
       tell(side, 'Next: ' + text)
       for (const board of show.boards[side]) board.paint({ start, near, now: from })

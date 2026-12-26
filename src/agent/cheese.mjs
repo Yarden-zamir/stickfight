@@ -40,6 +40,7 @@ const USAGE = `node cheese.mjs <command>
   quit                                                         give up
 
   --wait SECONDS   longest wait of fight, cards and wait (default 100, 0 answers at once)
+  --turn MINUTES   time per round of a match that you open, 1 to 15 (default 3)
   --as FIGHTER     which fighter you are, when several play from this folder
   --beats          everything about every beat, instead of a line for each
 
@@ -50,6 +51,7 @@ const OPTIONS = {
   color: { type: 'string' },
   room: { type: 'string' },
   house: { type: 'boolean' },
+  turn: { type: 'string' },
   taunt: { type: 'string' },
   wait: { type: 'string' },
   beats: { type: 'boolean' },
@@ -79,7 +81,14 @@ async function main(argv) {
       if (opt.house && opt.room)
         throw new Advice('--house and --room exclude each other', 'Use --room to meet a friend, --house for the bot')
       const color = opt.color && '#' + opt.color.replace(/^#/, '')
-      return session(slug(opt.as ?? opt.name)).fight({ name: opt.name, color, room: opt.room, house: opt.house, wait })
+      return session(slug(opt.as ?? opt.name)).fight({
+        name: opt.name,
+        color,
+        room: opt.room,
+        house: opt.house,
+        turn: turnOf(opt.turn),
+        wait,
+      })
     }
     case 'cards': {
       const round = Number(rest[0])
@@ -126,6 +135,15 @@ function parse(argv) {
 function seconds(text = '100') {
   const value = Number(text)
   if (!(value >= 0 && value <= 3600)) throw new Advice(`--wait ${text} is not a number of seconds`, 'Use 0 to 3600')
+  return value
+}
+
+/** Minutes on the command line, seconds for the match. */
+function turnOf(text) {
+  if (text === undefined) return undefined
+  const value = Number(text) * 60
+  if (!(Number.isInteger(value) && value >= 60 && value <= 900))
+    throw new Advice(`--turn ${text} is not a number of minutes`, 'Use 1 to 15')
   return value
 }
 

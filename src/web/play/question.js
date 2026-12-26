@@ -78,18 +78,18 @@ export const COMPARE = {
 }
 export const isNumber = field => FIELDS[field]?.type === 'number'
 
-/** Good first questions, so that nobody has to start with a field and an operator. */
+/** Good first questions, so that nobody has to start with a field and an operator: name, test, and how it goes on after "if". */
 export const PRESETS = [
-  ['The rival is close', 'distance <= 2'],
-  ['The rival is far away', 'distance > 3'],
-  ['The rival just guarded', 'opp_last in block,parry,dodge'],
-  ['The rival is down', 'opp_stunned == true'],
-  ['The rival is flying', 'opp_air == true'],
-  ['The rival repeats a move', 'opp_repeats >= 2'],
-  ['My last hit landed', 'my_result == hit'],
-  ['I have less health', 'my_hp < opp_hp'],
-  ['The last beats, with extra damage', `beat >= ${RULES.meltdown.first_beat}`],
-  ['First time through this gate', 'visits == 0'],
+  ['The rival is close', 'distance <= 2', 'the rival is close'],
+  ['The rival is far away', 'distance > 3', 'the rival is far away'],
+  ['The rival just guarded', 'opp_last in block,parry,dodge', 'the rival just guarded'],
+  ['The rival is down', 'opp_stunned == true', 'the rival is down'],
+  ['The rival is flying', 'opp_air == true', 'the rival is flying'],
+  ['The rival repeats a move', 'opp_repeats >= 2', 'the rival repeats a move'],
+  ['My last hit landed', 'my_result == hit', 'my last hit landed'],
+  ['I have less health', 'my_hp < opp_hp', 'I have less health'],
+  ['The last beats, with extra damage', `beat >= ${RULES.meltdown.first_beat}`, 'the last beats are on'],
+  ['First time through this gate', 'visits == 0', 'the spark is here for the first time'],
 ]
 
 /**

@@ -113,7 +113,7 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
 
   return {
     /** Takes a seat and waits for the first turn. A match that is still on goes on instead. */
-    async fight({ name, color, room = '', house = false, wait = 0 }) {
+    async fight({ name, color, room = '', house = false, turn, wait = 0 }) {
       try {
         checkFighter({ name, color })
       } catch (error) {
@@ -134,7 +134,7 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
         if (left.status === 'live') return begun(before, left)
       }
       if (!house) await stillCurrent()
-      const id = await (house ? practice : player).start({ name, color, room })
+      const id = await (house ? practice : player).start({ name, color, room, turn: house ? 0 : turn })
       await own.set('match', id)
       const match = await follow(id, wait, isYourTurn)
       return show(id, match, await renamed(id, match))

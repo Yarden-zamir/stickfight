@@ -19,7 +19,7 @@ export function listen(el, { commands, canBuild, kindAt }) {
     if (cell) return commands.choose(cell.dataset.at)
     const button = event.target.closest('button')
     if (!button || button.disabled) return
-    const { act, take, group, way, go, ask, drop, tab, look } = button.dataset
+    const { act, take, group, way, go, ask, drop, tab, look, beat, foe } = button.dataset
     if (act) commands[act]()
     else if (take) commands.take(take)
     else if (group) showGroup(group)
@@ -28,6 +28,8 @@ export function listen(el, { commands, canBuild, kindAt }) {
     else if (drop !== undefined) commands.dropQuestion(Number(drop))
     else if (tab) commands.open(tab)
     else if (look) commands.look(look)
+    else if (beat) commands.beat(Number(beat))
+    else if (foe !== undefined) commands.foe(foe)
   })
 
   /** Scrolls the hand to one kind of card. */

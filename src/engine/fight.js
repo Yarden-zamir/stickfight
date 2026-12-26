@@ -23,14 +23,16 @@ const SUCCESS = ['hit', 'parry', 'slipped', 'healed']
 /**
  * Fights one round between two clean boards. The same boards in the same round always give the same fight.
  * With `explain`, every beat also tells which cards it could have played. `version` is that of the rules of the match.
+ * For a try, `puppet` steers one side: `{ seat, still, moves }`. `moves` says what it does on a beat, as `{ 3: 'jab' }`.
+ * On all other beats it plays its board, or does nothing at all if it is `still`.
  */
-export function runRound(cardsA, cardsB, round, { explain = false, version = VERSION } = {}) {
+export function runRound(cardsA, cardsB, round, { explain = false, version = VERSION, puppet = null } = {}) {
   fightBy(version)
   const a = new Fighter(cardsA, START_TILES[0], 1, round)
   const b = new Fighter(cardsB, START_TILES[1], -1, round)
   const beats = []
   for (let beat = 1; beat <= BEATS + OVERTIME && a.hp > 0 && b.hp > 0; beat++)
-    beats.push(fightBeat(a, b, beat, round, explain))
+    beats.push(fightBeat(a, b, beat, round, { explain, puppet }))
   return { round, beats, ...outcome(a, b) }
 }
 
@@ -43,9 +45,9 @@ function outcome(a, b) {
   return result
 }
 
-function fightBeat(a, b, beat, round, explain) {
+function fightBeat(a, b, beat, round, options) {
   const hot = heat(beat)
-  const turns = takeTurns(a, b, beat, round, explain)
+  const turns = takeTurns(a, b, beat, round, options)
   for (const { me, move } of turns) me.use(move, beat)
   moveFighters(turns)
   resolveAttacks(turns, hot)
@@ -61,11 +63,15 @@ function fightBeat(a, b, beat, round, explain) {
 }
 
 /** Both choose at the same time. A turn is what one fighter does and suffers in this beat; `event` is its public part. */
-function takeTurns(a, b, beat, round, explain) {
-  const choices = [a.choose(b, beat, round, explain), b.choose(a, beat, round, explain)]
-  const [first, second] = choices.map(({ move, card, path, could }, i) => {
+function takeTurns(a, b, beat, round, { explain, puppet }) {
+  const choose = (me, foe, seat) =>
+    (puppet?.seat === seat && steer(me, foe, beat, puppet)) || me.choose(foe, beat, round, explain)
+  const choices = [choose(a, b, 'a'), choose(b, a, 'b')]
+  const [first, second] = choices.map(({ move, card, path, could, puppet, refused }, i) => {
     const event = { move, card, result: null, dmg: 0, path }
     if (explain) event.could = could
+    if (puppet) event.puppet = true
+    if (refused) event.refused = refused
     return {
       me: i ? b : a,
       foe: i ? a : b,
@@ -82,8 +88,18 @@ function takeTurns(a, b, beat, round, explain) {
   return [first, second]
 }
 
+/** What a puppet does on this beat, or null when it is left to its board. The rules hold for it too. */
+function steer(me, foe, beat, { still, moves = {} }) {
+  const wish = moves[beat]
+  if (me.stunned || (!wish && !still)) return null
+  const refused = wish && wish !== 'idle' && me.whyNot(wish, foe)
+  const move = !wish || refused ? 'idle' : wish
+  return { move, card: null, path: [], could: [], puppet: true, refused }
+}
+
 function pleaseCrowd(turn, beat, hot) {
   const { me, move, event } = turn
+  if (move === 'idle') return // nobody boos a dummy
   if (ACTIVE.includes(event.result)) {
     me.passive = 0
   } else if (move !== 'stunned') {
