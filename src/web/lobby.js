@@ -1,6 +1,7 @@
 // The front door: who you are, whom you fight, and what others are fighting.
 import { VERSION } from '../engine/index.js'
 import { HOUSE, isPractice } from '../game/practice.js'
+import { createFightList, findRunning } from './fight-list.js'
 import { cleanColor, isName } from '../game/protocol.js'
 import { copyText, promptFor } from './prompt.js'
 import { menu } from './menu.js'
@@ -37,6 +38,16 @@ export function openLobby() {
   follow(invited)
   if (wasUpdated()) say('This page was out of date and is new now. Start your fight again.')
   keepFresh()
+  warmUp()
+}
+
+/** The arena is most of what a fight loads. It arrives while the visitor still reads, once the lobby is complete. */
+function warmUp() {
+  if (navigator.connection?.saveData) return
+  const load = () => import('./match.js').catch(() => {}) // the page of the fight tries again and says so
+  const calm = () => (window.requestIdleCallback ?? (run => setTimeout(run, 500)))(load)
+  if (document.readyState === 'complete') calm()
+  else addEventListener('load', calm, { once: true })
 }
 
 /** Who comes back to an old tab gets the new page, unless they are in the middle of something. */
@@ -209,19 +220,13 @@ function put(id, html) {
 
 function follow() {
   let all = false
-  let older = [] // pages that were asked for
-  let end = false // nothing older is left in the ledger
+  const online = createFightList(source)
   const draw = async () => {
-    const [old, recent, own] = await Promise.all([
-      readArchive(),
-      source.recent().catch(() => null),
-      practice.games().catch(() => []),
-    ])
+    const [old, recent, own] = await Promise.all([readArchive(), online.refresh(), practice.games().catch(() => [])])
     resume(recent)
     strangers(recent)
     const known = new Set(old.matches.map(match => match.match))
-    const online = new Map([...(recent || []), ...older].map(match => [match.match, match]))
-    const fresh = [...online.values()].filter(
+    const fresh = online.all.filter(
       match =>
         !known.has(match.match) &&
         match.status !== 'waiting' && // the button for strangers says who waits
@@ -235,7 +240,7 @@ function follow() {
     const list = [...here, ...fresh, ...old.matches.filter(match => match.b?.name !== HOUSE)].sort(
       (x, y) => y.created - x.created,
     )
-    const more = list.length > SHOWN && !all ? `Show all ${list.length}` : online.size && !end ? 'Older fights' : ''
+    const more = list.length > SHOWN && !all ? `Show all ${list.length}` : recent && !online.end ? 'Older fights' : ''
     put(
       'fights',
       list
@@ -247,13 +252,7 @@ function follow() {
     if ($('more'))
       $('more').onclick = async event => {
         event.currentTarget.disabled = true
-        if (all || list.length <= SHOWN) {
-          const page = await source
-            .older(Math.min(...[...online.values()].map(match => match.created)))
-            .catch(() => null)
-          if (page) older = [...older, ...page]
-          end = page?.length === 0
-        }
+        if (all || list.length <= SHOWN) await online.older()
         all = true
         draw()
       }
@@ -306,20 +305,23 @@ function strangers(recent) {
 
 /** A closed tab is no reason to lose a fight. */
 async function resume(recent) {
-  for (const { id } of fights.list()) {
-    if (!recent && !isPractice(id)) return // no answer is no news about it
-    const match = isPractice(id) ? await practice.sync(id).catch(() => null) : recent.find(each => each.match === id)
-    if (!match || match.status === 'done') continue
-    const link = $('resume')
-    link.href = `/m/${encodeURIComponent(id)}`
-    link.textContent =
-      match.status === 'waiting'
-        ? 'You still wait for a rival. Go back to the ring'
-        : `Your fight is still on: round ${match.round}. Go back`
-    link.hidden = false
-    return
-  }
-  $('resume').hidden = true
+  const own = fights.list().filter(fight => !fight.over)
+  const match = await findRunning({
+    own: own.map(fight => fight.id),
+    recent,
+    practice,
+    source,
+    onOver: id => fights.finish(id),
+  })
+  if (match === undefined) return // no answer is no news about it
+  const link = $('resume')
+  link.hidden = !match
+  if (!match) return
+  link.href = `/m/${encodeURIComponent(match.match)}`
+  link.textContent =
+    match.status === 'waiting'
+      ? 'You still wait for a rival. Go back to the ring'
+      : `Your fight is still on: round ${match.round}. Go back`
 }
 
 /** Demos are real fights between designed boards. Everyone gets the ones they have not seen first. */

@@ -3,32 +3,13 @@ import { createLedger } from '../game/ledger.js'
 import { createPlayer } from '../game/player.js'
 import { createPractice, isPractice } from '../game/practice.js'
 import { openSource } from '../game/source.js'
+import { createMemory, hasRoom } from './memory.js'
 
-/** JSON in localStorage. A browser that forbids it still plays, it only forgets when the tab closes. */
-function memory(prefix) {
-  const spare = new Map()
-  return {
-    read(key) {
-      try {
-        const text = localStorage.getItem(prefix + key)
-        if (text !== null) return JSON.parse(text)
-      } catch {}
-      return spare.has(key) ? structuredClone(spare.get(key)) : undefined
-    },
-    write(key, value) {
-      spare.set(key, structuredClone(value))
-      try {
-        localStorage.setItem(prefix + key, JSON.stringify(value))
-      } catch {}
-    },
-    drop(key) {
-      spare.delete(key)
-      try {
-        localStorage.removeItem(prefix + key)
-      } catch {}
-    },
-  }
-}
+let lost
+
+/** Resolves when this browser could not save something, for example because its storage is full. */
+export const forgetful = new Promise(resolve => (lost = resolve))
+const memory = prefix => createMemory(prefix, { onLoss: () => lost() })
 
 const asStore = ({ read, write, drop }) => ({
   get: async key => read(key),
@@ -52,6 +33,13 @@ export const fights = {
   list: () => mine.read('fights') || [],
   add(id, room = null) {
     mine.write('fights', [{ id, room }, ...this.list().filter(fight => fight.id !== id)].slice(0, 6))
+  },
+  /** This one is over, so nobody has to ask about it again. */
+  finish(id) {
+    mine.write(
+      'fights',
+      this.list().map(fight => (fight.id === id ? { ...fight, over: true } : fight)),
+    )
   },
   room: id => fights.list().find(fight => fight.id === id)?.room ?? null,
 }
@@ -90,6 +78,23 @@ export function fighter() {
 }
 export const saveFighter = change => mine.write('fighter', { ...fighter(), ...change })
 
+const REOPENED = 'reopened'
+/** How often this tab has opened the same invitation again. It outlives the page, because every time is a new page. */
+export const reopened = {
+  read() {
+    try {
+      return Number(sessionStorage.getItem(REOPENED) || 0)
+    } catch {
+      return Infinity // nobody would count
+    }
+  },
+  write(times) {
+    try {
+      sessionStorage.setItem(REOPENED, times)
+    } catch {}
+  },
+}
+
 const MOST = 15 // minutes. Online somebody waits, so there is always an end
 /** Minutes for the cards of one round, as this visitor wants them. 0 is without a limit. */
 export const turnTime = {
@@ -127,6 +132,11 @@ export function wasUpdated() {
   return true
 }
 
+/** The fight is on the next page, so without a place to keep it nobody would find it there. */
+function checkRoom() {
+  if (!hasRoom()) throw Error('this browser has no room left to save a fight. Delete some data of this site.')
+}
+
 /** Starts a fight and goes there. `room` is null for the bot, '' for a stranger, otherwise what a friend's link carries. */
 export async function begin(room) {
   // Only once for each version: if the new one does not arrive, an old one is better than none.
@@ -135,6 +145,8 @@ export async function begin(room) {
     location.href = room ? roomLink(room) : '/'
     return
   }
+  checkRoom()
+  reopened.write(0)
   const { name, color } = fighter()
   const id =
     room === null
@@ -146,6 +158,7 @@ export async function begin(room) {
 
 /** Starts a fight of two players on this device. */
 export async function beginCouch(rival) {
+  checkRoom()
   mine.write('rival', rival)
   const id = await practice.start({ ...fighter(), rival, turn: turnTime.here() })
   fights.add(id)
