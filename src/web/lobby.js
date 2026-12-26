@@ -245,7 +245,7 @@ function follow() {
         .slice(0, all ? list.length : SHOWN)
         .map(fightRow)
         .join('') + (more && `<button id="more">${more}</button>`) ||
-        `<p>${recent || !old.failed ? 'No fights yet. Yours can be the first.' : 'The fights did not load. This page tries again by itself.'}</p>`,
+        `<p>${recent || !old.failed ? 'No fights yet.' : 'The fights did not load. This page tries again by itself.'}</p>`,
     )
     if ($('more'))
       $('more').onclick = async event => {
@@ -297,8 +297,8 @@ function strangers(recent) {
   $('strangers').textContent = waiting
     ? `${waiting.a.name} is in the ring and needs a rival`
     : recent
-      ? 'Nobody waits right now. You wait up to five minutes'
-      : 'The ring does not answer. The bot always does'
+      ? 'Nobody waits right now'
+      : 'No connection'
 }
 
 /** A closed tab is no reason to lose a fight. */

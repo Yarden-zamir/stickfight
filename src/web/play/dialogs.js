@@ -7,9 +7,9 @@ import { nameTag } from './readout.js'
 export function askToLeave(rival) {
   const [title, text, yes] = rival
     ? ['Give up this fight?', `${nameTag(rival)} gets the Big Cheese.`, 'Give up']
-    : ['Leave the ring?', 'Nobody has come yet, so nothing is lost.', 'Leave']
+    : ['Leave the ring?', '', 'Leave']
   return ask(
-    `<h2>${title}</h2><p>${text}</p><footer><button value="">Stay</button><button value="yes" class="danger">${yes}</button></footer>`,
+    `<h2>${title}</h2>${text && `<p>${text}</p>`}<footer><button value="">Stay</button><button value="yes" class="danger">${yes}</button></footer>`,
     () => true,
     false,
   )
@@ -26,7 +26,7 @@ export const askForTaunt = old =>
 /** Who plays second on this device. Resolves with `{ name, color }` or null. `colors` is `[[title, hex]]`. */
 export const askForSecond = ({ name, color }, colors, first) =>
   ask(
-    `<h2>Who is the second player?</h2><p>You pass the device to each other. New cards stay hidden until both are locked.</p><p><label>Name<input name="second" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(name)}"></label></p><fieldset class="colors"><legend>Color</legend>${colors
+    `<h2>Who is the second player?</h2><p><label>Name<input name="second" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(name)}"></label></p><fieldset class="colors"><legend>Color</legend>${colors
       .filter(([, hex]) => hex !== first.color)
       .map(
         ([title, hex]) =>

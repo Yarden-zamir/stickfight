@@ -143,7 +143,7 @@ export function outcome(match, me) {
   const won = match.winner === me
   const lost = match.winner === otherSeat(me)
   const title = won ? 'The Big Cheese is yours' : lost ? 'You get a crumb' : 'Nobody takes the cheese'
-  if (!theirs) return { title: 'Nobody came', text: 'The ring stayed empty this time.' }
+  if (!theirs) return { title: 'Nobody came', text: '' }
   const wedges = `${mine.cheese} to ${theirs.cheese} wedges`
   if (match.reason === 'forfeit')
     return won ? { title, text: `${rival} gave up.` } : { title: 'You gave up', text: `${rival} takes the Big Cheese.` }
@@ -185,7 +185,7 @@ export function status({ match, me, draft, state }) {
   if (state.verdict) return [state.verdict.result, state.verdict.text]
   const phase = phaseOf(match, me)
   if (phase === 'done') return ['', '']
-  if (phase === 'show') return ['', 'The cards are on the table.']
+  if (phase === 'show') return ['', '']
   if (phase === 'locked') return ['', `Waiting for ${plainName(rivalOf(match, me))}.`]
   if (state.held)
     return [
@@ -203,9 +203,9 @@ export function status({ match, me, draft, state }) {
     ]
   const warning = notes(draft.board, match.round).find(note => note.tone === 'warn')
   if (warning) return ['warn', warning.text]
-  if (phase === 'waiting') return ['', 'Your board is safe. You can lock it when a rival is here.']
-  if (!draft.left && !draft.gate) return ['', 'All cards are laid, and your free gate is still there.']
-  if (!draft.left) return ['good', 'All cards are laid. Try it, or lock in.']
+  if (phase === 'waiting') return ['', 'You can lock when a rival is here.']
+  if (!draft.left && !draft.gate) return ['', 'Your free gate is still there.']
+  if (!draft.left) return ['good', 'Try it, or lock in.']
   const how = draft.suggest() ? 'Tap the cell with the plus.' : 'Tap a card to cover it.'
   return ['', `${count(draft.left, 'card')} left. ${how}`]
 }

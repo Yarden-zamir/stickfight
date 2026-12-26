@@ -307,7 +307,7 @@ export function createBuilder({
 
   /** Beats of rest between two uses of the chosen card if they are too few, else null. */
   function rest() {
-    if (match.round === 1) return null // one note says it for the whole first board
+    if (match.round === 1) return null // a first board is too small for any rest
     const { top, tired } = analyse(draft.board)
     const beats = tired.get(top.get(state.pick))
     return beats ? beats - 1 : null

@@ -1,6 +1,6 @@
 // New cards with a purpose, for the house. A gate asks something that its answer is good for, both of its ways lead to a
 // card, and every new card lies where the spark can come by. `improvise` lays anything instead.
-import { CARDS, GATES, START } from './constants.js'
+import { CARDS, GATES, MOVES, START } from './constants.js'
 import { budget, isGate, leadsTo, neighbours, sidesOf } from './board.js'
 
 /** What is worth asking, and the moves that make use of a yes. */
@@ -109,4 +109,41 @@ function joined({ at, move, out, miss }, top) {
 function shuffle(list, random) {
   const rest = [...list]
   return list.map(() => rest.splice(Math.floor(random() * rest.length), 1)[0])
+}
+
+const KIN = 0.5 // how often somebody lays a move that they had before, and not only one of its kind
+const CHAINS = 0.7
+
+/**
+ * A hand like the ones before it, from somebody whose spark goes round a `loop` on these `cards`: a new way that leaves
+ * the loop and comes back to a card, or other moves on the same way.
+ */
+export function carryOn(cards, loop, round, random) {
+  const pick = list => list[Math.floor(random() * list.length)]
+  const had = cards.filter(card => !isGate(card)).map(({ move }) => move)
+  const kinds = new Set(had.map(kindOf))
+  const alike = CARDS.filter(move => kinds.has(kindOf(move)))
+  const lay = ({ at, out }) => ({ at, move: pick(random() < KIN ? had : alike), out })
+  const top = topOf(cards)
+  const chain = random() < CHAINS && detour(top, pick(loop).at, budget(round), random)
+  return (chain || shuffle(loop, random).slice(0, budget(round))).map(lay)
+}
+
+const kindOf = move => (['strike', 'grab', 'throw', 'ult'].includes(MOVES[move].kind) ? 'attack' : MOVES[move].kind)
+
+/** A random way of so many cells from `at`, that ends in front of another card. Null when it gets stuck. */
+function detour(top, at, length, random) {
+  const way = []
+  while (way.length < length) {
+    const last = way.length === length - 1
+    const sides = sidesOf(at).filter(side => {
+      const next = neighbours(at)[side]
+      return !way.some(card => card.at === next) && (!last || top.has(next))
+    })
+    if (!sides.length) return null
+    const out = sides[Math.floor(random() * sides.length)]
+    way.push({ at, out })
+    at = neighbours(at)[out]
+  }
+  return way
 }

@@ -200,7 +200,7 @@ export const locked = ({
   cards,
   live,
 }) => `<div class="b-big"><span class="lock">${icon('shield')}</span><h3 tabindex="-1" data-f="said">Your ${count(cards, 'card')} ${cards === 1 ? 'is' : 'are'} locked</h3>
-<p>${late ? `${rival} ran out of time. The round goes on without their cards.` : `${rival} is still choosing. The fight starts by itself.`}</p><p class="quiet">${live ? 'Leave this page open. It turns your cards over when your rival is ready. If it stays closed for five minutes then, you lose the fight.' : 'Nobody sees your new cards before both boards are locked.'}</p></div>`
+${late ? `<p>${rival} ran out of time. The round goes on without their cards.</p>` : ''}${live ? '<p class="quiet">Leave this page open. It turns your cards over when your rival is ready. If it stays closed for five minutes then, you lose the fight.</p>' : ''}</div>`
 
 export const showing = () =>
   `<div class="b-big"><h3 tabindex="-1" data-f="said">Both boards are locked</h3><p>Turning the cards over.</p></div>`

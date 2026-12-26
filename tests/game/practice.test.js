@@ -6,20 +6,10 @@ import { createPlayer } from '../../src/game/player.js'
 import { createPractice, turnOf } from '../../src/game/practice.js'
 import { report } from '../../src/game/report.js'
 import { openSource } from '../../src/game/source.js'
-import { seeded } from '../engine/helpers.js'
+import { RINGS, seeded } from '../engine/helpers.js'
 import { createSite, memoryStore } from '../site.js'
 
 const JAB = [{ at: 'A2', move: 'jab', out: 'right' }]
-const card = (at, move, out) => ({ at, move, out })
-/** What somebody lays who only wants to hit: attacks in a ring that grows. */
-const BRAWL = [
-  [card('A2', 'jab', 'right'), card('B2', 'kick', 'up'), card('B1', 'grab', 'left'), card('A1', 'uppercut', 'down')],
-  [card('B1', 'jump_kick', 'right'), card('C1', 'sweep', 'down'), card('C2', 'grab', 'left')],
-  [card('B2', 'uppercut', 'down'), card('B3', 'kick', 'left'), card('A3', 'cheese_throw', 'up')],
-  [card('A2', 'grab', 'right'), card('A3', 'jab', 'up'), card('B3', 'fondue', 'left')],
-  [card('B2', 'kick', 'right'), card('C2', 'uppercut', 'down'), card('C3', 'jab', 'left')],
-  [card('A2', 'jump_kick', 'right'), card('B3', 'grab', 'left'), card('A3', 'kick', 'up')],
-]
 
 test('practice: six rounds against the house, and a reload in between', async () => {
   for (let n = 0; n < 10; n++) {
@@ -51,14 +41,14 @@ test('the house does not know the cards that the player lays now', async () => {
 
 test('the house beats an empty board, mostly beats random cards, and can be beaten', async () => {
   const random = seeded(9)
-  const practice = createPractice({ store: memoryStore(), random })
   const wins = { empty: 0, random: 0, designed: 0 }
   for (let n = 0; n < 40; n++)
     for (const kind of Object.keys(wins)) {
+      const practice = createPractice({ store: memoryStore(), random }) // a house that remembers nothing
       const id = await practice.start({ name: 'Ann' })
       for (let round = 1; round <= 6; round++) {
         const { boards } = await practice.sync(id)
-        const hands = { empty: [], random: improvise(boards.a, round, random), designed: BRAWL[round - 1] }
+        const hands = { empty: [], random: improvise(boards.a, round, random), designed: RINGS.brawl[round - 1] }
         await practice.lock(id, hands[kind])
       }
       wins[kind] += (await practice.sync(id)).winner === 'a'
@@ -66,6 +56,26 @@ test('the house beats an empty board, mostly beats random cards, and can be beat
   assert.ok(wins.empty <= 4, `an empty board wins ${wins.empty} of 40`)
   assert.ok(wins.random >= 1 && wins.random <= 20, `random cards win ${wins.random} of 40`)
   assert.ok(wins.designed >= 20, `a designed ring wins ${wins.designed} of 40`)
+})
+
+test('the house remembers a ring that beat it', async () => {
+  const random = seeded(12)
+  const store = memoryStore()
+  const wins = { first: 0, again: 0 }
+  const fight = async (store, plan) => {
+    const practice = createPractice({ store, random })
+    const id = await practice.start({ name: 'Ann' })
+    for (const hand of plan) await practice.lock(id, hand)
+    return (await practice.sync(id)).winner === 'a'
+  }
+  while (!(await fight(store, RINGS.brawl)));
+  for (let n = 0; n < 20; n++) {
+    wins.first += await fight(memoryStore(), RINGS.brawl)
+    const reordered = RINGS.brawl.map(hand => hand.toReversed())
+    wins.again += await fight(memoryStore(new Map(store.entries)), reordered)
+  }
+  assert.ok(wins.first >= 10, `new to it, the ring wins ${wins.first} of 20`)
+  assert.ok(wins.again <= 5, `known to it, the ring wins ${wins.again} of 20`)
 })
 
 test('practice: refusals, quit, watch, and only the last matches are kept', async () => {

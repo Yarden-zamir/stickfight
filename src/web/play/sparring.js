@@ -1,21 +1,21 @@
 // Who a player can try a board against: the cards of the rival as last seen, or a guess of what they lay on top of them.
-import { cleanCards, improvise, otherSeat, runRound } from '../../engine/index.js'
+import { cleanCards, devise, otherSeat, runRound } from '../../engine/index.js'
 import { simulated, verdict } from './verdict.js'
 import { count } from './words.js'
 
 const GUESSES = 5 // boards per level, because one alone is luck
-const POOL = 100 // hands of the player that the judges are picked from
-const JUDGES = 12 // boards that a hand has to do well against
+const POOL = 40 // hands of the player that the judges are picked from
+const JUDGES = 10 // boards that a hand has to do well against
 const FIRST_LOOK = 3 // judges that see every hand
-const SECOND_LOOK = 15 // hands that all the judges see
+const SECOND_LOOK = 10 // hands that all the judges see
 
 /** `tries` is how many hands a guessed rival thinks through before laying the best one. */
 export const LEVELS = {
   still: { name: 'Nobody', about: 'Stands still, or does what you choose', icon: 'fighter' },
   known: { name: 'Known cards', about: 'Without the ones they add now', icon: 'card' },
-  easy: { name: 'Easy guess', about: 'They lay anything', icon: 'bored', tries: 1 },
-  normal: { name: 'Normal guess', about: 'They think a little', icon: 'cross', tries: 30 },
-  hard: { name: 'Hard guess', about: 'They think a lot', icon: 'mad', tries: 200 },
+  easy: { name: 'Easy guess', about: 'They do not think ahead', icon: 'bored', tries: 1 },
+  normal: { name: 'Normal guess', about: 'They think a little', icon: 'cross', tries: 4 },
+  hard: { name: 'Hard guess', about: 'They think a lot', icon: 'mad', tries: 60 },
 }
 const LEVEL = 'still'
 
@@ -64,7 +64,7 @@ export function guess(match, me, level) {
   const { round } = match
   const foe = otherSeat(me)
   const random = randomFrom(`${match.match} ${round} ${level}`)
-  const extend = known => [...known, ...cleanCards(improvise(known, round, random), round)]
+  const extend = known => [...known, ...cleanCards(devise(known, round, random), round)]
   const hands = (seat, n) => Array.from({ length: n }, () => extend(match.boards[seat]))
   const { tries } = LEVELS[level]
   if (tries === 1) return hands(foe, GUESSES)

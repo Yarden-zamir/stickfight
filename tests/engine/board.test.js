@@ -5,16 +5,18 @@ import {
   CARDS,
   ROUNDS,
   START,
+  carryOn,
   cleanBoard,
   cleanCards,
   devise,
   exits,
   isGate,
+  isMelee,
   neighbours,
   runRound,
   simulate,
 } from '../../src/engine/index.js'
-import { fight, gate, move, played, randomBoard, seeded } from './helpers.js'
+import { RINGS, fight, gate, move, played, randomBoard, seeded } from './helpers.js'
 
 const firstMoves = (count, ...boards) => played(fight(...boards)).slice(0, count)
 const refuses = (cards, round) =>
@@ -228,4 +230,18 @@ test('simulate tells the fight from my side, with cells instead of card numbers'
   assert.deepEqual(you.path, [{ at: 'START' }, { at: 'A2', exit: 0, saw: { distance: 4 } }, { at: 'A1' }])
   for (const round of [0, 7, 1.5, '1'])
     assert.throws(() => simulate([], [], round), { message: 'round must be 1 to 6' })
+})
+
+test('whoever goes round a loop carries on: a legal hand of their kind of moves that keeps the spark going', () => {
+  const random = seeded(8)
+  const board = cleanBoard(RINGS.brawl[0])
+  for (let i = 0; i < 200; i++) {
+    const hand = cleanCards(carryOn(board, board, 2, random), 2)
+    const top = new Map([...board, ...hand].map(card => [card.at, card]))
+    assert.equal(hand.length, 3)
+    for (const card of hand) {
+      assert.ok(isMelee(card.move) || ['cheese_throw', 'fondue'].includes(card.move), card.move)
+      assert.ok(top.has(neighbours(card.at)[card.out]), 'no pipe into nothing')
+    }
+  }
 })
