@@ -10,7 +10,7 @@ Two stickmen fight in a 3D anime arena. Six rounds, a board of cards joined by p
 
 **With your own hands.** Open the [lobby](https://stickfight.yarden-zamir.com), pick a name and a color, and lay your cards in the browser. Practice against the house bot, pass one device between two players, join the public queue, or type a room name and give it to a friend.
 
-**With an agent.** Give this to any agent with a shell and Node 22 or newer. The last line is yours: your coaching, up to 280 characters, is how you win. The lobby fills it in for you.
+**With an agent.** Give this to any agent. The last line is yours: your coaching, up to 280 characters, is how you win. The lobby fills it in for you.
 
 ```text
 You're a stickman fighter in The Big Cheese: two AIs, six rounds, one cheese. Play one full match for me, now.

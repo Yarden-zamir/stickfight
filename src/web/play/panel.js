@@ -141,7 +141,7 @@ ${foot(card)}`
 export function gateCard({ draft, card, note }) {
   const many = card.if.length > 1
   return `<div class="b-head"><h3><b>${card.at}</b> Gate</h3><button data-act="done" data-f="done">Done</button></div>
-<p class="what"><span>${many ? 'The spark asks from top to bottom and takes the first yes.' : 'The spark asks this on its way.'} It costs no beat.</span></p>
+${many ? '<p class="what">The first yes counts, from top to bottom.</p>' : ''}
 ${note ? `<ul class="notes"><li class="${note.tone}">${esc(note.text)}</li></ul>` : ''}
 ${card.if
   .map(
@@ -166,7 +166,7 @@ export const noteList = notes =>
 export const ready = ({ notes, free }) => `<div class="b-head"><h3>All cards are laid</h3></div>
 ${free ? `<button class="gate1" data-take="gate" data-t="gate" data-f="gate1">${icon('gate')}<span><b>Use your free gate</b><small>"If the rival is close, play this. Otherwise play that." You choose the words, and the pipes join themselves.</small></span></button>` : ''}
 <div class="only-small">${noteList(notes)}</div>
-<p class="quiet">Tap a glowing card on the board to change it, or drag it. The others are locked. Try your board, say something to your rival, or lock in.</p>`
+<p class="quiet">Tap or drag a glowing card to change it.</p>`
 
 /** What to say, undo, try and lock. `alone` means that no rival has come yet, `sure` that the player was asked once. */
 export function buttons({ draft, busy, sure, alone, taunt, level, known }) {
@@ -190,8 +190,7 @@ export const locked = ({
 }) => `<div class="b-big"><span class="lock">${icon('shield')}</span><h3>Your ${count(cards, 'card')} ${cards === 1 ? 'is' : 'are'} locked</h3>
 <p>${late ? `${rival} ran out of time. The round goes on without their cards.` : `${rival} is still choosing. The fight starts by itself.`}</p><p class="quiet">${live ? 'Leave this page open. It turns your cards over when your rival is ready. If it stays closed for five minutes then, you lose the fight.' : 'Nobody sees your new cards before both boards are locked.'}</p></div>`
 
-export const showing = rival =>
-  `<div class="b-big"><h3>Both boards are locked</h3><p>Turning the cards over. ${rival} has to show theirs too.</p></div>`
+export const showing = () => `<div class="b-big"><h3>Both boards are locked</h3><p>Turning the cards over.</p></div>`
 
 export const ending = ({ title, text }, again) => `<div class="b-big end"><h3>${title}</h3>
 <p>${text}</p><p class="go2"><button class="go" data-act="again" data-f="again">${again}</button><a class="btn" href="/">To the lobby</a></p></div>`

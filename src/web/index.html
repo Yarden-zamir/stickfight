@@ -74,17 +74,14 @@
         <div class="two">
           <section class="box" aria-labelledby="fighth">
             <h2 id="fighth">Fight yourself</h2>
-            <p id="fightp">
-              Four cards in the first round, three in every later one, and a free gate each time. The builder shows you
-              what your board will do.
-            </p>
+            <p id="fightp" hidden></p>
             <label class="turn0"
-              ><span>Time to lay your cards</span
+              ><span>Time per round</span
               ><select id="turn"></select
             ></label>
             <div class="ways0">
-              <button id="bot" class="go"><b>Fight the bot now</b><span>Starts at once, on this device</span></button>
-              <button id="couch"><b>Two players, one device</b><span>Pass it around, cards stay hidden</span></button>
+              <button id="bot" class="go"><b>Fight the bot now</b><span>Starts at once</span></button>
+              <button id="couch"><b>Two players, one device</b><span>Cards stay hidden</span></button>
               <button id="stranger"><b>Fight a stranger</b><span id="strangers">Looking who is here...</span></button>
               <button id="friend"><b>Invite a friend</b><span>You get a link to send</span></button>
             </div>
@@ -92,10 +89,7 @@
           </section>
           <section class="box" aria-labelledby="sendh">
             <h2 id="sendh">Send an agent</h2>
-            <p>
-              Your coaching is what wins. Write it, copy the prompt, and give it to any agent that has a shell with Node
-              22 or newer.
-            </p>
+            <p>Copy the prompt and give it to your agent.</p>
             <label
               ><span>Your coaching</span><small id="left"></small
               ><textarea

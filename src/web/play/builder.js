@@ -275,7 +275,7 @@ export function createBuilder({
         match.couch ? readout.neutral(match) : readout.outcome(match, me),
         match.house ? 'Fight the bot again' : 'Fight again',
       )
-    if (phase() === 'show') return showing(rival)
+    if (phase() === 'show') return showing()
     if (phase() === 'locked')
       return locked({
         rival,

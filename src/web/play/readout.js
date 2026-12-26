@@ -92,8 +92,7 @@ export function tabs(match, me, open) {
 /** Their cards against the board that they can see, which is all that anybody knows now. */
 export function rivalText(match, me) {
   const foe = otherSeat(me)
-  if (!match.boards[foe].length)
-    return `<p>${nameTag(rivalOf(match, me))} has no cards yet. Both of you start with an empty board.</p>`
+  if (!match.boards[foe].length) return `<p>${nameTag(rivalOf(match, me))} has no cards yet.</p>`
   const round = simulated(match, me, match.boards[me])
   const [best] = tally(round, foe)
   return `<p>Against your board from the last round they open with <b>${runs(opening(round, foe)).join(', ')}</b>.${best ? ` Watch out for <b>${title(best[0])}</b>: it deals ${best[1]} damage over the round.` : ''} They add up to ${RULES.cards_per_round.later} cards and a gate that you cannot see yet.</p>`

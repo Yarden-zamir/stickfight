@@ -353,7 +353,7 @@ pre {
   }
 }
 
-.box .turn0 {
+#lobby label.turn0 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -361,7 +361,7 @@ pre {
   margin-bottom: 12px;
   font-weight: 700;
 }
-.turn0 select {
+.box .turn0 select {
   min-height: 44px;
   font: inherit;
   padding: 0 8px;

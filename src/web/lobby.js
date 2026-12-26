@@ -77,7 +77,7 @@ const say = text => {
 /** Applies to every fight that starts here. A friend or a stranger who joins gets the same. */
 function turns() {
   const say = minutes =>
-    minutes ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} per round` : 'No limit (online 15 minutes)'
+    minutes ? `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}` : 'No limit (online 15 minutes)'
   const now = turnTime.read()
   $('turn').innerHTML = turnTime.choices
     .map(minutes => `<option value="${minutes}" ${minutes === now ? 'selected' : ''}>${say(minutes)}</option>`)
@@ -118,7 +118,8 @@ function ways(invited) {
   // An invitation has one answer, so it comes first and everything else steps back.
   document.body.classList.add('invited')
   $('fighth').textContent = 'You are invited to a fight'
-  $('fightp').textContent = 'Check your name and color, then go in. If your friend is not there yet, you wait for them.'
+  $('fightp').hidden = false
+  $('fightp').textContent = 'If your friend is not there yet, you wait for them.'
   $('friend').innerHTML = '<b>Join your friend</b><span>Six rounds, about ten minutes</span>'
   $('friend').classList.add('go')
   $('bot').classList.remove('go')

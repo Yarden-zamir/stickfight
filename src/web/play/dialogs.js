@@ -26,7 +26,7 @@ export const askForTaunt = old =>
 /** Who plays second on this device. Resolves with `{ name, color }` or null. `colors` is `[[title, hex]]`. */
 export const askForSecond = ({ name, color }, colors, first) =>
   ask(
-    `<h2>Who is the second player?</h2><p>You take turns on this device. Nobody sees the other's new cards.</p><p><label>Name<input name="second" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(name)}"></label></p><p><label>Color<select>${colors
+    `<h2>Who is the second player?</h2><p>Nobody sees the other's new cards.</p><p><label>Name<input name="second" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(name)}"></label></p><p><label>Color<select>${colors
       .filter(([, hex]) => hex !== first.color)
       .map(([title, hex]) => `<option value="${hex}" ${hex === color ? 'selected' : ''}>${title}</option>`)
       .join(
