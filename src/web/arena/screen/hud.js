@@ -1,6 +1,6 @@
 import { BEATS, OVERTIME, ROUNDS, isOvertime } from '../../../engine/index.js'
 import { icon } from '../../rulebook/index.js'
-import { $, message, put } from '../lib/dom.js'
+import { $, message, put, write } from '../lib/dom.js'
 import { SIDES } from '../lib/ring.js'
 import { SCENES } from '../stage/scenes.js'
 
@@ -60,7 +60,7 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
     const w = $('w' + side)
     $('hp' + side).style.width = fighter.hp + '%'
     $('hq' + side).style.width = fighter.hp + '%'
-    $('v' + side).textContent = fighter.hp
+    write($('v' + side), fighter.hp)
     if (show.match.old) old.drawStamina(side)
     put('pw' + side, chips(side, fighting))
     $('pw' + side).classList.toggle('max', fighter.brokeLimit || fighter.power >= 7)
@@ -104,16 +104,19 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
   function roundHud(fighting) {
     const round = show.round
     const beat = show.beatIndex + 1
-    $('rn').textContent = 'ROUND ' + round.round
+    write($('rn'), 'ROUND ' + round.round)
     stageEl.classList.toggle('hot', show.heat() > 1)
     stageEl.classList.toggle('film', show.lastBlow && show.phase === 'beat' && show.t > show.score.last - 0.01)
-    $('bt').textContent = !fighting
-      ? SCENES[show.roundIndex % 6].name
-      : isOvertime(beat)
-        ? `overtime ${beat - BEATS} / ${OVERTIME}`
-        : `beat ${beat} / ${BEATS}`
+    write(
+      $('bt'),
+      !fighting
+        ? SCENES[show.roundIndex % 6].name
+        : isOvertime(beat)
+          ? `overtime ${beat - BEATS} / ${OVERTIME}`
+          : `beat ${beat} / ${BEATS}`,
+    )
     $('bt').dataset.t = !fighting ? 'round' : isOvertime(beat) ? 'overtime' : show.heat() > 1 ? 'meltdown' : 'beat'
-    $('pr').textContent = `${round.prize} wedge${round.prize > 1 ? 's' : ''} at stake`
+    write($('pr'), `${round.prize} wedge${round.prize > 1 ? 's' : ''} at stake`)
   }
 
   /** Before the fight: each fighter in turn, with the cards they just laid. */

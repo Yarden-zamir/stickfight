@@ -1,5 +1,5 @@
 import { NAMES } from '../../rulebook/index.js'
-import { $, boxesIn } from '../lib/dom.js'
+import { $, boxesIn, write } from '../lib/dom.js'
 import { V3, clamp } from '../lib/math.js'
 import { SIDES } from '../lib/ring.js'
 
@@ -48,7 +48,7 @@ export function createLabels({ stageEl, stage, show, fighters }) {
       const { event, pos } = fighters[side]
       const el = $('m' + side)
       const name = show.phase === 'beat' && event ? (NAMES[event.move] ?? '') : ''
-      if (el.textContent !== name) el.textContent = name
+      write(el, name)
       if (!name || !el.offsetWidth) return null
       const label = place(el, V3(pos.x, pos.y - 0.35, pos.z + 0.5))
       el.style.visibility = label.fits ? '' : 'hidden' // a long caption on a low screen says it as well
@@ -82,7 +82,7 @@ export function createLabels({ stageEl, stage, show, fighters }) {
     const on = show.phase === 'intro' && taunt && (side === 'a' ? show.t < 1.35 : show.t >= 1.35 && show.t < 2.7)
     el.hidden = !on
     if (!on) return
-    if (el.textContent !== taunt.text) el.textContent = taunt.text
+    write(el, taunt.text)
     const { pos, face } = fighters[side]
     const label = place(el, V3(pos.x + face * 1.6, 3.5, 0))
     for (const name of boxesIn(stageEl, '#msg > *')) {

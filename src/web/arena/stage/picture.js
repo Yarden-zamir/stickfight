@@ -69,13 +69,17 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
   }
 
   let quality = Math.min(devicePixelRatio || 1, 1.6)
-  let slowFrames = 0
+  let size = '' // of the stage and the picture in it. Empty while the stage is closed
+  let inView = true
 
   function resize() {
     if (!renderer) return
     const w = stageEl.clientWidth
     const h = stageEl.clientHeight
-    if (!w || !h) return
+    const next = w && h ? [w, h, quality].join() : ''
+    if (next === size) return
+    size = next
+    if (!size) return
     renderer.setPixelRatio(quality)
     renderer.setSize(w, h, false)
     const [wide, high] = [Math.floor(w * quality), Math.floor(h * quality)]
@@ -86,7 +90,25 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
     scaleU.value = h * quality * 1.45
   }
 
-  new ResizeObserver(resize).observe(stageEl)
+  // A new size empties the canvas, so the picture is drawn again before anybody sees that.
+  new ResizeObserver(() => {
+    const before = size
+    resize()
+    if (size && size !== before) render()
+  }).observe(stageEl)
+  new IntersectionObserver(entries => (inView = entries.at(-1).isIntersecting)).observe(stageEl)
+
+  /** Whether any of the picture is on the screen, and not below the fold or on a closed stage. */
+  const isSeen = () => inView && size !== '' && !document.hidden
+
+  let warmFor = null
+
+  /** Everything that a round can show gets its shaders at its start. Made on first sight, they would stop the fight for a moment. */
+  function warmUp() {
+    if (warmFor === stage.shownMap()) return
+    warmFor = stage.shownMap()
+    renderer.compile(scene, camera)
+  }
 
   function render() {
     if (!renderer) return
@@ -98,24 +120,50 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
     fx.flash.value = feel.flash * 0.4
     fx.lines.value = clamp(feel.speedLines)
     renderer.setRenderTarget(drawn)
+    warmUp()
     renderer.render(scene, camera)
     if (fx.glows.value) glow.render(drawn.texture)
     renderer.setRenderTarget(null)
     last.render(renderer)
   }
 
-  /** Slow machine: render fewer pixels first, then drop the glow. */
+  const SLOW = 26 // milliseconds
+  const PROOF = 60 // frames that tell whether a step helped
+  let slowFrames = 0
+  let pace = 0 // milliseconds per frame, evened out
+  let trial = null // the last step: how fast it was before, and how to take it back
+  let settled = false
+
+  /** Slow machine: fewer pixels first, then no glow. A step that makes nothing faster is taken back, like on a phone that saves its battery. */
   function keepUp(ms) {
-    slowFrames = ms > 26 ? slowFrames + 1 : Math.max(0, slowFrames - 1)
+    if (settled) return
+    pace = pace ? pace + (ms - pace) * 0.05 : ms
+    if (trial) {
+      if (++trial.frames < PROOF) return
+      const helped = pace < trial.pace * 0.9
+      if (!helped) {
+        trial.undo()
+        settled = true
+      }
+      trial = null
+      slowFrames = 0
+      return
+    }
+    slowFrames = ms > SLOW ? slowFrames + 1 : Math.max(0, slowFrames - 1)
     if (slowFrames <= 40) return
-    slowFrames = 0
-    if (quality > 0.75) {
-      quality = Math.max(0.75, quality * 0.75)
-      resize()
-    } else fx.glows.value = 0
+    const before = quality
+    if (quality > 0.75) setQuality(Math.max(0.75, quality * 0.75))
+    else if (fx.glows.value) fx.glows.value = 0
+    else return void (settled = true)
+    trial = { frames: 0, pace, undo: () => (quality === before ? (fx.glows.value = 1) : setQuality(before)) }
+  }
+
+  function setQuality(value) {
+    quality = value
+    resize()
   }
 
   const pictureState = () => ({ quality, bloom: !!fx.glows.value })
 
-  return { renderer, render, keepUp, resize, pictureState }
+  return { renderer, isSeen, size: () => size, render, keepUp, resize, pictureState }
 }

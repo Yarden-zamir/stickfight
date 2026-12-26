@@ -151,6 +151,7 @@ export function createStage() {
   const groundMat = new THREE.MeshStandardMaterial({ roughness: 0.95 })
   const maps = createMaps({ scene, groundMat })
   let shownScene = -1
+  let shownMap = null
 
   /** The finale is held at the volcano in a warmer light. The next setScene starts over. */
   function setFinaleScene() {
@@ -171,6 +172,7 @@ export function createStage() {
     crowd.place(map)
     ringFloor.material.map = map.ring
     ringFloor.material.needsUpdate = true
+    shownMap = map
     ground.visible = !s.own
     ground.geometry = s.kind === 'planks' ? flatGround : roughGround
     skyU.top.value.set(s.sky[0])
@@ -213,6 +215,7 @@ export function createStage() {
     camera,
     crowd,
     maps,
+    shownMap: () => shownMap,
     setScene,
     setFinaleScene,
     pan,
