@@ -557,6 +557,7 @@ const stories = {
     for (let i = 0; i < 40 && !/^Fight the bot/.test(await focus()); i++) await keyboard.press('Tab')
     await Promise.all([who.page.waitForNavigation(), keyboard.press('Enter')])
     await who.round(1)
+    assert.match(await who.text('.status'), /^More health wins the round/)
     for (let i = 0; i < 40 && !/^A2, empty/.test(await focus()); i++) await keyboard.press('Tab')
     for (let i = 0; i < 4; i++) {
       await keyboard.press('Enter') // into the hand
@@ -583,9 +584,23 @@ const stories = {
     assert.match(await focus(), /^D2, .*new/)
     await who.shot('board')
     for (let i = 0; i < 60 && (await focus()) !== 'Lock in'; i++) await keyboard.press('Tab')
+    assert.match(await who.text('.status'), /free gate/)
     await keyboard.press('Enter')
     await who.page.waitForSelector('[data-skip]', { visible: true })
     await who.shot('watch')
+    // The focus goes along: from the fight to the board, and at the end to the result.
+    await keyboard.press('Tab')
+    assert.equal(await focus(), 'Skip to my cards')
+    await keyboard.press('Enter')
+    await who.round(2)
+    assert.match(await focus(), /^D1, empty/, 'the cell with the plus')
+    await keyboard.press('Tab')
+    for (let i = 0; i < 60 && (await focus()) !== 'Give up this fight'; i++) await keyboard.press('Tab')
+    await keyboard.press('Enter')
+    await keyboard.press('Tab')
+    await keyboard.press('Enter')
+    await who.page.waitForSelector('#play[data-phase="done"]')
+    assert.equal(await focus(), 'You gave up')
     return who
   },
 
@@ -756,6 +771,40 @@ const stories = {
     return who
   },
 
+  async 'a rival cannot hide a running fight, and a full storage stops nobody without a word'() {
+    const who = await visitor('hidden', DESK)
+    await who.lobby()
+    if (site) {
+      await who.go('#friend')
+      await who.alone()
+      const { pathname } = new URL(who.page.url())
+      const { createdAt } = site.rows.at(-1)
+      for (let i = 1; i <= 61; i++)
+        site.rows.push({ id: `junk-${i}`, createdAt: createdAt + i, data: { match: pathname.slice(3), i } })
+      await who.lobby()
+      await who.page.waitForSelector('#resume', { visible: true })
+      assert.equal(await who.page.$eval('#resume', link => link.getAttribute('href')), pathname)
+      await who.shot('resume')
+    }
+    await who.page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('full', 'QuotaExceededError')
+      }
+    })
+    await who.press('#bot')
+    await who.page.waitForFunction(() => /no room left/.test(document.querySelector('#oops').textContent))
+    assert.equal(new URL(who.page.url()).pathname, '/')
+    return { errors: [] }
+  },
+
+  async 'the arena is there before a fight starts'() {
+    const who = await visitor('early', DESK)
+    const arrived = who.page.waitForResponse(answer => /\/match-[\w]+\.js/.test(answer.url()))
+    await who.lobby()
+    await arrived
+    return who
+  },
+
   async 'a double click on the lock is not an answer'() {
     const who = await visitor('double', DESK)
     await who.lobby()
@@ -816,6 +865,7 @@ const stories = {
     await who.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
     await who.page.waitForSelector('.host .cell.mine')
     assert.ok(await free('[data-way="out"][data-go="down"]'), 'the pipe of the card')
+    assert.ok(await free('[data-way="miss"][data-go="down"]'), 'the pipe for a miss')
     assert.ok(await free('[data-act="back"]'), 'take back')
     await check(who, 'a card on a small phone', true)
     await who.shot('card')
@@ -826,8 +876,27 @@ const stories = {
     await who.shot('test')
     await who.press('.shut')
     assert.equal(await who.page.$('.beats'), null)
-    // The bot may wear a color like ours by chance, and then the line tells that first.
-    assert.match(await who.text('.status'), /^(3 cards left|You both picked)/, 'back to what comes next')
+    assert.match(await who.text('.status'), /^3 cards left/, 'back to what comes next')
+    await who.press('[data-take="gate"]')
+    await who.press('dialog.sentence [data-use]')
+    await who.page.waitForSelector('.b-panel .ask')
+    for (const each of ['[data-way="0"][data-go="down"]', '[data-way="else"][data-go="down"]'])
+      assert.ok(await free(each), each)
+    const gate = '.host .cell.mine .cd.gate'
+    assert.match(await who.page.$eval(`${gate} .w0`, row => row.innerText), /close/, 'the question in a word')
+    const wide = await who.page.$$eval(`${gate} .cond`, all =>
+      all.some(each => each.scrollWidth > each.clientWidth + 1),
+    )
+    assert.equal(wide, false, 'the word fits')
+    await who.shot('gate')
+    await who.press('[data-act="try"]')
+    await who.page.waitForSelector('body.previewing .beats')
+    const [fight, board] = await who.page.evaluate(() =>
+      ['#player', '.host > .pipes'].map(each => document.querySelector(each).getBoundingClientRect().toJSON()),
+    )
+    assert.ok(board.height > 120 && board.top >= fight.bottom, 'the board stays in sight during a test')
+    for (const each of ['[data-foe="jab"]', '[data-act="step"]']) assert.ok(await free(each), each)
+    await who.shot('test-gate')
     return who
   },
 
@@ -1064,7 +1133,10 @@ const stories = {
     assert.match(await anna.text('.b-panel'), /still choosing/)
     assert.match(await anna.text('.clock'), /^\d:\d\d$/)
     await anna.shot('locked')
+    await ben.page.waitForFunction(() => /has locked/.test(document.querySelector('.score').textContent))
     await ben.press('.tile[data-take="uppercut"]')
+    assert.match(await ben.text('.status'), /has locked and waits for you/)
+    await ben.shot('rival-locked')
     await ben.press('[data-act="lock"]')
     assert.equal(await ben.text('[data-act="lock"]'), 'Lock anyway')
     await pause(800) // a double click is not an answer
@@ -1079,6 +1151,11 @@ const stories = {
     await anna.press('dialog [value="yes"]')
     await ben.page.waitForSelector('#play[data-phase="done"]', { timeout: patience(15) })
     assert.match(await ben.text('.b-big h3'), /is yours/)
+    await anna.page.setViewport({ ...PHONE, width: 844, height: 390 })
+    await anna.page.waitForFunction(() => document.querySelector('.strip p')?.offsetParent)
+    assert.match(await anna.text('.strip p'), /^Send this fight on/)
+    await check(anna, 'the end, sideways', true)
+    await anna.shot('end-sideways')
     assert.deepEqual(anna.errors, [])
     return ben
   },

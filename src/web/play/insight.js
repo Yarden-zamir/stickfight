@@ -81,11 +81,13 @@ export function notes(cards, round) {
     return out
   }
   const mine = idle.filter(i => cards[i].round === round)
+  // The pipes of locked cards stay, so without a new card on the way there is no pipe to turn.
+  const canTurn = [...reached].some(i => cards[i].round === round)
   if (mine.length)
     out.push({
       tone: 'warn',
       at: cards[mine[0]].at,
-      text: `The spark never reaches ${listing(mine.map(i => `${name(i)} on ${cards[i].at}`))}. Turn a pipe towards ${mine.length > 1 ? 'them' : 'it'}.`,
+      text: `The spark never reaches ${listing(mine.map(i => `${name(i)} on ${cards[i].at}`))}. ${canTurn ? `Turn a pipe towards ${mine.length > 1 ? 'them' : 'it'}` : 'Lay a new card over a locked one and turn its pipe this way'}.`,
     })
   if (![...reached].some(i => !isGate(cards[i])))
     out.push({
@@ -111,7 +113,7 @@ export function notes(cards, round) {
           ? `Attacks need ${need}, or they hit half as hard. A first board is too small for that, so everybody starts like this.`
           : names.length === 1
             ? `${names[0]} can come back after ${count(tired.get(first) - 1, 'beat')} of rest. It needs ${RULES.fresh}, or it hits half as hard.`
-            : `${listing(names)} can come back before their ${need}, and then they hit half as hard. A longer way helps.`,
+            : `${names.length > 2 ? `${names.length} kinds of attack` : listing(names)} can come back before their ${need}, and then they hit half as hard. A longer way helps.`,
     })
   }
   const old = idle.filter(i => cards[i].round !== round)

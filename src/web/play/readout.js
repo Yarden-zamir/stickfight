@@ -1,9 +1,9 @@
 // Everything the builder says about the match around the board: round and score, the tabs, the last round, the rival,
 // and the one line above the buttons. It only turns what it is given into HTML or text.
-import { ROUNDS, START, otherSeat } from '../../engine/index.js'
+import { ROUNDS, otherSeat } from '../../engine/index.js'
 import { isPractice } from '../../game/practice.js'
 import { report } from '../../game/report.js'
-import { esc } from '../rulebook/index.js'
+import { esc, icon } from '../rulebook/index.js'
 import { notes } from './insight.js'
 import { opening, simulated, tally, verdict } from './verdict.js'
 import { RULES, count, named, title } from './words.js'
@@ -18,6 +18,12 @@ export function phaseOf(match, me) {
   return match[me].ready ? 'locked' : 'choose'
 }
 
+/** Somebody on another device is done and waits for this player. The bot never waits, and at one device it goes without saying. */
+export const rivalWaits = (match, me) =>
+  phaseOf(match, me) === 'choose' && !match.house && !match.couch && !!match[otherSeat(me)]?.ready
+
+export const waitsText = (match, me) => `${plainName(rivalOf(match, me))} has locked and waits for you.`
+
 export const rivalOf = (match, me) => match[otherSeat(me)]?.name || 'nobody yet'
 
 /** A name inside a sentence. It may be written from right to left. */
@@ -31,10 +37,15 @@ export const headline = match =>
 
 /** Side a stands on the left, like in the arena, and one of the two is called "You". */
 export function score(match, me) {
+  const locked = rivalWaits(match, me)
+    ? `<span class="set0">${icon('lock')}<span class="unseen">has locked</span></span>`
+    : ''
   const side = seat => {
     const named = match.couch && nameTag(match[seat].name) // "You" means nothing when two share the screen
     const name =
-      seat === me ? `<b class="you">${named || 'You'}</b>` : `<span class="foe">${nameTag(rivalOf(match, me))}</span>`
+      seat === me
+        ? `<b class="you">${named || 'You'}</b>`
+        : `<span class="foe">${nameTag(rivalOf(match, me))}</span>${locked}`
     const parts = [`<i class="dot" style="background:var(--${seat})"></i>`, name, `<b>${match[seat]?.cheese ?? 0}</b>`]
     return `<span>${(seat === 'a' ? parts : parts.reverse()).join('')}</span>`
   }
@@ -81,7 +92,10 @@ export function tabs(match, me, open) {
   const result = last && verdict(last, me).result
   return [
     ['mine', over ? `Board of ${nameTag(match[me].name)}` : 'Your board'],
-    ['rival', match.b && (over ? `Board of ${nameTag(rivalOf(match, me))}` : "Rival's board")],
+    [
+      'rival',
+      match.boards[otherSeat(me)].length && (over ? `Board of ${nameTag(rivalOf(match, me))}` : "Rival's board"),
+    ],
     ['last', last && `Round ${last.round}: ${RESULT[result]}`, result],
   ]
     .filter(([, text]) => text)
@@ -184,14 +198,14 @@ export function status({ match, me, draft, state }) {
     return [
       '',
       match.round === 1
-        ? `The spark starts on ${START}. Each beat it plays one card, then follows the pipe.`
-        : `Lay ${count(draft.limit, 'new card')}. Locked ones stay, but you can cover them.`,
+        ? 'More health wins the round. Each beat the spark plays a card and moves on.'
+        : `Lay ${count(draft.limit, 'new card')}. ${draft.suggest() ? 'Locked ones stay, but you can cover them.' : 'Cover a locked one to lead the spark somewhere new.'}`,
     ]
   const warning = notes(draft.board, match.round).find(note => note.tone === 'warn')
   if (warning) return ['warn', warning.text]
   if (phase === 'waiting') return ['', 'Your board is safe. You can lock it when a rival is here.']
   if (!draft.left && !draft.gate) return ['', 'All cards are laid, and your free gate is still there.']
   if (!draft.left) return ['good', 'All cards are laid. Try it, or lock in.']
-  const how = draft.suggest() ? 'Tap the cell with the plus.' : 'Tap a card to cover it, or an empty cell.'
+  const how = draft.suggest() ? 'Tap the cell with the plus.' : 'Tap a card to cover it.'
   return ['', `${count(draft.left, 'card')} left. ${how}`]
 }

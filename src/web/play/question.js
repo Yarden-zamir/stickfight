@@ -78,18 +78,20 @@ export const COMPARE = {
 }
 export const isNumber = field => FIELDS[field]?.type === 'number'
 
-/** Good first questions, so that nobody has to start with a field and an operator: name, test, and how it goes on after "if". */
+/**
+ * Good first questions, so that nobody has to start with a field and an operator: name, test, how it goes on
+ * after "if", and the one word that fits on a gate on a phone. */
 export const PRESETS = [
-  ['The rival is close', 'distance <= 2', 'the rival is close'],
-  ['The rival is far away', 'distance > 3', 'the rival is far away'],
-  ['The rival just guarded', 'opp_last in block,parry,dodge', 'the rival just guarded'],
-  ['The rival is down', 'opp_stunned == true', 'the rival is down'],
-  ['The rival is flying', 'opp_air == true', 'the rival is flying'],
-  ['The rival repeats a move', 'opp_repeats >= 2', 'the rival repeats a move'],
-  ['My last hit landed', 'my_result == hit', 'my last hit landed'],
-  ['I have less health', 'my_hp < opp_hp', 'I have less health'],
-  ['The last beats, with extra damage', `beat >= ${RULES.meltdown.first_beat}`, 'the last beats are on'],
-  ['First time through this gate', 'visits == 0', 'the spark is here for the first time'],
+  ['The rival is close', 'distance <= 2', 'the rival is close', 'close'],
+  ['The rival is far away', 'distance > 3', 'the rival is far away', 'far'],
+  ['The rival just guarded', 'opp_last in block,parry,dodge', 'the rival just guarded', 'guard'],
+  ['The rival is down', 'opp_stunned == true', 'the rival is down', 'down'],
+  ['The rival is flying', 'opp_air == true', 'the rival is flying', 'flies'],
+  ['The rival repeats a move', 'opp_repeats >= 2', 'the rival repeats a move', 'again'],
+  ['My last hit landed', 'my_result == hit', 'my last hit landed', 'I hit'],
+  ['I have less health', 'my_hp < opp_hp', 'I have less health', 'I lose'],
+  ['The last beats, with extra damage', `beat >= ${RULES.meltdown.first_beat}`, 'the last beats are on', 'late'],
+  ['First time through this gate', 'visits == 0', 'the spark is here for the first time', 'first'],
 ]
 
 /**
@@ -170,4 +172,5 @@ export function say(text) {
 }
 /** The short name of a common question, otherwise the whole sentence. */
 export const nameOf = text => PRESETS.find(([, test]) => test === text)?.[0] || sentence(say(text))
+export const shortOf = text => PRESETS.find(([, test]) => test === text)?.[3]
 export const sentence = text => text[0].toUpperCase() + text.slice(1)

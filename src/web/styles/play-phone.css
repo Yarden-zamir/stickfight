@@ -109,6 +109,7 @@
   }
   .host .cd .br > .cond {
     font-size: 14px;
+    letter-spacing: -0.05em;
   }
   .slots {
     margin-top: 12px;
@@ -335,10 +336,24 @@
   .build[data-phase='waiting'] .b-panel {
     flex: none;
   }
-  .build[data-bench] .slots0 {
+  /* Who won stands above the boards. */
+  .build[data-phase='done'] .b-panel {
+    order: -1;
+    flex: none;
+    min-height: 0;
+    border-width: 0;
+  }
+  .build[data-phase='done'] .b-top {
+    order: -2;
+  }
+  .build[data-bench] :is(.slots0, .tabs) {
     display: none;
   }
-  /* A try covers the score and the tabs, never the board. */
+  /* A try covers the score, never the board. */
+  .build[data-bench] .b-top {
+    min-height: 106px;
+    align-content: start;
+  }
   body[data-mode='build'].previewing #player {
     right: 6px;
     height: 102px;
@@ -403,15 +418,23 @@
     flex: none;
     padding-block: 2px;
   }
-  /* No room for the fight, the board and the choices: the board waits behind the fight. */
-  .build[data-bench] .b-board > * {
+  /* A chosen card shows all its ways out. Its glow says that it is new. */
+  .build:has(.b-panel :is(.way, .ask)) .slots0 {
     display: none;
   }
-  .build[data-bench] .b-board {
-    height: 112px;
+  .build .ask {
+    border-top: 0;
+    padding-top: 0;
   }
-  body[data-mode='build'].previewing #player {
-    height: 160px;
+  /* The fight, the board with its spark, and the choices: low rows make room for all three. */
+  body[data-mode='build']:has(.build[data-bench]) {
+    --row: clamp(44px, calc((100dvh - 510px) / 3), 78px);
+  }
+  .build[data-bench] .host > .pipes:not(.mini) {
+    row-gap: 13px;
+  }
+  .build[data-bench] .b-panel > .told {
+    display: none; /* the fight and the strip of beats show it */
   }
 }
 @media (max-width: 420px) {
@@ -426,6 +449,10 @@
   }
   .score > span {
     gap: 5px;
+  }
+  /* The lock takes the place of the color, which the name of the rival can spare. */
+  .score > span:has(.set0) .dot {
+    display: none;
   }
   .build .acts {
     gap: 6px;
@@ -506,15 +533,13 @@
   body[data-mode='build'] .strip {
     flex-wrap: nowrap;
   }
-  .strip p {
+  /* The link and its buttons take the whole row. */
+  .strip:has(output) p {
     display: none;
   }
   body[data-mode='watch'] .strip {
     margin-top: 4px;
     padding: 2px 8px;
-  }
-  body[data-mode='watch'] .strip p {
-    display: block;
   }
   .phone[data-mode='watch'] #stage {
     height: calc(100dvh - 146px - env(safe-area-inset-bottom));

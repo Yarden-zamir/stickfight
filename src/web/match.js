@@ -11,11 +11,13 @@ import {
   beginCouch,
   fighter,
   fights,
+  forgetful,
   isOutdated,
   ledger,
   mine,
   player,
   playerOf,
+  reopened,
   roomLink,
   source,
   turnTime,
@@ -176,7 +178,9 @@ export async function openMatch(id) {
 
   let match = null
   let shown = null // how many rounds the player has watched or skipped
-  let colorsTold = false
+  let byKeys = false // the last thing that the player used is the keyboard
+  addEventListener('keydown', () => (byKeys = true), true)
+  addEventListener('pointerdown', () => (byKeys = false), true)
 
   /** Shows a simulated round in the arena, or null to go back to the match. On a phone it lies over the page. */
   function preview(round, options) {
@@ -192,16 +196,21 @@ export async function openMatch(id) {
   $('player').append(shut)
 
   /** The arena recolors the fighter on the right when both look alike. Without a word that is confusing. */
-  function tellColors() {
-    if (colorsTold || !match.b || match.rounds.length || match.status !== 'live') return
-    colorsTold = true
-    setTimeout(() => {
-      const worn = $('arena').style.getPropertyValue('--b').trim()
-      if (!worn || worn.toLowerCase() === match.b.color.toLowerCase()) return
-      builder.tell(
-        `You both picked a similar color, so ${me === 'b' ? 'you wear' : 'your rival wears'} another one in this fight.`,
-      )
-    }, 700)
+  function newColor() {
+    const worn = $('arena').style.getPropertyValue('--b').trim()
+    if (match.rounds.length > 1 || !worn || worn.toLowerCase() === match.b.color.toLowerCase()) return ''
+    return match.couch
+      ? `${nameTag(match.b.name)} wears a new color, because yours are alike.`
+      : `${me === 'b' ? 'You wear' : 'Your rival wears'} a new color, because yours were alike.`
+  }
+
+  /** What had the focus is gone when the page changes between the fight and the cards. The keyboard goes on from here. */
+  function keepFocus() {
+    if (!byKeys || document.querySelector('dialog[open]')) return
+    const { activeElement } = document
+    if (activeElement !== document.body && activeElement?.getClientRects().length) return
+    if (el.hidden) strip.querySelector('p').focus({ preventScroll: true })
+    else builder.focus()
   }
 
   /** Takes an open match back. If a rival came in at the same moment, the match is on and comes back `live`. */
@@ -261,6 +270,7 @@ export async function openMatch(id) {
       holder = turn
       pass.remove()
       builder.begin()
+      keepFocus()
     }
     document.body.append(pass)
     pass.showModal()
@@ -273,6 +283,9 @@ export async function openMatch(id) {
   }
 
   stage.explainLaidWith(builder.explain)
+  forgetful.then(() =>
+    builder.tell('This browser is out of room to save. Keep this page open until the fight is over.'),
+  )
 
   /** Either a round plays and the arena is large, or the player builds and the board is. */
   function arrange() {
@@ -288,7 +301,7 @@ export async function openMatch(id) {
       const over = match.status === 'done'
       fill(
         strip,
-        `<p>${over ? 'The last round.' : `Round ${round} is on.`}</p><button class="go" data-skip>${over ? 'Show the result' : match.couch ? 'Skip to the cards' : 'Skip to my cards'}</button>`,
+        `<p tabindex="-1">${over ? 'The last round.' : newColor() || `Round ${round} is on.`}</p><button class="go" data-skip>${over ? 'Show the result' : match.couch ? 'Skip to the cards' : 'Skip to my cards'}</button>`,
       )
     } else {
       if (match.status === 'waiting') invitation()
@@ -299,9 +312,9 @@ export async function openMatch(id) {
         )
       if (match.couch && match.status === 'live') passTo(turnOf(match))
       builder.update(match)
-      tellColors()
     }
     entitle(unseen)
+    keepFocus()
   }
 
   /** The tab says when it is worth coming back. */
@@ -352,9 +365,9 @@ export async function openMatch(id) {
   /** Nobody came in five minutes. An open page still means that somebody waits. */
   async function reopen() {
     const room = fights.room(id)
-    const tries = Number(sessionStorage.getItem('reopened') || 0)
+    const tries = reopened.read()
     if (match.reason !== 'nobody came' || room === null || tries >= REOPEN) return false
-    sessionStorage.setItem('reopened', tries + 1)
+    reopened.write(tries + 1)
     if (await isOutdated()) {
       location.reload() // the new version opens it, with rules that others can join
       return true
@@ -374,7 +387,7 @@ export async function openMatch(id) {
 
   shared.watch(id, async next => {
     match = next
-    if (match.status === 'live') sessionStorage.removeItem('reopened')
+    if (match.status === 'live') reopened.write(0)
     // Who comes back to a running match wants their cards, not the rounds they have seen.
     shown ??= match.rounds.length
     if (match.status === 'done' && !match.b && (await reopen().catch(() => false))) return

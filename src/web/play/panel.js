@@ -5,7 +5,7 @@ import { menu } from '../menu.js'
 import { art } from '../rulebook/art.js'
 import { createRulebook, esc, gateFace, icon, moveFace, tagOf } from '../rulebook/index.js'
 import { MAX_QUESTIONS } from './draft.js'
-import { nameOf, say, sentence } from './question.js'
+import { nameOf, say, sentence, shortOf } from './question.js'
 import { LEVELS } from './sparring.js'
 import { ARROW, DIRECTIONS, HAND, KIND, RULES, about, beside, count, short, title, worth } from './words.js'
 
@@ -21,7 +21,8 @@ export function laidFace(card, ways) {
     const times = ways ? `<b class="times">${ways[way] ?? 0}×</b>` : ''
     if (way === 'else') return times || '<span class="cond">else</span>'
     const { test } = card.if[way]
-    const icons = times || rulebook.drawCondition(test)
+    const word = shortOf(test)
+    const icons = times || (word ? `<span class="cond">${word}</span>` : rulebook.drawCondition(test))
     return `<span class="roomy cond">${esc(nameOf(test))}?</span><span class="slim">${icons}</span>${times && `<span class="roomy">${times}</span>`}`
   }
   return gateFace(card, { condition })
@@ -57,7 +58,7 @@ export function slots({ draft, picked }) {
   const { gate } = draft
   const slot = i => {
     const card = moves[i]
-    if (!card) return `<span class="slot" aria-label="Free place for a card">+</span>`
+    if (!card) return `<span class="slot" aria-hidden="true">+</span>`
     return `<button class="slot k-${KIND[card.move]}" data-look="${card.at}" data-f="slot-${i}" aria-pressed="${card.at === picked}" aria-label="New: ${title(card.move)} on ${card.at}">${art(card.move)}<b>${card.at}</b></button>`
   }
   return `<div class="slots" role="group" aria-label="New in this round"><span class="cap0">New</span>${Array.from({ length: draft.limit }, (_, i) => slot(i)).join('')}<button class="slot gate0 ${gate ? 'laid' : ''}" data-t="gate" data-f="gate0" ${gate ? `data-look="${gate.at}" aria-pressed="${gate.at === picked}"` : 'data-take="gate"'} aria-label="${gate ? `Your gate is on ${gate.at}` : 'Lay your free gate'}">${icon('gate')}<b>${gate ? gate.at : 'Free gate'}</b></button></div>`
@@ -115,14 +116,14 @@ function leadsTo(draft, at, go) {
 }
 
 /** Four arrows for one way out. `none` offers to have no such way. */
-function arrows(draft, card, way, go, none) {
+function arrows(draft, card, way, label, go, none) {
   const button = (side, face, label) =>
     `<button data-way="${way}" data-go="${side}" data-f="way-${way}-${side}" aria-pressed="${(go || '') === side}" aria-label="${esc(label)}">${face}</button>`
-  return `<span class="arrows">${none ? button('', 'Same', none) : ''}${DIRECTIONS.map(side => button(side, ARROW[side], `${side}, ${leadsTo(draft, card.at, side)}`)).join('')}</span>`
+  return `<span class="arrows" role="group" aria-label="${esc(label)}">${none ? button('', 'Same', none) : ''}${DIRECTIONS.map(side => button(side, ARROW[side], `${side}, ${leadsTo(draft, card.at, side)}`)).join('')}</span>`
 }
 
 const way = (draft, card, id, label, go, none) =>
-  `<div class="way w${id}"><u aria-hidden="true">${MARK[id] ?? 'N'}</u><span class="wt"><b>${label}</b><small>${go ? esc(leadsTo(draft, card.at, go)) : none}</small></span>${arrows(draft, card, id, go, none)}</div>`
+  `<div class="way w${id}"><u aria-hidden="true">${MARK[id] ?? 'N'}</u><span class="wt"><b>${label}</b><small>${go ? esc(leadsTo(draft, card.at, go)) : none}</small></span>${arrows(draft, card, id, label, go, none)}</div>`
 
 /** The name of the card, and what to do with it as a whole. */
 const cardHead = (at, name) =>
@@ -154,7 +155,7 @@ ${card.if
       branch,
       i,
     ) => `<div class="ask w${i}"><u aria-hidden="true">${many ? i + 1 : '?'}</u><button class="q" data-ask="${i}" data-f="ask-${i}" aria-label="Question ${i + 1}: ${esc(say(branch.test))}. Change it"><span><b>${esc(nameOf(branch.test))}?</b><small>${esc(sentence(say(branch.test)))}</small></span><em>Change</em></button>${many ? `<button class="x" data-drop="${i}" data-f="drop-${i}" aria-label="Remove question ${i + 1}">×</button>` : ''}
-<div class="yes"><span class="wt"><b>Yes</b><small>${esc(leadsTo(draft, card.at, branch.go))}</small></span>${arrows(draft, card, i, branch.go)}</div></div>`,
+<div class="yes"><span class="wt"><b>Yes</b><small>${esc(leadsTo(draft, card.at, branch.go))}</small></span>${arrows(draft, card, i, many ? `Yes to question ${i + 1}` : 'Yes', branch.go)}</div></div>`,
   )
   .join('')}
 ${way(draft, card, 'else', noTo(card), card.else)}
@@ -198,12 +199,13 @@ export const locked = ({
   late,
   cards,
   live,
-}) => `<div class="b-big"><span class="lock">${icon('shield')}</span><h3>Your ${count(cards, 'card')} ${cards === 1 ? 'is' : 'are'} locked</h3>
+}) => `<div class="b-big"><span class="lock">${icon('shield')}</span><h3 tabindex="-1" data-f="said">Your ${count(cards, 'card')} ${cards === 1 ? 'is' : 'are'} locked</h3>
 <p>${late ? `${rival} ran out of time. The round goes on without their cards.` : `${rival} is still choosing. The fight starts by itself.`}</p><p class="quiet">${live ? 'Leave this page open. It turns your cards over when your rival is ready. If it stays closed for five minutes then, you lose the fight.' : 'Nobody sees your new cards before both boards are locked.'}</p></div>`
 
-export const showing = () => `<div class="b-big"><h3>Both boards are locked</h3><p>Turning the cards over.</p></div>`
+export const showing = () =>
+  `<div class="b-big"><h3 tabindex="-1" data-f="said">Both boards are locked</h3><p>Turning the cards over.</p></div>`
 
-export const ending = ({ title, text }, again) => `<div class="b-big end"><h3>${title}</h3>
+export const ending = ({ title, text }, again) => `<div class="b-big end"><h3 tabindex="-1" data-f="said">${title}</h3>
 <p>${text}</p><p class="go2"><button class="go" data-act="again" data-f="again">${again}</button><a class="btn" href="/">To the lobby</a></p></div>`
 
 /** Every way out of a card in words, for the label of its cell. */

@@ -132,6 +132,22 @@
   display: flex;
   gap: 4px;
 }
+/* In the first round there is only one board to look at. */
+.build .tabs:has(> :only-child) {
+  display: none;
+}
+.set0 {
+  display: inline-flex;
+  flex: none;
+  color: var(--cheese);
+}
+.set0 .ic {
+  margin: 0;
+}
+/* Beside the lock only the name of the rival gives way. */
+.score:has(.set0) > span:has(.you) {
+  flex: none;
+}
 .build .tabs button {
   border-bottom: 0;
   background: #1d1530;
@@ -1082,6 +1098,16 @@ body[data-mode='build']:not(.previewing) :is(#msg, #hud, #count, #pops, .mv) {
   }
   .build .tile {
     touch-action: none;
+  }
+  /* One grid for all kinds, told apart by their color. So the last ones do not hide below the edge. */
+  .hand0 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .hand0 .fan {
+    display: contents;
+  }
+  .build .hand0 .tile {
+    height: 85px;
   }
   .host .cd .roomy.cond {
     display: -webkit-box;

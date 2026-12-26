@@ -74,6 +74,7 @@ export function createBuilder({
   let state = { ...FRESH, taunt: '' }
   let view = null
   let seen = ''
+  let told = 0 // the round in which the player heard that the rival is done
   let newsRead = false // the news has been on screen, so the next change may take it away
   let alarm = 0
   let hiddenAt = document.hidden ? Date.now() : 0
@@ -112,6 +113,10 @@ export function createBuilder({
     if (draft?.round !== round) beginRound(round)
     else if (news === seen) return
     seen = news
+    if (told !== round && readout.rivalWaits(match, me)) {
+      told = round
+      state.news = readout.waitsText(match, me)
+    }
     if (match.status === 'done') {
       memory.drop(key())
       clock.drop(match)
@@ -514,7 +519,9 @@ export function createBuilder({
     /** Shows a line that is worth knowing until the player does something. */
     tell(news) {
       state.news = news
-      drawStatus() // only the line, because a full redraw would swallow a tap that is on its way
+      if (match) drawStatus() // only the line, because a full redraw would swallow a tap that is on its way
     },
+    /** For somebody at the keyboard: where the next thing to do is, or what there is to know. */
+    focus: () => $('.cell[tabindex="0"], [data-f="said"]')?.focus({ preventScroll: true }),
   }
 }

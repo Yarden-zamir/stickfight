@@ -132,7 +132,7 @@ test('the line above the buttons follows the match', () => {
   })
   const draft = createDraft({ round: 1 })
   const line = (change, state = {}) => readout.status({ match: match(change), me: 'a', draft, state })[1]
-  assert.match(line(), /spark starts on A2/)
+  assert.match(line(), /More health wins the round/)
   draft.lay('A2', 'jab')
   assert.match(line(), /^3 cards left. Tap the cell with the plus/)
   assert.match(line({ status: 'waiting', b: null }), /when a rival is here/)
@@ -142,7 +142,7 @@ test('the line above the buttons follows the match', () => {
   assert.match(line({}, { held: 'kick', news: 'By the way' }), /tap the cell for Roundhouse/)
   assert.equal(line({}, { news: 'By the way' }), 'By the way')
   draft.undo()
-  assert.match(line({}, { news: 'By the way' }), /spark starts on A2/, 'the first help comes before any news')
+  assert.match(line({}, { news: 'By the way' }), /More health wins the round/, 'the first help comes before any news')
   assert.match(line({}, { trying: true }), /^No answer yet\. Your cards are safe/)
 })
 
