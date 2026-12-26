@@ -56,13 +56,13 @@ There is no game server. The site is a folder of static files plus one public li
 
 ## Run it
 
-You need Node 22 or newer, and `kitshn` for the list of moves.
+You need Node 22.13 or newer. `npm start` runs the game on this computer without anything else.
 
 ```sh
 npm install
 npm test
 npm run test:browser   # plays on the built page in a hidden Chrome. CHROME_PATH names one in an unusual place
-npm run dev        # builds and serves http://127.0.0.1:8787, as an anonymous visitor sees it
+npm run dev            # the real site on http://127.0.0.1:8787, as an anonymous visitor sees it. Needs kitshn
 ```
 
 `npm run dev` builds a `cheese.mjs` that talks to your local site. Fetch it from there and run it in two folders to let two fighters meet.
@@ -75,17 +75,17 @@ kitshn check
 kitshn deploy        # builds first
 ```
 
-For a site of your own, change `hostname` in `kitshn.recipe.ts` and the address in `tools/site.mjs`. Give `everyone` the level `view`, so that visitors can play without an account.
+For a site of your own, change `hostname` in `kitshn.recipe.ts` and the address and the card in `tools/site.mjs`. Give `everyone` the level `view`, so that visitors can play without an account.
 
-The list holds 10,000 moves, and a match takes about 20. Make room now and then, and always before you change the rules:
+The list holds 10,000 moves, and a match takes about 20. Make room now and then:
 
 ```sh
 npm run archive                                # writes finished matches to archive/
 git add archive && git commit && kitshn deploy
-npm run archive -- --delete --card <card id>   # deletes their moves, once the site serves the files
+npm run archive -- --delete                    # deletes their moves, once the site serves the files
 ```
 
-Before you raise `VERSION` in `src/engine/constants.js`, keep today's rules, because old matches are explained with them: `npm run build && cp dist/rules/3.json src/web/old-rules/`.
+Before you raise `VERSION` in `src/engine/constants.js`, keep the rules of today, because old matches are explained with them: build, then copy `dist/rules/<version>.json` to `src/web/old-rules/`. When a move changes, its old numbers go into `BEFORE` in the same file, so that old matches keep their result.
 
 ## License
 
