@@ -54,16 +54,21 @@ export function gateNote(gate, ways, wins) {
 export function stillText(round, me, moves) {
   const foe = otherSeat(me)
   const [mine, theirs] = me === 'a' ? round.hp : [...round.hp].reverse()
-  const chosen = Object.keys(moves).filter(beat => beat <= round.beats.length).length
-  const who = chosen ? `With your ${count(chosen, 'choice')} for them` : 'Against somebody who stands still'
   const beats = round.beats.length
-  const [best] = tally(round, me)
-  const most = best ? ` ${title(best[0])} did the most, ${best[1]}.` : ''
-  if (!theirs && !mine) return `${who}: you both fall on beat ${beats}.${most}`
-  if (!theirs) return `${who}: they fall on beat ${beats}, and you have ${mine} health left.${most}`
-  if (!mine) return `${who}: you fall on beat ${beats}. They have ${theirs} health left.`
+  const chosen = Object.keys(moves).filter(beat => beat <= beats).length
   const dealt = round.beats.reduce((sum, beat) => sum + beat[me].dmg, 0)
-  return `${who}: ${dealt} damage in ${beats} beats, and they still stand.${dealt ? most : ''}${round.beats.some(beat => beat[foe].dmg) ? ` You have ${mine} health left.` : ''}`
+  const [best] = tally(round, me)
+  const most = best && best[1] < dealt ? ` ${title(best[0])} did ${best[1]}.` : ''
+  const hurt = round.beats.some(beat => beat[foe].dmg) ? ` You have ${mine} health left.` : ''
+  const text =
+    !theirs && !mine
+      ? `You both fall on beat ${beats}.`
+      : !theirs
+        ? `They fall on beat ${beats}.${hurt}${most}`
+        : !mine
+          ? `You fall on beat ${beats}. They have ${theirs} health left.`
+          : `${dealt} damage in ${beats} beats. They still stand.${hurt}${most}`
+  return chosen ? `With your ${count(chosen, 'choice')}: ${text[0].toLowerCase()}${text.slice(1)}` : text
 }
 
 const HOW = {

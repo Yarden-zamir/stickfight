@@ -554,3 +554,28 @@
     min-height: 180px;
   }
 }
+
+/* The narrowest phones, also with the wider letters of other systems */
+@media (max-width: 380px) {
+  .acts {
+    gap: 5px;
+  }
+  .build .acts button {
+    padding: 0 3px;
+    font-size: 15px;
+    min-width: 0;
+  }
+  .build .acts .say0 {
+    min-width: 44px;
+  }
+  .build .acts [data-act='try'] {
+    flex: none;
+    padding-right: 10px; /* the menu covers its edge */
+  }
+  .build .acts .against {
+    margin-left: -7px;
+  }
+  .build .acts .go {
+    flex: 1 1 0;
+  }
+}

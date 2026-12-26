@@ -93,7 +93,7 @@ export function spar(match, me, mine, boards, puppet) {
 export function sparText(level, { rounds, wins, mostly }, round, me, choices = 0) {
   const { result, text } = verdict(round, me)
   if (choices)
-    return { result, text: `With your ${count(choices, 'choice')} for them: ${text[0].toLowerCase()}${text.slice(1)}` }
+    return { result, text: `With your ${count(choices, 'choice')}: ${text[0].toLowerCase()}${text.slice(1)}` }
   if (level === 'known') return { result, text: `Without their new cards: ${text[0].toLowerCase()}${text.slice(1)}` }
   const told = text.replace('Nobody falls. You', 'Nobody falls, and you').split('. ')[0].replace(/\.$/, '')
   return {

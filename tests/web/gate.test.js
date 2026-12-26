@@ -112,8 +112,8 @@ test('after a try a gate knows how often it said yes and no, and what its questi
 
 test('the test fight tells what happened and never calls it a win', () => {
   const told = moves => stillText(spar(match, 'a', board, [[]], puppetOf('still', 'a', moves)).rounds[0], 'a', moves)
-  assert.match(told({}), /^Against somebody who stands still: (they fall on beat \d+|\d+ damage)/)
-  assert.match(told({ 1: 'block' }), /^With your 1 choice for them: /)
+  assert.match(told({}), /^(They fall on beat \d+|\d+ damage in \d+ beats)/)
+  assert.match(told({ 1: 'block' }), /^With your 1 choice: /)
   assert.doesNotMatch(told({}), /win/)
   assert.equal(puppetOf('normal', 'a', {}), null)
 })
