@@ -24,38 +24,24 @@ export function llmsText(template, site, rules) {
   const moves = Object.entries(rules.moves)
   return fill(template, {
     BASE: site,
-    MOVES: moves
-      .filter(([name]) => rules.cards.includes(name))
-      .map(moveLine)
-      .join('\n'),
+    MOVES: moves.map(moveLine).join('\n'),
     FIELDS: Object.entries(rules.fields)
       .map(([name, text]) => `- \`${name}\`: ${text}`)
       .join('\n'),
-    HEIGHTS: heights(moves),
     TAUNT: MAX_TAUNT,
     CARD_NAME: MAX_NAME_LENGTH,
-    CHARGE: rules.power.charge,
     FRESH: rules.fresh,
     LOOP: rules.fresh + 1,
-    PUSH: moves
-      .filter(([, m]) => m.push)
-      .map(([name, m]) => `${name} ${m.push}`)
-      .join(', '),
   })
 }
 
 function moveLine([name, m]) {
-  const stats = m.dmg === undefined ? '' : ` (${m.dmg} dmg, range ${m.range}, speed ${m.speed})`
-  return `- \`${name}\`${stats}: ${m.text}`
-}
-
-function heights(moves) {
-  const list = heights => heights?.join(', ') || '-'
-  return [
-    '  | move | hits | guards |',
-    '  |---|---|---|',
-    ...moves
-      .filter(([, m]) => m.hits?.length || m.guards?.length)
-      .map(([name, m]) => `  | \`${name}\` | ${list(m.hits)} | ${list(m.guards)} |`),
-  ].join('\n')
+  const stats = [
+    m.auto && 'START only',
+    m.dmg !== undefined && `${m.dmg} dmg, range ${m.range}, speed ${m.speed}`,
+    m.push && `push ${m.push}`,
+    m.hits && `hits ${m.hits.join(' and ')}`,
+    m.guards && `guards ${m.guards.join(', ')}`,
+  ].filter(Boolean)
+  return `- \`${name}\`${stats.length ? ` (${stats.join(', ')})` : ''}: ${m.text}`
 }

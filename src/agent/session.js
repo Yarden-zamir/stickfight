@@ -5,6 +5,7 @@ import { createLedger } from '../game/ledger.js'
 import { cleanTaunt } from '../game/clean.js'
 import { cardsToSeal, checkFighter, createPlayer } from '../game/player.js'
 import { createPractice, isPractice } from '../game/practice.js'
+import { readHand } from './hand.js'
 import { trial } from './simulate.js'
 import { fighters, fileStore, slug } from './store.js'
 import { isYourTurn, view } from './view.js'
@@ -18,17 +19,21 @@ export class Advice extends Error {
 }
 
 /** Finds the folder of a fighter. Without a name it is the only one there. */
-export async function whoIs(dir, as) {
+export async function whoIs(dir, as, command) {
   const names = await fighters(dir)
   if (as) {
     if (names.includes(slug(as))) return slug(as)
-    throw new Advice(`no fighter "${as}" here`, names.length ? `Use --as with one of: ${names.join(', ')}` : START)
+    throw new Advice(
+      `no fighter "${as}" here`,
+      names.length ? `Use --as with one of: ${names.join(', ')}` : startWith(command),
+    )
   }
   if (names.length === 1) return names[0]
-  if (!names.length) throw new Advice('no fight started yet', START)
+  if (!names.length) throw new Advice('no fight started yet', startWith(command))
   throw new Advice('several fighters play from this folder', `Add --as with your own: ${names.join(', ')}`)
 }
-const START = 'Start one with: fight --name "Your Name"'
+const startWith = command => `Start one with: ${command} fight --name "Your Name"`
+const HEX = /^#[0-9a-f]{6}$/i
 
 /** `command` is how this program was called, for the advice in `next`. */
 export function createSession({ dir, as, site, command, beats = false, fetch: request = fetch }) {
@@ -42,7 +47,7 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
 
   async function current() {
     const id = await own.get('match')
-    if (!id) throw new Advice('no fight started yet', START)
+    if (!id) throw new Advice('no fight started yet', startWith(command))
     return id
   }
 
@@ -119,6 +124,8 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
       } catch (error) {
         throw new Advice(error.message, 'Run fight again with another --name')
       }
+      if (color && !HEX.test(color))
+        throw new Advice(`${color} is not a color`, 'Use six hex digits, like --color "#ff4d6d", or leave it out')
       const before = await own.get('match')
       const open =
         before &&
@@ -137,7 +144,11 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
       const id = await (house ? practice : player).start({ name, color, room, turn: house ? 0 : turn })
       await own.set('match', id)
       const match = await follow(id, wait, isYourTurn)
-      return show(id, match, await renamed(id, match))
+      const again =
+        id === before && match.status === 'waiting'
+          ? 'You were already waiting in this match. A second fighter in this folder needs a name of its own.'
+          : ''
+      return show(id, match, again || (await renamed(id, match)))
     },
 
     async look({ wait = 0 } = {}) {
@@ -152,10 +163,15 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
       const seat = await side.seat(id)
       const match = await side.sync(id)
       const wrong = why => new Advice(why, `Nothing was sent. See where the match is: ${run('look')}`)
+      if (wasPlayed(match, seat, round, cards))
+        return show(id, match, `Round ${round} was already fought with these cards, so nothing was sent again.`)
       if (match.status !== 'live') throw wrong(`the match is ${match.status}`)
       if (round !== match.round) throw wrong(`this is round ${match.round}, not ${round}`)
       const locked = !isYourTurn(match, seat)
-      if (!locked) await side.lock(id, cards, taunt, { round })
+      if (!locked) {
+        readHand(cards, round)
+        await side.lock(id, cards, taunt, { round })
+      }
       const note = locked
         ? 'Your cards for this round were locked before. The ones you sent now were not used.'
         : whatChanged(cards, taunt, round)
@@ -172,6 +188,17 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
 
     /** Fights boards on this computer, with the boards that `cards` or `look` showed last. */
     simulate: async input => trial({ beats, ...input }, await own.get('boards')),
+  }
+}
+
+/** Whether these cards are those of a finished round. Then only its answer was lost, and the agent asks again. */
+function wasPlayed({ rounds }, seat, round, cards) {
+  if (!rounds[round - 1]) return false
+  const laid = rounds[round - 1].decks[seat].filter(card => card.round === round).map(({ round, ...card }) => card)
+  try {
+    return JSON.stringify(laid) === JSON.stringify(cardsToSeal(cards, round))
+  } catch {
+    return false // no such cards were ever laid
   }
 }
 

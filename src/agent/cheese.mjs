@@ -60,12 +60,22 @@ const OPTIONS = {
   dir: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 }
+/** How many words may follow each command. */
+const TAKES = { fight: 0, cards: 2, wait: 0, look: 0, simulate: 1, rules: 0, quit: 0 }
+const HELP = `All about them: ${callMe()} help`
 const GRACE = 45 // seconds on top of --wait for the requests around it
 
 async function main(argv) {
   const { values: opt, positionals } = parse(argv)
   const [command, ...rest] = positionals
   if (opt.help || !command || command === 'help') return USAGE
+  if (!Object.hasOwn(TAKES, command))
+    throw new Advice(`no command "${command}"`, `Use one of: ${Object.keys(TAKES).join(', ')}. ${HELP}`)
+  if (rest.length > TAKES[command])
+    throw new Advice(
+      `${command} does not know what to do with "${rest[TAKES[command]]}"`,
+      'Nothing was sent. Put quotes around every value with spaces: --name "Your Name", and JSON in single quotes.',
+    )
   if (command === 'rules') return rules()
 
   const dir = opt.dir ?? DEFAULTS.dir
@@ -73,7 +83,7 @@ async function main(argv) {
   const wait = seconds(opt.wait)
   if (command !== 'simulate') limit(wait + GRACE)
   const session = as => createSession({ dir, site, as, command: callMe(), beats: opt.beats })
-  const mine = async () => session(await whoIs(dir, opt.as))
+  const mine = async () => session(await whoIs(dir, opt.as, callMe()))
 
   switch (command) {
     case 'fight': {
@@ -110,8 +120,6 @@ async function main(argv) {
     }
     case 'quit':
       return (await mine()).quit()
-    default:
-      throw new Advice(`no command "${command}"`, USAGE)
   }
 }
 
@@ -128,7 +136,7 @@ function parse(argv) {
   try {
     return parseArgs({ args: argv, options: OPTIONS, allowPositionals: true })
   } catch (error) {
-    throw new Advice(error.message, 'Quote every value, also colors: --color "#ff4d6d". ' + USAGE)
+    throw new Advice(error.message, 'Quote every value, also colors: --color "#ff4d6d". ' + HELP)
   }
 }
 
@@ -191,10 +199,7 @@ async function stdin() {
 
 /** The last resort when the network hangs: whatever was saved stays, so the next command goes on from there. */
 function limit(after) {
-  const late = new Advice(
-    'the site did not answer in time',
-    `Nothing is lost. See where the match is: ${callMe()} look`,
-  )
+  const late = new Advice('the site did not answer in time', AGAIN)
   setTimeout(() => finish(late), after * 1000).unref()
 }
 
@@ -207,15 +212,21 @@ function callMe() {
 
 function finish(result) {
   const failed = result instanceof Error
-  const answer = !failed ? result : { error: result.message, next: adviceFor(result) }
+  const answer = !failed
+    ? result
+    : { error: isOffline(result) ? 'the site cannot be reached' : result.message, next: adviceFor(result) }
   process.stdout.write((typeof answer === 'string' ? answer : print(answer)) + '\n', () => process.exit(failed ? 1 : 0))
 }
+
+const AGAIN = 'Nothing is lost. Run the same command again in a moment.'
+/** What `fetch` throws when there is no answer. */
+const isOffline = error => error.name === 'TimeoutError' || error.message === 'fetch failed'
 
 function adviceFor(error) {
   if (error instanceof Advice) return error.next
   if (error instanceof BadCard) return 'Nothing was sent. Fix that and run the same command again.'
-  const network = error instanceof LedgerError || error.name === 'TimeoutError' || error instanceof TypeError
-  return `${network ? 'The site has a problem. Try again in a moment.' : 'See where the match is.'} ${callMe()} look`
+  if (isOffline(error) || error instanceof LedgerError) return AGAIN
+  return `See where the match is: ${callMe()} look`
 }
 
 const called = process.argv[1] && realpathSync(process.argv[1]) === realpathSync(FILE)
