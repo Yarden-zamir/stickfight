@@ -72,9 +72,11 @@ function counter(turn, heat) {
 function strike({ rival, event }, base, factors) {
   const by = {}
   let damage = base
-  for (const [name, factor] of Object.entries(factors)) {
+  for (const name in factors) {
+    const factor = factors[name]
+    if (factor === 1) continue
     damage *= factor
-    if (factor !== 1) by[name] = Number(factor.toFixed(3))
+    by[name] = Math.round(factor * 1000) / 1000 // 1.21, not 1.2100000000000002
   }
   event.dmg = Math.max(1, roundHalfEven(damage))
   event.calc = { base, by }

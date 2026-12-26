@@ -1,6 +1,6 @@
 // A match on this device only, against the house or between two players who pass the device around. It is a match like any other: the same moves, the same replay. Only
 // the signatures and the clock are missing, because there is nobody to convince and nobody to wait for.
-import { VERSION, improvise, otherSeat, runRound } from '../engine/index.js'
+import { VERSION, devise, otherSeat, runRound } from '../engine/index.js'
 import { HOUSE, cleanTaunt } from './clean.js'
 import { cardsToSeal, checkFighter } from './player.js'
 import { replay, sealHash } from './protocol.js'
@@ -12,42 +12,13 @@ const PREFIX = 'local-'
 const GAMES = 'practice' // the ids of the kept matches, newest first
 const KEPT = 100
 const HOUSE_COLOR = '#ffd23f'
-const TRIES = 15 // boards that the house tries every round
-const WHIM = 40 // HP that its judgement is off by, so that it can be beaten
+const WIN = 100 // HP that a won round is worth to it
+/** Hands that the house thinks through in a round. It takes it easy while it is ahead, so that a beginner can win too. */
+const TRIES = { ahead: 1, even: 6, behind: 60 }
+const GUESSES = 2 // boards that it expects from the player, besides the one it sees
 // Not real keys: nothing is signed here.
 const YOU = 'BA' + 'A'.repeat(85)
 const RAT = 'BB' + 'A'.repeat(85)
-
-const OPENINGS = [
-  [
-    { at: 'A2', if: [{ test: 'distance > 3', go: 'up' }], else: 'right' },
-    { at: 'A1', move: 'jump_kick', out: 'right', miss: 'down' },
-    { at: 'B2', move: 'jab', out: 'right', miss: 'up' },
-    { at: 'B1', move: 'uppercut', out: 'down' },
-    { at: 'C2', move: 'sweep', out: 'left' },
-  ],
-  [
-    { at: 'A2', move: 'fly', out: 'right' },
-    { at: 'B2', if: [{ test: 'my_air == true', go: 'up' }], else: 'down' },
-    { at: 'B1', move: 'kick', out: 'left', miss: 'down' },
-    { at: 'B3', move: 'parry', out: 'left' },
-    { at: 'A3', move: 'jab', out: 'up' },
-  ],
-  [
-    { at: 'A2', move: 'sidestep', out: 'right' },
-    {
-      at: 'B2',
-      if: [
-        { test: 'lane_gap == 1 and distance <= 4', go: 'right' },
-        { test: 'visits == 0', go: 'up' },
-      ],
-      else: 'down',
-    },
-    { at: 'C2', move: 'kick', out: 'down', miss: 'up' },
-    { at: 'B3', move: 'sweep', out: 'left', miss: 'right' },
-    { at: 'B1', move: 'jump_kick', out: 'right' },
-  ],
-]
 
 /** Who chooses now when two players share the device. Whoever locked last starts the next round. */
 export function turnOf(match) {
@@ -57,15 +28,20 @@ export function turnOf(match) {
 
 export const isPractice = id => String(id).startsWith(PREFIX)
 
-/** The house sees only what a player can see: the boards of the rounds before. */
-function houseCards({ boards, round, rules }, style, random) {
-  if (round === 1) return OPENINGS[style]
-  const tries = Array.from({ length: TRIES }, () => {
-    const cards = improvise(boards.b, round, random)
-    const { hp } = runRound([...boards.b, ...cards], boards.a, round, { version: rules })
-    return { cards, score: hp[0] - hp[1] + random() * WHIM }
-  })
-  return tries.reduce((best, next) => (next.score > best.score ? next : best)).cards
+/** The house sees only what a player can see: the boards of the rounds before. What the player adds now, it guesses. */
+function houseCards({ a, b, boards, round, rules: version }, random) {
+  const extend = board => [...board, ...devise(board, round, random)]
+  const guesses = [boards.a, ...Array.from({ length: GUESSES }, () => extend(boards.a))]
+  const judge = cards =>
+    guesses.reduce((lead, guess) => {
+      const { hp, winner } = runRound([...boards.b, ...cards], guess, round, { version })
+      return lead + hp[0] - hp[1] + (winner === 'a' ? WIN : winner ? -WIN : 0)
+    }, 0)
+  const tries = TRIES[b.cheese > a.cheese ? 'ahead' : b.cheese < a.cheese ? 'behind' : 'even']
+  const hands = Array.from({ length: tries }, () => devise(boards.b, round, random))
+  return hands
+    .map(cards => ({ cards, score: judge(cards) }))
+    .reduce((best, next) => (next.score > best.score ? next : best)).cards
 }
 
 export function createPractice({ store, random = Math.random }) {
@@ -109,7 +85,7 @@ export function createPractice({ store, random = Math.random }) {
     const match = randomHex(16)
     const id = PREFIX + match
     const game = add(
-      { match, couch: !!rival, timed: turn > 0, style: Math.floor(random() * OPENINGS.length), rows: [] },
+      { match, couch: !!rival, timed: turn > 0, rows: [] },
       { kind: 'open', at: Date.now(), ...fighter, key: YOU, rules: VERSION, turn, room: '' },
       { kind: 'join', ...other, key: RAT },
     )
@@ -131,7 +107,7 @@ export function createPractice({ store, random = Math.random }) {
       throw new Error(`these cards are for round ${expected}, now is round ${round}`)
     const yours = { cards: cardsToSeal(cards, round), taunt: cleanTaunt(taunt) }
     if (game.couch) return lockCouch(id, game, match, yours, seat)
-    const theirs = { cards: cardsToSeal(houseCards(match, game.style, random), round), taunt: '' }
+    const theirs = { cards: cardsToSeal(houseCards(match, random), round), taunt: '' }
     return save(
       id,
       add(game, seal(game, 'b', round, theirs), turnOver('a', round, yours), turnOver('b', round, theirs)),

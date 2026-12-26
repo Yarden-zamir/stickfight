@@ -25,6 +25,15 @@ const NEIGHBOURS = Object.fromEntries(
 /** The cells next to a cell: `{ up, down, left, right }`, null off the board. */
 export const neighbours = cell => NEIGHBOURS[cell]
 
+/** The sides of a cell that do not lead off the board. */
+export const sidesOf = cell => Object.keys(SIDES).filter(side => NEIGHBOURS[cell][side])
+
+/** The cells that the pipes of a card point at. */
+export const leadsTo = card =>
+  exits(card)
+    .map(([, side]) => NEIGHBOURS[card.at][side])
+    .filter(Boolean)
+
 export const isGate = card => Object.hasOwn(card, 'if')
 
 /** The pipes of a card as `[way, side]`. The ways are 0, 1, 2 and 'else' for a gate, 'out' and maybe 'miss' for a move. */
