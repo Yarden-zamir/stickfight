@@ -48,3 +48,43 @@ test('when the answer to the cards is lost, the same command again brings the ro
     await rm(dir, { recursive: true, force: true })
   }
 })
+
+const plain = site => (url, init) =>
+  site.fetch(url, { ...init, headers: Object.fromEntries(new Headers(init?.headers)) })
+
+/** Two fighters in one room of a site of their own. */
+async function pair(t, names) {
+  const dir = await mkdtemp(join(tmpdir(), 'cheese-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const site = createSite()
+  const [ann, bob] = ['ann', 'bob'].map(as =>
+    createSession({ dir, as, site: ORIGIN, command: 'cheese', fetch: plain(site) }),
+  )
+  await ann.fight({ name: names[0], room: 'names' })
+  return { site, ann, bob, joined: await bob.fight({ name: names[1], room: 'names' }) }
+}
+
+test('only who really got a number hears that the rival has the same name', async t => {
+  const own = await pair(t, ['Ann', 'Rocky II'])
+  assert.equal(own.joined.you.name, 'Rocky II')
+  assert.equal(own.joined.note, undefined)
+  for (const [first, name, shown] of [
+    ['Rocky', 'Rocky', 'Rocky II'],
+    ['Rocky II', 'Rocky II', 'Rocky II II'],
+  ]) {
+    const { joined } = await pair(t, [first, name])
+    assert.equal(joined.you.name, shown)
+    assert.match(joined.note, new RegExp(`same name, so everybody sees you as ${shown}\\.`))
+  }
+})
+
+test('a match that the site has put away does not send the agent round in circles', async t => {
+  const { site, bob } = await pair(t, ['Ann', 'Bob'])
+  await bob.quit()
+  site.rows.length = 0 // the archive has it now
+  for (const again of [() => bob.look(), () => bob.cards(1, JAB), () => bob.quit()])
+    await assert.rejects(
+      again(),
+      error => /not in the ring any more/.test(error.message) && /fight --name/.test(error.next),
+    )
+})
