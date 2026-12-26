@@ -158,18 +158,31 @@ export function createContacts({
 
   /** Caught by a counter: the attack stops, the answer is a contact of its own. */
   function playCaught({ blow, striker, victim }) {
-    const between = striker.pos.clone().lerp(victim.pos, 0.5)
+    const close = isMelee(striker.event.move)
+    const way = striker.pos.clone().sub(victim.pos).setY(0).normalize()
+    const between = close ? striker.pos.clone().lerp(victim.pos, 0.5) : victim.pos.clone().addScaledVector(way, 0.9)
     between.y += 2
     snapToPose(victim, 'parry1', -30, null, 'p')
+    if (blow.i) return void sound.play('parry', null, pan(between)) // the rest of a volley
     star(between, '#bfefff', 4, 0.2)
     ring(between, '#fff', 4)
     feel.flash = Math.max(feel.flash, 0.3)
     freeze(0.14)
     if (!calm) feel.punch = Math.max(feel.punch, 0.7)
     sound.play('parry', null, pan(between))
+    pops.pop(blow.to, 'COUNTER!', above(victim, 4.3), 'word', '#bfefff', 38)
+    if (striker.event.move === 'fondue') return // holds the beam until it comes back
     striker.hit = { ...blow, part: 'head', side: -1, n: 6 }
     striker.hitFrom = striker.pos.clone().sub(striker.drift)
-    pops.pop(blow.to, 'COUNTER!', above(victim, 4.3), 'word', '#bfefff', 38)
+  }
+
+  /** The end of a trade: the own blow is done, now the one before it shows. */
+  function playDrop({ blow, victim }) {
+    const [pain, turn, extra] = painPose(blow)
+    victim.floorClock = null
+    victim.floor = 'down'
+    strikeDown(victim, blow, pain, turn, extra, 'd')
+    victim.fall = blow
   }
 
   /** Thrown to the ground, or pushed into the wall. */
@@ -222,7 +235,15 @@ export function createContacts({
     spray(point, V3(0, 1, 0), 18, [GOLD, '#ffe98a', '#e8a90c'], 9)
   }
 
-  const KINDS = { hit: playHit, block: playBlock, caught: playCaught, wall: playWall, slam: playSlam, boo: playBoo }
+  const KINDS = {
+    hit: playHit,
+    block: playBlock,
+    caught: playCaught,
+    drop: playDrop,
+    wall: playWall,
+    slam: playSlam,
+    boo: playBoo,
+  }
 
   return { playContact }
 }

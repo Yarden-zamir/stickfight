@@ -79,6 +79,11 @@ export function keepSolid(fighter, rival, dt) {
       swingOut(fighter, limb, wallsFor(joints, limb, around, done, other), around.away, grounded)
       done[name] = limbBeads(joints, limb)
     }
+  if (grounded)
+    for (const [, , b, c] of LIMBS) {
+      joints[b].y = Math.max(0.12, joints[b].y)
+      joints[c].y = Math.max(0.15, joints[c].y)
+    }
   fighter.swerve = {}
   for (const [name, , b, c] of LIMBS)
     fighter.swerve[name] = { b: joints[b].clone().sub(posed[b]), c: joints[c].clone().sub(posed[c]) }

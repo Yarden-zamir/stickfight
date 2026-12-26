@@ -1,4 +1,4 @@
-import { SPAN, sec } from '../fight/score.js'
+import { SPAN, beamEnds, sec } from '../fight/score.js'
 import { V3, clamp, lerp, random, shortestTurn } from '../lib/math.js'
 import { HOPS, PACE, POWER_UPS, SIDES, calm, isMelee, otherSide } from '../lib/ring.js'
 import { holdPose } from './keyframes.js'
@@ -111,7 +111,8 @@ export function createMovement({
   }
 
   /** Powering up and the beam of the fondue: a rising sound, and pebbles that rise with it. */
-  function gatherPower({ side, event, blows, hitTime, pos }, dt) {
+  function gatherPower(fighter, dt) {
+    const { side, event, hitTime, pos } = fighter
     const { move, result } = event
     const seconds = beats => Math.min(4, (beats * SPAN) / show.speed / PACE) // for the listener
     const pebbles = rate => Math.random() < dt * rate && rubble.levitate(pos.x, pos.z)
@@ -120,10 +121,9 @@ export function createMovement({
       pebbles(50)
     }
     if (move !== 'fondue' || result === 'stuffed') return
-    const last = blows.at(-1)?.t ?? hitTime
     show.cue('f' + side, 0, () => sound.play('charge', seconds(hitTime)))
     if (show.t < hitTime) pebbles(70)
-    show.cue('b' + side, hitTime - 0.03, () => sound.play('beam', seconds(last + 0.1 - hitTime)))
+    show.cue('b' + side, hitTime - 0.03, () => sound.play('beam', seconds(beamEnds(fighter) - hitTime)))
   }
 
   /** Dust behind a dash, a streak behind a flying body, skidding heels. */

@@ -1,4 +1,4 @@
-import { sec } from '../fight/score.js'
+import { floorTime, sec } from '../fight/score.js'
 import { TAU, V3, random } from '../lib/math.js'
 import { THROW_TIME, calm } from '../lib/ring.js'
 import { isBeaten } from './travel.js'
@@ -26,7 +26,7 @@ export function createFalls({ show, feel, sound, stage, flashes, sparkles }) {
 
   function timeToFloor({ launch, move }) {
     if (launch) return THROW_TIME
-    return sec({ fondue: 0.3, sweep: 0.16 }[move] ?? 0.38)
+    return sec(floorTime(move))
   }
 
   function getsUp(fighter) {

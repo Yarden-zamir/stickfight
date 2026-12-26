@@ -40,6 +40,9 @@ export function createLabels({ stageEl, stage, show, fighters }) {
     }
   }
 
+  /** How far left and right a label of this width may go. */
+  const sides = w => [w / 2 + 4, Math.max(w / 2 + 4, stageEl.clientWidth - w / 2 - 4)]
+
   const put = ({ el, x, y }) => (el.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`)
 
   /** The names of the moves, at the feet. They stay beside the small boards and never lie on each other. */
@@ -85,6 +88,10 @@ export function createLabels({ stageEl, stage, show, fighters }) {
     write(el, taunt.text)
     const { pos, face } = fighters[side]
     const label = place(el, V3(pos.x + face * 1.6, 3.5, 0))
+    // Beside the face, not on it.
+    const cheek = (screenPoint.set(pos.x + face * 0.8, 2.7, 0).project(camera).x * 0.5 + 0.5) * stageEl.clientWidth
+    const ahead = cheek + (face * label.w) / 2
+    label.x = clamp(face > 0 ? Math.max(label.x, ahead) : Math.min(label.x, ahead), ...sides(label.w))
     for (const name of boxesIn(stageEl, '#msg > *')) {
       if (!overlap(label, name)) continue
       const beside = name.x + (name.w + label.w) / 2 + GAP * 2
