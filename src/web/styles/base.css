@@ -93,6 +93,28 @@ button.go:hover {
   outline: 3px solid #5b8cff;
   outline-offset: 2px;
 }
+#offline,
+#broken {
+  margin-bottom: 14px;
+}
+/* The blue of the focus is too pale on paper */
+.box :focus-visible {
+  outline-color: #1d4fd8;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+/* The icons arrive with the script. Their place is kept, so nothing moves. */
+[data-ic]:is(.btn, .hero button)::before {
+  content: '';
+  display: inline-block;
+  width: 1.1em;
+  margin-right: 7px;
+}
 h2 {
   font-size: 20px;
   font-weight: 900;
@@ -145,8 +167,9 @@ button,
     font-size: 19px;
     white-space: nowrap;
   }
-  nav .btn .ic {
-    display: none;
+  nav .btn .ic,
+  nav .btn::before {
+    display: none !important;
   }
   header .btn {
     font-size: 14px;

@@ -3,10 +3,21 @@
   display: grid;
   gap: 20px;
 }
+/* Stays in view and moves nothing when the answer comes */
 #resume {
-  padding: 12px 16px;
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  justify-self: center;
+  padding: 12px 20px;
   background: var(--cheese);
+  border-color: var(--ink);
+  outline: 3px solid var(--cheese);
   font-size: 18px;
+  text-align: center;
+}
+#resume:focus-visible {
+  outline-color: #fff;
 }
 .hero {
   color: #fff;
@@ -17,7 +28,7 @@
   display: grid;
   justify-items: start;
   background:
-    linear-gradient(90deg, #15101fe6, #15101f80 42%, #15101f00 65%),
+    linear-gradient(90deg, #15101ff2, #15101fc4 42%, #15101f00 72%),
     url(/hero.jpg) 60% 30% / cover #2a1838;
 }
 .hero h1 {
@@ -32,9 +43,17 @@
   -webkit-text-stroke: 0.16em var(--ink);
 }
 
-/* Who follows an invitation wants to go in, not to read the front page */
-.invited .hero {
-  display: none;
+.first {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.first button {
+  padding: 11px 20px;
+  font-size: 18px;
+}
+.first b {
+  font-weight: 900;
 }
 .hero p {
   max-width: 50ch;
@@ -83,15 +102,12 @@
 }
 
 /* Your fighter */
-.me {
-  display: grid;
-  grid-template-columns: auto auto minmax(180px, 1fr) auto;
-  align-items: end;
-  gap: 8px 22px;
+.two > .me {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 14px;
 }
-.me h2 {
-  margin: 0;
-  align-self: center;
+.me > :is(h2, p, fieldset, div) {
+  grid-column: 1 / 3;
 }
 #me {
   width: 62px;
@@ -127,6 +143,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 7px;
+  min-height: 44px;
 }
 #sw button,
 #own {
@@ -159,7 +176,6 @@
   opacity: 0;
 }
 
-/* Two equal ways to play */
 .two > .box {
   display: grid;
   align-content: start;
@@ -187,17 +203,36 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.ways0 button:disabled,
-#demo:disabled {
-  opacity: 0.6;
+#lobby button:disabled {
   cursor: default;
 }
-#oops {
+#lobby button[aria-busy] {
+  opacity: 0.6;
+  cursor: progress;
+}
+.oops {
   font-weight: 800;
   color: #b3180f;
 }
-#oops:empty {
+.oops:empty {
   display: none;
+}
+/* Send an agent */
+.agent {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+}
+.agent > div {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+}
+.agent h2 {
+  margin: 0;
+}
+.agent details {
+  grid-column: 1 / -1;
 }
 #copy {
   width: 100%;
@@ -243,7 +278,30 @@ pre {
 .row0 b {
   overflow-wrap: anywhere;
 }
+.who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.who .dot {
+  margin: 0 3px;
+}
+/* The winner wears a crown in place of the dot */
+.won {
+  flex: none;
+  position: relative;
+  line-height: 1;
+}
+.won .ic {
+  width: 18px;
+  height: 18px;
+  overflow: visible;
+  stroke: var(--ink);
+  stroke-width: 5;
+  paint-order: stroke;
+}
 .row0 > :nth-child(3) {
+  justify-content: flex-end;
   text-align: right;
 }
 
@@ -251,12 +309,6 @@ pre {
 .row0 .tag:last-child {
   grid-column: 1 / 4;
   justify-self: center;
-}
-.row0 .dot {
-  vertical-align: -1px;
-}
-.row0 b + span + b .dot {
-  margin: 0 0 0 6px;
 }
 .tag {
   font-size: 14px;
@@ -271,9 +323,6 @@ pre {
 }
 .tag.live {
   background: #ff4d6d;
-}
-.tag.waiting {
-  background: var(--cheese);
 }
 #lobby table {
   width: 100%;
@@ -298,24 +347,13 @@ pre {
 #more {
   margin-top: 10px;
 }
-@media (max-width: 980px) {
-  .me {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 10px 14px;
-  }
-  .me h2 {
-    grid-column: 1 / 3;
-  }
-  #hue {
-    grid-column: 1 / 3;
-  }
-}
 @media (max-width: 800px) {
   #lobby {
     gap: 14px;
   }
   .two,
-  .cols {
+  .cols,
+  .agent {
     grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
@@ -323,8 +361,23 @@ pre {
     min-height: 0;
     padding: 16px;
   }
+  .who {
+    gap: 5px;
+  }
+  .who .dot {
+    margin: 0 1px;
+  }
+  .won .ic {
+    width: 14px;
+    height: 14px;
+  }
   .hero h1 {
     font-size: 38px;
+  }
+  .hero {
+    background:
+      linear-gradient(#15101f66, #15101fd9 45%),
+      url(/hero.jpg) 60% 30% / cover #2a1838;
   }
   .hero p {
     line-height: 1.4;
@@ -358,10 +411,29 @@ pre {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-  margin-bottom: 12px;
+  min-height: 44px;
   font-weight: 700;
 }
 #turn .menu > button {
   min-width: 190px;
   box-shadow: none;
+}
+
+@media (max-width: 800px) and (pointer: coarse) {
+  #sw {
+    min-height: 98px; /* two rows */
+  }
+}
+/* A phone held sideways: the first button is in the first picture */
+@media (max-height: 500px) {
+  .hero {
+    min-height: 0;
+    padding: 14px 18px;
+  }
+  .hero h1 {
+    font-size: 34px;
+  }
+  .hero h1 br {
+    display: none;
+  }
 }

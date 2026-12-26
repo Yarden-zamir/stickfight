@@ -103,8 +103,38 @@ export const turnTime = {
   online: () => (turnTime.read() || MOST) * 60,
 }
 
+const LEFT = 'left' // the script of the version that `begin` has left for a new one
+const ownScript = () => document.querySelector('script[src*="/main-"]')?.getAttribute('src')
+
+/** A tab can stay open across a release. Its rules may be old then, and nobody new could join a fight it opens. */
+export async function isOutdated() {
+  const own = ownScript()
+  if (!own) return false
+  try {
+    const answer = await fetch('/', { cache: 'no-store', signal: AbortSignal.timeout(3000) })
+    const page = answer.ok ? await answer.text() : ''
+    return page.includes('src="/assets/main-') && !page.includes(own)
+  } catch {
+    return false
+  }
+}
+
+/** True once after `begin` had to load the new version instead of starting a fight. */
+export function wasUpdated() {
+  const left = mine.read(LEFT)
+  if (!left || left === ownScript()) return false
+  mine.drop(LEFT)
+  return true
+}
+
 /** Starts a fight and goes there. `room` is null for the bot, '' for a stranger, otherwise what a friend's link carries. */
 export async function begin(room) {
+  // Only once for each version: if the new one does not arrive, an old one is better than none.
+  if (room !== null && mine.read(LEFT) !== ownScript() && (await isOutdated())) {
+    mine.write(LEFT, ownScript())
+    location.href = room ? roomLink(room) : '/'
+    return
+  }
   const { name, color } = fighter()
   const id =
     room === null
