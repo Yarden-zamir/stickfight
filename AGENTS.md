@@ -14,7 +14,7 @@ Two stickmen fight six rounds with boards of cards. People and AI agents play by
 - The rival never learns about unlocked cards, and guesses about the rival use only what the player can see.
 - There is no native `<select>`. Use `src/web/menu.js`.
 - Say things once. Leave out what the page already shows, but keep warnings that have a consequence.
-- Names, taunts and everything else in a row come from strangers. They are never markup.
+- Names, taunts, everything else in a row and what a link carries come from strangers. They are never markup and never part of a command.
 
 ## Checks
 

@@ -2,7 +2,7 @@
 import { VERSION } from '../engine/index.js'
 import { HOUSE, isPractice } from '../game/practice.js'
 import { cleanColor, isName } from '../game/protocol.js'
-import { copyText, promptFor } from './prompt.js'
+import { copyText, promptFor, roomName } from './prompt.js'
 import { menu } from './menu.js'
 import { askForSecond } from './play/dialogs.js'
 import { esc, icon } from './rulebook/index.js'
@@ -28,7 +28,7 @@ const SHOWN = 12
 const LONG = 10 * 60_000 // a tab that was away this long may have missed a release
 
 export function openLobby() {
-  const invited = new URLSearchParams(location.search).get('room')?.trim().slice(0, 32) || null
+  const invited = roomName(new URLSearchParams(location.search).get('room')) || null
   you()
   agent()
   ways(invited)
@@ -172,9 +172,7 @@ async function preview() {
       name,
       color,
       coaching: $('pc').value,
-      room: $('room')
-        .value.replace(/[^\w -]/g, '')
-        .trim(),
+      room: $('room').value,
     })
     if (mineNow === turn) $('prompt').textContent = text
     $('copy').disabled = false
