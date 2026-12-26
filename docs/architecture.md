@@ -24,6 +24,7 @@ Data keeps the names it always had in JSON (`jump_kick`, `opponent_hp`); functio
 - `runRound(cardsA, cardsB, round, { explain = false } = {})`: `{ round, beats, winner: 'a' | 'b' | null, ko, hp: [a, b], dealt: [a, b], beyond? }`
 - `simulate(mine, theirs, round)`: `{ result: 'won' | 'lost' | 'draw', ko, your_hp, opponent_hp, beats }`
 - `improvise(cards, round, random)`: random legal cards for that round; `random` is a function like `Math.random`
+- `devise(cards, round, random)`: a legal hand with a purpose, as the house bot lays it: a gate whose answers fit its question, and every card within reach of the spark. `node tests/engine/balance.mjs` measures the cards, `node tests/game/house.mjs 80` the bot
 - `parseCondition(text)`, `holds(condition, view)`: the only parser and evaluator of gate conditions. A condition is `{ either, fields }`, and holds if all tests of one part of `either` hold
 - `isGate(card)`, `exits(card)`: its pipes as `[way, side]`, with the ways 0, 1, 2 and `'else'`, or `'out'` and `'miss'`. `neighbours(cell)`: `{ up, down, left, right }`, each a cell or null
 - `withCells(beat, boardA, boardB)`: a beat that names cells instead of card numbers
