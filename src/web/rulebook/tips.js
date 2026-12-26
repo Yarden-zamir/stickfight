@@ -244,6 +244,8 @@ export function tips(root, explain) {
       if (!e.target.closest?.('.tip')) cut(0)
       return
     }
+    const inner = e.target.closest('button:not(.tl), a')
+    if (inner && inner !== el && el.contains(inner)) return cut(0) // a button in something explained is still a button
     if (el.matches('button:not(.tl),a,input,textarea,select') || (isPressed(el) && !el.matches('.tl'))) return cut(0)
     show(el)
     pinned = true
