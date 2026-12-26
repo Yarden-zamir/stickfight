@@ -67,7 +67,12 @@ export function createSession({ dir, as, site, command, beats = false, fetch: re
     const seat = await sideOf(id).seat(id)
     const seen = view(match, seat, { site, beats, now: isPractice(id) ? Date.now() : ledger.now() })
     await own.set('shown', match.status)
-    await own.set('boards', { round: match.round, your_board: seen.your_board, opponent_board: seen.opponent_board })
+    await own.set('boards', {
+      round: match.round,
+      rules: match.rules,
+      your_board: seen.your_board,
+      opponent_board: seen.opponent_board,
+    })
     const { match: name, watch, ...rest } = seen
     return { match: name, ...(watch && { watch }), next: advice(id, match, seat), ...(note && { note }), ...rest }
   }

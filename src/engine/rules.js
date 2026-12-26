@@ -2,10 +2,10 @@ import * as C from './constants.js'
 import { FIELDS, OPERATORS } from './conditions.js'
 
 /** All rules as one JSON object, for agents and for explaining old matches. */
-export function rules() {
+export function rules(version = C.VERSION) {
   return {
     goal: `Win the Big Cheese: hold more cheese wedges than your opponent after ${C.ROUNDS} rounds.`,
-    version: C.VERSION,
+    version,
     rounds: C.ROUNDS,
     beats_per_round: C.BEATS,
     half: C.HALF,
@@ -39,7 +39,7 @@ export function rules() {
       overtime_beats: C.OVERTIME,
       overtime_damage: C.OVERHEAT,
     },
-    moves: C.MOVES,
+    moves: C.movesOf(version),
     fields: FIELDS,
     operators: OPERATORS,
     cards: C.CARDS,

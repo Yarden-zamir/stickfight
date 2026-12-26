@@ -58,6 +58,12 @@ test('simulate names every idea and every reply, the safest idea first', () => {
   assert.deepEqual(names({ cards: { 1: [], 2: [jab] } }), ['2', '1'], 'also when the names are numbers')
 })
 
+test('simulate fights by the rules that the match began with', () => {
+  const input = { cards: [{ at: 'A2', move: 'fondue', out: 'right' }], beats: true }
+  const first = rules => trial(input, { round: 1, rules, your_board: [], opponent_board: [] }).beats[0].you
+  assert.deepEqual([first(4).dmg, first(6).dmg, first(undefined).dmg], [40, 24, 24])
+})
+
 test('simulate says which idea is wrong', () => {
   assert.throws(() => trial({ cards: { good: [jab], bad: [{ ...jab, at: 'Z1' }] } }), /^BadCard: bad: card 1: bad cell/)
   assert.throws(() => trial({ cards: jab }), /^BadCard: at: cards must be a list/)

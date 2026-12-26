@@ -13,6 +13,7 @@ import { askForGate } from './gate-sheet.js'
 import {
   buttons,
   ending,
+  explainBy,
   explainLaid,
   gateCard,
   hand,
@@ -107,6 +108,7 @@ export function createBuilder({
   /* ---------- the match changes ---------- */
 
   function update(next) {
+    if (next.rules !== match?.rules) explainBy(next.rules)
     match = next
     const { round } = match
     const news = [match.status, round, match.phase, match[me].ready, match[foe]?.ready, match[foe]?.name].join()

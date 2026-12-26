@@ -1,6 +1,6 @@
 // Plain words for moves, cells and directions. Everything a player reads in the deck builder comes from here or from
 // the rules, never from the names in the JSON.
-import { MOVES, NIBBLE, neighbours, rules } from '../../engine/index.js'
+import { MOVES, NIBBLE, VERSION, movesOf, neighbours, rules } from '../../engine/index.js'
 import { ARROW } from '../board.js'
 import { KIND, short, title } from '../rulebook/index.js'
 
@@ -18,9 +18,13 @@ export const HAND = [
 
 export const count = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
+let moves = movesOf(VERSION)
+/** From now on the words are about the moves of these rules. A match keeps those it began with. */
+export const speakOf = (version = VERSION) => void (moves = movesOf(version) ?? moves)
+
 /** What a card is worth, in two or three words. */
 export function worth(move) {
-  const { dmg, uses } = MOVES[move]
+  const { dmg, uses } = moves[move]
   if (dmg) return `${dmg} damage`
   if (move === 'charge') return `+${RULES.power.charge} power`
   if (move === 'nibble') return `+${NIBBLE} health`
@@ -47,13 +51,13 @@ export const named = text => String(text).replace(MOVE_WORD, move => title(move)
 
 /** Everything about a move in one or two sentences. */
 export function about(move) {
-  const { dmg, range, speed, uses } = MOVES[move]
+  const { dmg, range, speed, uses } = moves[move]
   const facts = []
   if (dmg) facts.push(`${dmg} damage`)
   if (range) facts.push(range > 11 ? 'reaches everywhere' : `reaches ${count(range, 'tile')}`)
   if (speed !== undefined) facts.push(`speed ${speed} of 5`)
   if (uses) facts.push(uses === 1 ? 'once a round' : `${uses} times a round`)
-  return { facts: facts.join(', '), text: named(MOVES[move].text) }
+  return { facts: facts.join(', '), text: named(moves[move].text) }
 }
 
 /** The cell that a direction leads to, or null when it leaves the board. */

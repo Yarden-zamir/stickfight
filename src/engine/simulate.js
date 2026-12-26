@@ -3,12 +3,15 @@ import { cleanBoard } from './board.js'
 import { BadCard } from './errors.js'
 import { runRound } from './fight.js'
 
-/** Fights any two boards, seen from the side of `mine`. The beats name cells instead of card numbers. */
-export function simulate(mine, theirs, round = 1) {
+/**
+ * Fights any two boards, seen from the side of `mine`. The beats name cells instead of card numbers. `version` is that of
+ * the rules of the match, by default today's.
+ */
+export function simulate(mine, theirs, round = 1, { version } = {}) {
   const you = cleanBoard(mine)
   const opponent = cleanBoard(theirs)
   if (!Number.isInteger(round) || round < 1 || round > ROUNDS) throw new BadCard(`round must be 1 to ${ROUNDS}`)
-  const { winner, ko, hp, beyond, beats } = runRound(you, opponent, round)
+  const { winner, ko, hp, beyond, beats } = runRound(you, opponent, round, { version })
   return {
     result: winner === null ? 'draw' : winner === 'a' ? 'won' : 'lost',
     ko,

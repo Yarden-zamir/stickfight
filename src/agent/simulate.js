@@ -22,8 +22,9 @@ export function trial(input, match) {
     'reply',
     round,
   )
-  if (ideas.many || replies.many) return { round, ...compare(ideas.boards, replies.boards, round) }
-  const { beats, ko, ...result } = simulate(ideas.boards[0][1], replies.boards[0][1], round)
+  const fight = (mine, theirs) => simulate(mine, theirs, round, { version: match?.rules })
+  if (ideas.many || replies.many) return { round, ...compare(ideas.boards, replies.boards, fight) }
+  const { beats, ko, ...result } = fight(ideas.boards[0][1], replies.boards[0][1])
   return {
     round,
     ...result,
@@ -61,9 +62,9 @@ const cell = fight =>
   `${fight.result} ${margin(fight) > 0 ? '+' : ''}${margin(fight)}${{ both: ' double KO', you: ' KO', opponent: ' KO' }[fallen(fight)] ?? ''}`
 
 /** Every idea against every reply, the safest idea first: most wins, then the best of the worst margins. */
-function compare(ideas, replies, round) {
+function compare(ideas, replies, fight) {
   const rows = ideas.map(([name, mine]) => {
-    const fights = replies.map(([reply, theirs]) => ({ reply, ...simulate(mine, theirs, round) }))
+    const fights = replies.map(([reply, theirs]) => ({ reply, ...fight(mine, theirs) }))
     const wins = fights.filter(fight => fight.result === 'won').length
     const worst = fights.reduce((least, fight) => (margin(fight) < margin(least) ? fight : least))
     return { name, fights, wins, worst }

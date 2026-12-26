@@ -5,10 +5,10 @@ import { persist } from '../../src/web/play/delivery.js'
 import { createDraft } from '../../src/web/play/draft.js'
 import { analyse, notes } from '../../src/web/play/insight.js'
 import { COMPARE, FIELDS, PRESETS, nameOf, read, say, start, write } from '../../src/web/play/question.js'
-import { explainLaid } from '../../src/web/play/panel.js'
+import { explainBy, explainLaid, laidFace } from '../../src/web/play/panel.js'
 import * as readout from '../../src/web/play/readout.js'
 import { simulated, verdict } from '../../src/web/play/verdict.js'
-import { RULES } from '../../src/web/play/words.js'
+import { RULES, about } from '../../src/web/play/words.js'
 
 const row = (...moves) => moves.map((move, i) => ({ at: 'ABCD'[i] + 2, move, out: 'right' }))
 const gateWith = text => [{ at: 'A2', if: [{ test: text, go: 'right' }], else: 'down' }]
@@ -59,6 +59,16 @@ test('a rule card says what a card does, where it leads, and whether it is locke
   assert.match(about(old).html, /to B2, Gate.*Locked since round 1/s)
   assert.match(about(gate).html, /<u>Y<.*<u>N<.*You can move, change or take it back/s)
   assert.doesNotMatch(about(old, false).html, /Locked|New\./)
+})
+
+test('a card says what it does under the rules that the match began with', t => {
+  t.after(() => explainBy())
+  explainBy(4)
+  assert.match(about('fondue').facts, /^40 damage, reaches 2 tiles/)
+  assert.match(laidFace({ at: 'A2', move: 'fondue', out: 'right' }), /<b>40<\/b>/)
+  explainBy()
+  assert.match(about('fondue').facts, /^24 damage, reaches everywhere/)
+  assert.match(laidFace({ at: 'A2', move: 'fondue', out: 'right' }), /<b>24<\/b>/)
 })
 
 test('undo takes back every kind of change, one at a time', () => {

@@ -1,16 +1,23 @@
 // The panel beside the board: the hand, a card on the board, a gate, and what to do before and after the lock.
 // Everything here only returns HTML. What a button does is in builder.js, found by its data attributes.
-import { MAX_NAME_LENGTH, MOVES, exits, isGate } from '../../engine/index.js'
+import { MAX_NAME_LENGTH, MOVES, VERSION, exits, isGate, movesOf, rules } from '../../engine/index.js'
 import { menu } from '../menu.js'
 import { art } from '../rulebook/art.js'
 import { createRulebook, esc, gateFace, icon, moveFace, tagOf } from '../rulebook/index.js'
 import { MAX_QUESTIONS } from './draft.js'
 import { nameOf, say, sentence, shortOf } from './question.js'
 import { LEVELS } from './sparring.js'
-import { ARROW, DIRECTIONS, HAND, KIND, RULES, about, beside, count, short, title, worth } from './words.js'
+import { ARROW, DIRECTIONS, HAND, KIND, RULES, about, beside, count, short, speakOf, title, worth } from './words.js'
 
 /** The rule cards of the builder call the players like the sheet with the questions does. */
 export const rulebook = createRulebook({ names: () => ['me', 'the rival'] })
+
+/** Cards say what they do under the rules that the match began with. */
+export function explainBy(version = VERSION) {
+  if (!movesOf(version)) return
+  rulebook.use(rules(version))
+  speakOf(version)
+}
 
 export const cardName = card => (isGate(card) ? 'Gate' : title(card.move))
 
