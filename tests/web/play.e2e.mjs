@@ -824,6 +824,9 @@ const stories = {
     await who.page.goto(`${base}/m/0123456789abcdef`)
     await who.page.waitForSelector('#nofight', { visible: true, timeout: 15_000 })
     assert.equal(await who.page.$eval('#arena', arena => arena.offsetParent), null)
+    await who.page.goto(`${base}/m/local-0123456789abcdef`)
+    await who.page.waitForSelector('#nofight', { visible: true })
+    assert.match(await who.text('#nowhy'), /only on the device where it was fought/)
     // The real site answers every address without a file with the page. The one for tests does not.
     const html = await (await fetch(base)).text()
     await who.page.setRequestInterception(true)
@@ -835,6 +838,86 @@ const stories = {
     await who.page.goto(`${base}/nothing/here`)
     await who.page.waitForSelector('#lobby', { visible: true })
     assert.equal(await who.page.evaluate(() => location.pathname), '/')
+    return { errors: [] }
+  },
+
+  async 'who only watches can take part, and the link of a waiting fight says what to do'() {
+    const [anna, ben] = await Promise.all([visitor('host', DESK), visitor('watcher', PHONE)])
+    await ben.page.goto(`${base}/m/demobrie`)
+    await ben.page.waitForSelector('.strip [data-link]', { visible: true })
+    await check(ben, 'watching a demo', true)
+    await ben.page.evaluate(() => document.querySelector('#jump [data-i="end"]').click())
+    await ben.page.waitForFunction(() => document.querySelector('.strip').getBoundingClientRect().bottom <= innerHeight)
+    await ben.shot('finale')
+    await anna.lobby()
+    await anna.go('#friend')
+    await anna.alone()
+    assert.equal(await anna.page.title(), 'Waiting for a rival | The Big Cheese')
+    await ben.page.goto(anna.page.url())
+    await ben.page.waitForFunction(() => /waits for a friend/.test(document.querySelector('.strip')?.textContent))
+    await check(ben, 'the address of a private fight', true)
+    await ben.shot('private')
+    await ben.go('.strip [data-bot]')
+    await ben.round(1)
+    assert.match(await ben.page.title(), /^Your turn: /)
+    assert.deepEqual(anna.errors, [])
+    return ben
+  },
+
+  async 'a player who opens a fight without a connection is still a player'() {
+    const who = await visitor('dark', PHONE)
+    await who.lobby()
+    await who.go('#friend')
+    await who.alone()
+    await who.page.setRequestInterception(true)
+    let down = true
+    who.page.on('request', request =>
+      down && request.url().includes('/_kitshn/') ? request.abort() : request.continue(),
+    )
+    await who.page.reload()
+    await who.page.waitForSelector('#offline', { visible: true, timeout: patience(8) })
+    await who.shot('offline')
+    down = false
+    await who.alone()
+    assert.equal(await who.page.$eval('#offline', box => box.hidden), true)
+    return { errors: [] }
+  },
+
+  async 'an old tab loads the new version before it opens a fight'() {
+    const who = await visitor('old-tab', DESK)
+    // The page of an old release names another script than the one that the site serves now.
+    const old = (await (await fetch(base)).text()).replace(/(main-\w+\.js)/, '$1?old')
+    let first = true
+    await who.page.setRequestInterception(true)
+    who.page.on('request', request => {
+      const { pathname } = new URL(request.url())
+      if (!first || pathname !== '/') return request.continue()
+      first = false
+      request.respond({ contentType: 'text/html', body: old })
+    })
+    await who.lobby()
+    await who.go('#friend')
+    await who.page.waitForFunction(() => /out of date/.test(document.querySelector('#oops').textContent))
+    assert.match(new URL(who.page.url()).search, /^\?room=cheese-/)
+    assert.equal(await who.text('#friend'), 'Join your friend')
+    await who.go('#friend')
+    await who.alone()
+    return who
+  },
+
+  async 'a demo that does not load can be asked for again'() {
+    const who = await visitor('no-demo', PHONE)
+    await who.page.setRequestInterception(true)
+    let down = true
+    who.page.on('request', request =>
+      down && request.url().endsWith('/matches/index.json') ? request.abort() : request.continue(),
+    )
+    await who.lobby()
+    await who.press('#demo')
+    await who.page.waitForFunction(() => /did not load/.test(document.querySelector('#demo').textContent))
+    down = false
+    await who.go('#demo')
+    assert.match(who.page.url(), /\/m\/demo/)
     return { errors: [] }
   },
 

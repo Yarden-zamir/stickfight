@@ -26,7 +26,7 @@ export const askForTaunt = old =>
 /** Who plays second on this device. Resolves with `{ name, color }` or null. `colors` is `[[title, hex]]`. */
 export const askForSecond = ({ name, color }, colors, first) =>
   ask(
-    `<h2>Who is the second player?</h2><p>Nobody sees the other's new cards.</p><p><label>Name<input name="second" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(name)}"></label></p><fieldset class="colors"><legend>Color</legend>${colors
+    `<h2>Who is the second player?</h2><p>You pass the device to each other. New cards stay hidden until both are locked.</p><p><label>Name<input name="second" maxlength="24" autocomplete="off" spellcheck="false" value="${esc(name)}"></label></p><fieldset class="colors"><legend>Color</legend>${colors
       .filter(([, hex]) => hex !== first.color)
       .map(
         ([title, hex]) =>
@@ -47,6 +47,7 @@ export const askForSecond = ({ name, color }, colors, first) =>
         )
       }
       input.oninput()
+      input.onfocus = () => input.select() // a new name replaces the suggestion
     },
   )
 

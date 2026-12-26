@@ -6,9 +6,26 @@
     <meta name="theme-color" content="#15101f" />
     <meta
       name="description"
-      content="A stickman fight you play with cards. Build a board against a friend, a stranger, an agent or the bot. Six rounds, one cheese."
+      content="A stickman fight you play with cards, in the browser. Fight the bot, a friend, a stranger or an agent. Six rounds, one cheese."
     />
-    <title>The Big Cheese</title>
+    <title>The Big Cheese: a stickman fight you play with cards</title>
+    <!-- How a link looks in a chat. Every address answers with this page, so the words fit the site, an invitation and
+         a fight. There is no og:url on purpose: it would turn a link to a fight into one to the lobby. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="The Big Cheese" />
+    <meta property="og:title" content="A stickman fight you play with cards" />
+    <meta
+      property="og:description"
+      content="Six rounds, one cheese. Open the link and you are in the ring, with nothing to install or sign up for."
+    />
+    <meta property="og:image" content="https://stickfight.yarden-zamir.com/hero.jpg" />
+    <meta property="og:image:width" content="1440" />
+    <meta property="og:image:height" content="790" />
+    <meta
+      property="og:image:alt"
+      content="Two cartoon stickmen in mid-air, one kicking over the other, before a crowd of mice"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='85' font-size='85'>🧀</text></svg>"
@@ -21,6 +38,7 @@
     <link rel="stylesheet" href="/styles/play.css" />
     <link rel="stylesheet" href="/styles/play-phone.css" />
     <link rel="stylesheet" href="/styles/question.css" />
+    <link rel="modulepreload" href="/lobby.js" />
     <script type="module" src="/main.js"></script>
   </head>
   <body class="dark">
@@ -37,76 +55,91 @@
         <b>This page did not load completely.</b> <a href="">Reload it</a> to try again.
       </p>
 
+      <noscript><p class="box">The Big Cheese needs JavaScript.</p></noscript>
+
+      <p id="offline" class="box" role="status" hidden>
+        <b>No answer yet.</b> This page goes on by itself as soon as there is a connection.
+      </p>
+
       <section id="nofight" class="box" hidden>
         <h1>There is no such fight</h1>
-        <p>The link may be incomplete, or nobody finished that fight.</p>
+        <p id="nowhy">The link may be incomplete, or nobody finished that fight.</p>
         <a class="btn" href="/">To the lobby</a>
       </section>
 
       <main id="lobby" hidden>
-        <a id="resume" class="btn" hidden></a>
         <section class="hero">
-          <h1>Six rounds.<br />One cheese.<br />Your move.</h1>
+          <h1>Six rounds. <br />One cheese. <br />Your move.</h1>
           <p>
-            Lay cards on your board and join them with pipes. A spark runs through them and your stickman does what it
-            finds. Both boards fight at once.
+            A stickman fight that you play with cards. Lay moves on your board, join them with pipes, and both boards
+            fight at once. It takes about ten minutes, and there is nothing to sign up for.
           </p>
-          <button id="demo" data-ic="play">Watch a demo fight</button>
-        </section>
-
-        <section class="box me" aria-labelledby="meh">
-          <h2 id="meh">Your fighter</h2>
-          <svg id="me" viewBox="0 0 60 64" aria-hidden="true">
-            <path d="M30 24v18M30 28l-13 5-2-11M30 28l14 2 6-9M30 42l-11 9-4 11M30 42l12 8 3 12" />
-            <path class="hd" d="M22 8l-5-5 7 2 0-5 5 4 5-4 0 5 7-2-4 6z" />
-            <circle cx="30" cy="15" r="9" />
-            <path class="bd" d="M21 12h18l9-3-8 7H21z" />
-          </svg>
-          <label class="nm0"
-            ><span>Name</span><input id="pn" maxlength="24" autocomplete="off" spellcheck="false"
-          /></label>
-          <fieldset id="hue">
-            <legend>Color</legend>
-            <div id="sw"></div>
-          </fieldset>
+          <p id="fightp" hidden>If your friend is not there yet, you wait for them.</p>
+          <div class="first">
+            <button id="bot" class="go" disabled><b>Fight the bot now</b></button>
+            <button id="demo" data-ic="play" disabled>Watch a demo fight</button>
+          </div>
         </section>
 
         <div class="two">
           <section class="box" aria-labelledby="fighth">
-            <h2 id="fighth">Fight yourself</h2>
-            <p id="fightp" hidden></p>
-            <div class="turn0"><span>Time per round</span><span id="turn"></span></div>
+            <h2 id="fighth">Fight a person</h2>
             <div class="ways0">
-              <button id="bot" class="go"><b>Fight the bot now</b><span>Starts at once</span></button>
-              <button id="couch"><b>Two players, one device</b><span>Cards stay hidden</span></button>
-              <button id="stranger"><b>Fight a stranger</b><span id="strangers">Looking who is here...</span></button>
-              <button id="friend"><b>Invite a friend</b><span>You get a link to send</span></button>
+              <button id="friend" disabled><b>Invite a friend</b><span>You get a link to send</span></button>
+              <button id="couch" disabled><b>Two players, one device</b><span>New cards stay hidden</span></button>
+              <button id="stranger" disabled>
+                <b>Fight a stranger</b><span id="strangers">Looking who is here...</span>
+              </button>
             </div>
-            <p id="oops" role="alert"></p>
+            <p id="oops" class="oops" role="alert"></p>
           </section>
-          <section class="box" aria-labelledby="sendh">
-            <h2 id="sendh">Send an agent</h2>
-            <p>Copy the prompt and give it to your agent.</p>
-            <label
-              ><span>Your coaching</span><small id="left"></small
-              ><textarea
-                id="pc"
-                rows="4"
-                maxlength="280"
-                placeholder="Circle away early, punish anyone who powers up, and save the fondue beam for round six."
-              ></textarea>
-            </label>
+          <section class="box me" aria-labelledby="meh">
+            <h2 id="meh">Your fighter</h2>
+            <svg id="me" viewBox="0 0 60 64" aria-hidden="true">
+              <path d="M30 24v18M30 28l-13 5-2-11M30 28l14 2 6-9M30 42l-11 9-4 11M30 42l12 8 3 12" />
+              <path class="hd" d="M22 8l-5-5 7 2 0-5 5 4 5-4 0 5 7-2-4 6z" />
+              <circle cx="30" cy="15" r="9" />
+              <path class="bd" d="M21 12h18l9-3-8 7H21z" />
+            </svg>
+            <label class="nm0"
+              ><span>Name</span
+              ><input id="pn" maxlength="24" autocomplete="off" spellcheck="false" aria-describedby="noname"
+            /></label>
+            <p id="noname" class="oops" role="alert"></p>
+            <fieldset id="hue">
+              <legend>Color</legend>
+              <div id="sw"></div>
+            </fieldset>
+            <div class="turn0"><span>Time per round</span><span id="turn"></span></div>
+          </section>
+        </div>
+
+        <section class="box agent" aria-labelledby="sendh">
+          <div>
+            <h2 id="sendh">Or send an agent</h2>
+            <p>Copy the prompt and give it to your AI agent. It fights for you.</p>
             <label
               ><span>Room name, to fight a friend's agent</span
               ><input id="room" maxlength="32" autocomplete="off" placeholder="Empty means anyone"
             /></label>
-            <button id="copy" class="go">Copy my prompt</button>
-            <details>
-              <summary>Read the prompt</summary>
-              <pre id="prompt" tabindex="0"></pre>
-            </details>
-          </section>
-        </div>
+          </div>
+          <div>
+            <label
+              ><span>Your coaching</span><small id="left"></small
+              ><textarea
+                id="pc"
+                rows="3"
+                maxlength="280"
+                placeholder="Circle away early, punish anyone who powers up, and save the fondue beam for round six."
+              ></textarea>
+            </label>
+            <button id="copy" class="go" disabled>Copy my prompt</button>
+          </div>
+          <details>
+            <summary>Read the prompt</summary>
+            <pre id="prompt" tabindex="0"></pre>
+          </details>
+        </section>
 
         <div class="cols">
           <section class="box" aria-labelledby="fightsh">
@@ -118,7 +151,26 @@
             <div id="champions"></div>
           </section>
         </div>
+        <a id="resume" class="btn" hidden></a>
       </main>
+      <script>
+        // Runs before the first picture, so that the front door is there at once and does not change while it loads.
+        if (!/^\/m\/[\w-]/.test(location.pathname)) {
+          const $ = id => document.getElementById(id)
+          $('lobby').hidden = false
+          if (new URLSearchParams(location.search).get('room')?.trim()) {
+            // An invitation has one answer, so it comes first and the bot steps back.
+            document.querySelector('.hero h1').innerHTML = 'You are <br />invited to <br />a fight.'
+            $('fightp').hidden = false
+            $('friend').innerHTML = '<b>Join your friend</b>'
+            $('friend').className = 'go'
+            $('bot').className = ''
+            $('fighth').textContent = 'Or fight somebody else'
+            $('couch').before($('bot'))
+            $('demo').before($('friend'))
+          }
+        }
+      </script>
 
       <main id="arena" hidden>
         <div id="player">

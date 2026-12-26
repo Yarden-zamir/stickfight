@@ -1,4 +1,5 @@
 // The front door: who you are, whom you fight, and what others are fighting.
+import { VERSION } from '../engine/index.js'
 import { HOUSE, isPractice } from '../game/practice.js'
 import { cleanColor, isName } from '../game/protocol.js'
 import { copyText, promptFor } from './prompt.js'
@@ -11,6 +12,7 @@ import {
   beginCouch,
   fighter,
   fights,
+  isOutdated,
   mine,
   newRoom,
   practice,
@@ -18,18 +20,34 @@ import {
   secondFighter,
   source,
   turnTime,
+  wasUpdated,
 } from './session.js'
 
 const $ = id => document.getElementById(id)
 const SHOWN = 12
+const LONG = 10 * 60_000 // a tab that was away this long may have missed a release
 
 export function openLobby() {
   const invited = new URLSearchParams(location.search).get('room')?.trim().slice(0, 32) || null
   you()
   agent()
   ways(invited)
+  $('demo').disabled = false
   $('demo').onclick = event => watchDemo(event.currentTarget)
   follow(invited)
+  if (wasUpdated()) say('This page was out of date and is new now. Start your fight again.')
+  keepFresh()
+}
+
+/** Who comes back to an old tab gets the new page, unless they are in the middle of something. */
+function keepFresh() {
+  let left = Date.now()
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return (left = Date.now())
+    if (Date.now() - left < LONG || !(await isOutdated())) return
+    if (!document.querySelector('dialog[open]') && !document.activeElement?.matches('input, textarea'))
+      location.reload()
+  })
 }
 
 /* ---------- your fighter ---------- */
@@ -39,7 +57,7 @@ function you() {
   name.value = fighter().name
   name.oninput = () => {
     if (isName(name.value.trim())) saveFighter({ name: name.value.trim() })
-    say(nameProblem())
+    $('noname').textContent = nameProblem()
     preview()
   }
   const own = Object.assign(document.createElement('input'), { type: 'color', id: 'own' })
@@ -90,20 +108,28 @@ function ways(invited) {
   turns()
   const buttons = [$('bot'), $('couch'), $('stranger'), $('friend')]
   const start = (button, go) => {
+    button.disabled = false
     button.onclick = async () => {
       const problem = nameProblem()
       if (problem) {
-        say(problem)
+        $('noname').textContent = problem
         return $('pn').focus()
       }
       say('')
       for (const each of buttons) each.disabled = true
+      button.setAttribute('aria-busy', 'true')
       try {
         await go()
       } catch (error) {
         console.error(error)
-        say(`That did not work: ${error.message}`)
+        say(
+          error.status || !/fetch|network|load failed|timed? ?out/i.test(error.message)
+            ? `That did not work: ${error.message}`
+            : 'No connection. Try again in a moment.',
+        )
+        $('oops').scrollIntoView({ block: 'nearest' })
       } finally {
+        button.removeAttribute('aria-busy')
         for (const each of buttons) each.disabled = false
       }
     }
@@ -115,16 +141,6 @@ function ways(invited) {
   })
   start($('stranger'), () => begin(''))
   start($('friend'), () => begin(invited || newRoom()))
-  if (!invited) return
-  // An invitation has one answer, so it comes first and everything else steps back.
-  document.body.classList.add('invited')
-  $('fighth').textContent = 'You are invited to a fight'
-  $('fightp').hidden = false
-  $('fightp').textContent = 'If your friend is not there yet, you wait for them.'
-  $('friend').innerHTML = '<b>Join your friend</b><span>Six rounds, about ten minutes</span>'
-  $('friend').classList.add('go')
-  $('bot').classList.remove('go')
-  $('friend').parentElement.prepend($('friend'))
 }
 
 /* ---------- send an agent ---------- */
@@ -172,34 +188,43 @@ async function preview() {
 
 let archive
 
-async function readArchive() {
-  const answer = await fetch('/matches/index.json')
-  if (!answer.ok) throw Error(`the archive answered ${answer.status}`)
-  return answer.json()
+/** The finished fights that the site serves. After a failure the next call asks again. */
+const readArchive = () =>
+  (archive ??= fetch('/matches/index.json')
+    .then(answer => {
+      if (!answer.ok) throw Error(`the archive answered ${answer.status}`)
+      return answer.json()
+    })
+    .catch(() => {
+      archive = undefined
+      return { matches: [], champions: [], demos: [], failed: true }
+    }))
+
+/** Changes the page only when there is news, so that the focus of a keyboard and the place of a reader stay. */
+function put(id, html) {
+  if ($(id).dataset.html === html) return
+  $(id).dataset.html = html
+  $(id).innerHTML = html
 }
 
-function follow(invited) {
+function follow() {
   let all = false
   let older = [] // pages that were asked for
   let end = false // nothing older is left in the ledger
   const draw = async () => {
-    archive ??= readArchive().catch(() => {
-      archive = undefined
-      return { matches: [], champions: [], demos: [], failed: true }
-    })
     const [old, recent, own] = await Promise.all([
-      archive,
+      readArchive(),
       source.recent().catch(() => null),
       practice.games().catch(() => []),
     ])
-    resume(recent || [])
-    if (!invited) strangers(recent)
+    resume(recent)
+    strangers(recent)
     const known = new Set(old.matches.map(match => match.match))
     const online = new Map([...(recent || []), ...older].map(match => [match.match, match]))
     const fresh = [...online.values()].filter(
       match =>
         !known.has(match.match) &&
-        (match.status !== 'waiting' || !match.private) &&
+        match.status !== 'waiting' && // the button for strangers says who waits
         match.reason !== 'nobody came' &&
         match.reason !== 'cancelled',
     )
@@ -211,12 +236,14 @@ function follow(invited) {
       (x, y) => y.created - x.created,
     )
     const more = list.length > SHOWN && !all ? `Show all ${list.length}` : online.size && !end ? 'Older fights' : ''
-    $('fights').innerHTML =
+    put(
+      'fights',
       list
         .slice(0, all ? list.length : SHOWN)
         .map(fightRow)
         .join('') + (more && `<button id="more">${more}</button>`) ||
-      `<p>${recent || !old.failed ? 'No fights yet. Yours can be the first.' : 'The fights did not load. This page tries again by itself.'}</p>`
+        `<p>${recent || !old.failed ? 'No fights yet. Yours can be the first.' : 'The fights did not load. This page tries again by itself.'}</p>`,
+    )
     if ($('more'))
       $('more').onclick = async event => {
         event.currentTarget.disabled = true
@@ -230,35 +257,45 @@ function follow(invited) {
         all = true
         draw()
       }
-    $('champions').innerHTML = old.champions.length
-      ? table(old.champions.slice(0, SHOWN))
-      : '<p>Nobody has won a Big Cheese yet.</p>'
+    put(
+      'champions',
+      old.champions.length
+        ? table(old.champions.slice(0, SHOWN))
+        : `<p>${old.failed ? 'The champions did not load.' : 'Nobody has won a Big Cheese yet.'}</p>`,
+    )
   }
   draw()
   setInterval(() => document.hidden || draw(), 10_000)
   document.addEventListener('visibilitychange', () => document.hidden || draw())
+  addEventListener('pageshow', event => event.persisted && draw()) // the way back from a fight
 }
 
 /** Colors come from strangers too, so only a real one gets into a style. */
-const dot = color => `<span class="dot" style="background:${/^#[0-9a-f]{6}$/i.test(color) ? color : '#fff'}"></span>`
+const safe = color => (/^#[0-9a-f]{6}$/i.test(color) ? color : '#fff')
+const dot = color => `<span class="dot" style="background:${safe(color)}"></span>`
+const crown = color =>
+  `<span class="won" style="color:${safe(color)}">${icon('crown')}<span class="unseen">Winner</span></span>`
 
 function fightRow(match) {
   const { a, b, status, here } = match
-  const state = status === 'live' ? `round ${Number(match.round)}` : status === 'waiting' ? 'waiting' : ''
-  return `<a class="row0" href="/m/${encodeURIComponent(match.match)}"><b>${dot(a.color)}<bdi>${esc(a.name)}</bdi></b><span class="tag">${Number(a.cheese) || 0} : ${Number(b?.cheese) || 0}</span><b>${b ? `<bdi>${esc(b.name)}</bdi>` + dot(b.color) : 'nobody yet'}</b>${state || here ? `<span class="tag ${status}">${[state, here && 'only on this device'].filter(Boolean).join(', ')}</span>` : ''}</a>`
+  const state = status === 'live' ? `live, round ${Number(match.round)}` : ''
+  const mark = seat => (match.winner === seat ? crown : dot)(match[seat].color)
+  return `<a class="row0" href="/m/${encodeURIComponent(match.match)}"><b class="who">${mark('a')}<bdi>${esc(a.name)}</bdi></b><span class="tag">${Number(a.cheese) || 0} : ${Number(b?.cheese) || 0}</span><b class="who">${b ? `<bdi>${esc(b.name)}</bdi>` + mark('b') : 'nobody'}</b>${state || here ? `<span class="tag ${status}">${[state, here && 'only on this device'].filter(Boolean).join(', ')}</span>` : ''}</a>`
 }
 
 const table = champions =>
   `<table><tr><th>Fighter</th><th>Big Cheeses</th><th>Fights</th><th>Wedges</th></tr>${champions
     .map(
       row =>
-        `<tr><td>${dot(row.color)}<b><bdi>${esc(row.name)}</bdi></b></td><td>${Number(row.big_cheeses)}</td><td>${Number(row.fights)}</td><td>${Number(row.wedges)}</td></tr>`,
+        `<tr><td><b class="who">${dot(row.color)}<bdi>${esc(row.name)}</bdi></b></td><td>${Number(row.big_cheeses)}</td><td>${Number(row.fights)}</td><td>${Number(row.wedges)}</td></tr>`,
     )
     .join('')}</table>`
 
 function strangers(recent) {
   const own = new Set(fights.list().map(fight => fight.id))
-  const waiting = recent?.findLast(match => match.status === 'waiting' && !match.private && !own.has(match.match))
+  const waiting = recent?.findLast(
+    match => match.status === 'waiting' && !match.private && match.rules === VERSION && !own.has(match.match),
+  )
   $('stranger').querySelector('b').textContent = waiting ? 'Join the one who waits' : 'Fight a stranger'
   $('strangers').textContent = waiting
     ? `${waiting.a.name} is in the ring and needs a rival`
@@ -270,6 +307,7 @@ function strangers(recent) {
 /** A closed tab is no reason to lose a fight. */
 async function resume(recent) {
   for (const { id } of fights.list()) {
+    if (!recent && !isPractice(id)) return // no answer is no news about it
     const match = isPractice(id) ? await practice.sync(id).catch(() => null) : recent.find(each => each.match === id)
     if (!match || match.status === 'done') continue
     const link = $('resume')
@@ -287,13 +325,14 @@ async function resume(recent) {
 /** Demos are real fights between designed boards. Everyone gets the ones they have not seen first. */
 async function watchDemo(button) {
   button.disabled = true
-  const { demos } = await archive
+  const { demos, failed } = await readArchive()
   const ids = demos.map(match => match.match)
   const seen = (mine.read('demos') || []).filter(id => ids.includes(id))
   const fresh = ids.filter(id => !seen.includes(id))
   const from = fresh.length ? fresh : ids.filter(id => id !== seen.at(-1) || ids.length === 1)
   if (!from.length) {
-    button.textContent = 'No demo right now'
+    button.textContent = failed ? 'The demo did not load. Try again' : 'No demo right now'
+    button.disabled = !failed
     return
   }
   const id = from[Math.floor(Math.random() * from.length)]
