@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cleanCards, improvise, runRound } from '../../src/engine/index.js'
+import { cleanCards, devise, exits, improvise, neighbours, runRound } from '../../src/engine/index.js'
 import { guess, levelFor, spar, sparText } from '../../src/web/play/sparring.js'
 import { createDraft } from '../../src/web/play/draft.js'
+import { seeded } from '../engine/helpers.js'
 import { createTrial } from '../../src/web/play/trial.js'
 
 const row = (...moves) =>
@@ -12,6 +13,7 @@ const row = (...moves) =>
   )
 const side = { name: 'Brie', cheese: 0 }
 const matchOf = (id, change) => ({ match: id, round: 1, pot: 0, boards: { a: [], b: [] }, a: side, b: side, ...change })
+const HANDS = 10
 const IDS = Array.from({ length: 12 }, (_, n) => `match-${n}`)
 
 /** The guesses do not depend on the board that is tried, and a hard one takes long to think of. */
@@ -43,6 +45,28 @@ test('a basic board does not win against a guess, although it beats an empty boa
     assert.ok(share(board, 'hard') < 0.55, 'hard')
     assert.ok(share(board, 'easy') > share(board, 'hard'), 'easy is easier')
   }
+})
+
+test('the levels are clearly apart, and what they lay has a purpose', () => {
+  const random = seeded(3)
+  const won = { easy: 0, normal: 0, hard: 0 }
+  for (let n = 0; n < 20; n++) {
+    const add = (board, round) => [...board, ...cleanCards(devise(board, round, random), round)]
+    const boards = { a: add(add([], 1), 2), b: add(add([], 1), 2) }
+    const tried = Array.from({ length: HANDS }, () => add(boards.a, 3))
+    const match = matchOf(`level-${n}`, { round: 3, boards })
+    for (const level of Object.keys(won)) {
+      const guesses = guess(match, 'a', level)
+      for (const mine of tried) won[level] += spar(match, 'a', mine, guesses).wins / HANDS
+      for (const board of guesses) {
+        const laid = new Set(board.map(card => card.at))
+        for (const card of board.filter(card => card.round === 3))
+          for (const [, way] of exits(card)) assert.ok(laid.has(neighbours(card.at)[way]), 'no pipe into nothing')
+      }
+    }
+  }
+  assert.ok(won.easy >= won.normal + 8, `easy ${won.easy.toFixed()}, normal ${won.normal.toFixed()} of 100`)
+  assert.ok(won.normal >= won.hard + 5, `normal ${won.normal.toFixed()}, hard ${won.hard.toFixed()} of 100`)
 })
 
 test('a designed board still wins', () => {

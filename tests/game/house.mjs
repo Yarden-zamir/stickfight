@@ -3,10 +3,11 @@
 import { fork } from 'node:child_process'
 import { resolve } from 'node:path'
 import { CARDS, cleanCards, exits, improvise, isGate, neighbours, runRound } from '../../src/engine/index.js'
-import { seeded } from '../engine/helpers.js'
+import { DESIGNS, RINGS, seeded } from '../engine/helpers.js'
 import { memoryStore } from '../site.js'
 
 const [, , count = 120, file = 'src/game/practice.js'] = process.argv
+const PROCESSES = 6
 const ROUTE = [...['A2', 'B2', 'B1', 'A1'], ...['C1', 'C2', 'C3', 'B3', 'A3', 'D1', 'D2', 'D3']]
 const ATTACKS = ['jab', 'kick', 'grab', 'uppercut', 'jump_kick', 'sweep', 'cheese_throw']
 
@@ -22,6 +23,8 @@ const thinker = (tries, guesses) => (mine, theirs, round, random) => {
   const hands = Array.from({ length: tries }, () => improvise(mine, round, random))
   return hands.map(hand => ({ hand, score: worth(hand) })).reduce((a, b) => (b.score > a.score ? b : a)).hand
 }
+
+const AGAIN = ' again' // all matches on one device, so the house may remember the ones before
 
 const PLAYERS = {
   nobody: () => [],
@@ -42,6 +45,15 @@ const PLAYERS = {
   'tries a few': thinker(6, 0),
   good: thinker(30, 4),
   'very good': thinker(120, 4),
+  ...Object.fromEntries(
+    Object.entries({ ...RINGS, ...DESIGNS }).flatMap(([name, plan]) => {
+      const lay = (mine, theirs, round) => plan[round - 1]
+      return [
+        [name, lay],
+        [name + AGAIN, lay],
+      ]
+    }),
+  ),
 }
 
 /** Cells that some way through the board reaches from START. */
@@ -87,8 +99,10 @@ async function play(kind, matches, seed, path) {
   const { createPractice } = await import(path)
   const random = seeded(seed)
   const total = { kind, matches, won: 0, drawn: 0, rounds: 0, roundsWon: 0, open: 0, slowest: 0, moves: {} }
+  let store = memoryStore()
   for (let n = 0; n < matches; n++) {
-    const practice = createPractice({ store: memoryStore(), random })
+    if (!kind.endsWith(AGAIN)) store = memoryStore()
+    const practice = createPractice({ store, random })
     const id = await practice.start({ name: 'Ann' })
     let match = await practice.sync(id)
     for (let round = 1; round <= 6; round++) {
@@ -129,7 +143,7 @@ function show(results) {
   )
   for (const { kind, matches, won, drawn, rounds, roundsWon, open, slowest } of results)
     console.log(
-      `${kind.padEnd(12)} matches ${percent(won + drawn / 2, matches).padStart(3)}  rounds ${percent(roundsWon, rounds).padStart(3)}  open in round 6 ${percent(open, matches).padStart(3)}  slowest turn ${slowest.toFixed(0)} ms`,
+      `${kind.padEnd(14)} matches ${percent(won + drawn / 2, matches).padStart(3)}  rounds ${percent(roundsWon, rounds).padStart(3)}  open in round 6 ${percent(open, matches).padStart(3)}  slowest turn ${slowest.toFixed(0)} ms`,
     )
   const all = results.reduce(add)
   console.log(
@@ -145,20 +159,27 @@ function show(results) {
   )
 }
 
+const measure = part =>
+  new Promise((done, failed) => {
+    const child = fork(new URL(import.meta.url))
+    child.on('message', result => (child.disconnect(), done(result)))
+    child.on('error', failed)
+    child.on('exit', code => code && failed(new Error(`a worker stopped with ${code}`)))
+    child.send(part)
+  })
+
 if (process.send) {
   process.on('message', async ({ kind, matches, seed, path }) => process.send(await play(kind, matches, seed, path)))
 } else {
   const path = resolve(file)
   const parts = Object.keys(PLAYERS).map(kind => ({ kind, matches: Number(count), seed: 7, path }))
-  const results = parts.map(
-    part =>
-      new Promise((done, failed) => {
-        const child = fork(new URL(import.meta.url))
-        child.on('message', result => (child.disconnect(), done(result)))
-        child.on('error', failed)
-        child.on('exit', code => code && failed(new Error(`a worker stopped with ${code}`)))
-        child.send(part)
-      }),
-  )
-  show(await Promise.all(results))
+  const results = []
+  const work = async () => {
+    while (results.length < parts.length) {
+      const place = results.push(null) - 1
+      results[place] = await measure(parts[place])
+    }
+  }
+  await Promise.all(Array.from({ length: PROCESSES }, work))
+  show(results)
 }
