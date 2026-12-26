@@ -4,6 +4,7 @@ import { isMatchId } from './protocol.js'
 import { isPractice } from './practice.js'
 import { createBell, follow, missing } from './watch.js'
 
+const TIMEOUT = 15_000
 const ARCHIVED = /^\w{1,40}$/
 
 export function openSource({ ledger, player, practice, origin = '', fetch = globalThis.fetch }) {
@@ -15,7 +16,7 @@ export function openSource({ ledger, player, practice, origin = '', fetch = glob
    */
   async function archived(id) {
     if (!ARCHIVED.test(id)) return null
-    const answer = await fetch(`${origin}/matches/${id}.json`)
+    const answer = await fetch(`${origin}/matches/${id}.json`, { signal: AbortSignal.timeout(TIMEOUT) })
     if (answer.status === 404) return null
     if (!answer.ok) throw new Error(`the archive answered ${answer.status}`)
     if (!(answer.headers.get('Content-Type') ?? '').includes('json')) return null

@@ -43,6 +43,17 @@ test('opens: the newest signed ones of the room, each match once', async () => {
   assert.deepEqual(await ids('', ({ match }) => match < id(5)), [id(4), id(3), id(2)], 'only what is wanted counts')
 })
 
+test('opens: a stranger cannot stop the search with a row that nobody can read', async () => {
+  const site = createSite()
+  const ann = await createIdentity()
+  const deep = JSON.parse('['.repeat(40) + ']'.repeat(40))
+  for (const match of [deep, null, 5, {}, 'x'])
+    site.append({ match, kind: 'open', at: site.time, key: ann.key, rules: 3, room: '', sig: 'x' })
+  const asked = []
+  await site.ledger().opens('', data => asked.push(data))
+  assert.deepEqual(asked, [])
+})
+
 test('match: later looks ask only for what is new', async () => {
   const site = createSite()
   const ledger = site.ledger()
@@ -79,6 +90,14 @@ test('waits after 429, gives up on a refusal', async () => {
   asked = 0
   await assert.rejects(site.ledger().post({}), { message: 'too large', status: 413 })
   assert.equal(asked, 1)
+})
+
+test('a site that asks for hours of patience is a refusal, not a reason to hang', async () => {
+  const site = createSite()
+  const pauses = []
+  site.before = async () => site.answer({ error: { message: 'come back later' } }, 429, { 'Retry-After': '86400' })
+  await assert.rejects(site.ledger(async ms => pauses.push(ms)).match(id(1)), { status: 429 })
+  assert.deepEqual(pauses, [])
 })
 
 test('recent: whole matches, newest first, whatever strangers write', async () => {
@@ -144,4 +163,14 @@ test('the clock narrows down, and starts again when somebody sets the local one'
   local = 90_000
   clock.learn(6000, 6000, 90_000, 90_000)
   assert.equal(clock.now(), 6000)
+})
+
+test('a local clock that is set back during a request does not make the site look later than it is', () => {
+  let local = 1_000_000
+  const clock = createClock(() => local)
+  clock.learn(5_000_000, 5_000_000, local, local)
+  const sent = local
+  local -= 600_000
+  clock.learn(5_000_100, 5_000_100, sent, local)
+  assert.deepEqual([clock.now(), clock.earliest(local)], [5_000_100, 5_000_100])
 })
