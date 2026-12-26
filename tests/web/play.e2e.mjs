@@ -116,10 +116,16 @@ async function visitor(name, view) {
   )
   // A hidden tab gets no frames, and pages of one browser take turns being hidden.
   await (await page.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true })
-  const press = async selector => {
+  /** The tap before may still be drawing the page anew. Then the button is another one now, and nothing was pressed. */
+  const press = async (selector, tries = 3) => {
     const element = await page.waitForSelector(selector, { visible: true, timeout: patience(8) })
-    await element.scrollIntoView()
-    await (view.hasTouch ? element.tap() : element.click())
+    try {
+      await element.scrollIntoView()
+      await (view.hasTouch ? element.tap() : element.click())
+    } catch (error) {
+      if (tries === 1 || !/detached/.test(error.message)) throw error
+      await press(selector, tries - 1)
+    }
   }
   const self = {
     page,
