@@ -178,7 +178,7 @@ export function createShots({ show, a, b, camera, goal, frameUp, fightLine, swin
       goal.look.copy(hero.pos).setY(hero.pos.y * 0.8 + 0.95)
       goal.place.copy(hero.to).addScaledVector(d, 1.9).addScaledVector(n, 5.2).setY(0.42)
       goal.place.x = clamp(goal.place.x, -10.6, 10.6)
-      frameUp([hero], 0.8, 0.78)
+      frameUp(hero.event.hp <= 0 && rival.event.hp <= 0 ? [hero, rival] : [hero], 0.8, 0.78)
       return 8
     },
     /** Along the beam. */

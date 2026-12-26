@@ -1,4 +1,4 @@
-import { sec } from './score.js'
+import { beamEnds, sec } from './score.js'
 import { FWD, chestAt, jointAt } from '../fighters/skeleton.js'
 import { additive } from '../lib/materials.js'
 import { TAU, V3, clamp, easeOut, hot, lerp, random } from '../lib/math.js'
@@ -120,12 +120,19 @@ export function createKi({ stage, fighters, show, sparkles, rubble, sound, props
   }
 
   function playBeam(fighter, rival, hands) {
-    const { event, blows } = fighter
-    const stuffed = event.result === 'stuffed'
+    const { t } = show
+    const stuffed = fighter.event.result === 'stuffed'
     const fires = stuffed ? 0.3 : fighter.hitTime
-    const over = (blows.at(-1)?.t ?? fires) + 0.1
-    if (show.t < fires) chargeBeam(fighter, hands, show.t / fires)
-    else if (show.t < over && !stuffed) fireBeam(fighter, rival, hands, (show.t - fires) / (over - fires))
+    const over = beamEnds(fighter)
+    if (t < fires) return chargeBeam(fighter, hands, t / fires)
+    if (t >= over || stuffed) return
+    const answer = fighter.pains.find(pain => pain.counter)
+    if (!answer) return fireBeam(fighter, hands, q => beamEnd(fighter, rival, hands, q), (t - fires) / (over - fires))
+    // Caught: it reaches the rival, who sends it back.
+    const turns = answer.t - sec(0.14)
+    const guard = jointAt(rival, 'h1').lerp(jointAt(rival, 'h2'), 0.5)
+    if (t < turns) fireBeam(fighter, hands, () => guard, ((t - fires) / (turns - fires)) * 0.6)
+    else fireBeam(fighter, guard, () => chestAt(fighter), (t - turns) / (over - turns))
   }
 
   function shine(point, intensity, near) {
@@ -161,24 +168,24 @@ export function createKi({ stage, fighters, show, sparkles, rubble, sound, props
     return hands.clone().setX(hands.x + face * TILE * 7)
   }
 
-  /** q runs from 0 to 1 while the beam is out. */
-  function fireBeam(fighter, rival, hands, q) {
+  /** The beam of a fighter, from a point to where it ends. q runs from 0 to 1 while it is out. */
+  function fireBeam(fighter, from, end, q) {
     const { beamU, beam, beamCore, beamOut, beamHead } = BEAM[fighter.side]
-    const way = beamEnd(fighter, rival, hands, q).sub(hands)
+    const way = end(q).clone().sub(from)
     const length = way.length() * easeOut(q * 9)
     const swell = Math.sin(clamp(q * 1.15 + 0.12) * Math.PI) ** 0.5
     const width = swell * 0.72 * (1 + Math.sin(show.clock * 55) * 0.07) * (1 + fighter.power * 0.05)
     storm = 1 - easeOut((q - 0.7) / 0.3)
     way.normalize()
     beam.visible = beamHead.visible = true
-    beam.position.copy(hands)
+    beam.position.copy(from)
     beam.quaternion.setFromUnitVectors(FWD, way)
     beamCore.scale.set(length, width * 0.5, width * 0.5)
     beamOut.scale.set(length, width * 1.15, width * 1.15)
     beamU.a.value = clamp((1 - q) * 5)
-    beamHead.position.copy(hands).addScaledVector(way, length)
+    beamHead.position.copy(from).addScaledVector(way, length)
     beamHead.scale.setScalar(width * 1.45)
-    showBall(fighter, hands, width * 0.8)
+    showBall(fighter, from, width * 0.8)
     shine(beamHead.position, 60, 4)
     if (!calm) {
       feel.shake = Math.max(feel.shake, 0.38)

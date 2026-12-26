@@ -12,6 +12,8 @@ export const sec = seconds => seconds / SPAN
 const START = 0.3 // the first contact
 const BIG = 18 // damage that throws people
 const LAND = 0.37 // flight time of a throw
+/** Seconds until a body that was not thrown lies on the floor. */
+export const floorTime = move => ({ fondue: 0.3, sweep: 0.16 })[move] ?? 0.38
 const SPLAT = 5 // damage of the wall in matches with the first rules, where it is part of the blow
 const SPEED = {
   jab: 5,
@@ -149,6 +151,7 @@ export function compose(beat, seed) {
     const final = list.findLast(contact => contact.to === seat && contact.n > 0)
     if (final) final.ends = true
   }
+  if (both && order[1]) giveWay(list, beat, order[1])
   const last = Math.max(START, ...list.map(contact => contact.t))
   return {
     list,
@@ -156,7 +159,7 @@ export function compose(beat, seed) {
     first: order[0],
     both: both && !beams,
     last,
-    end: endOf(list, last),
+    end: endOf(list, last, beat),
   }
 }
 
@@ -184,7 +187,7 @@ function addAttack(list, { beat, by, start, soft, roll }) {
   const shares = plan.map(([, , , share]) => share).concat(slam ? [7] : [])
   const parts = total > 0 ? split(total, shares) : []
   let blows = plan
-  if (result === 'parried' && isMelee(move)) blows = plan.slice(0, 1)
+  if (result === 'parried' && (isMelee(move) || move === 'fondue')) blows = plan.slice(0, 1)
   else if (parts.length) blows = plan.slice(Math.min(shares.length - parts.length, plan.length - 1))
   const throws = hits && !soft && ((dmg >= BIG && move !== 'fondue') || move === 'grab' || !!beat[to].splat)
   const tempo = 0.92 + roll() * 0.16
@@ -227,6 +230,27 @@ function addAttack(list, { beat, by, start, soft, roll }) {
   return t
 }
 
+/**
+ * In a trade the second striker is hit first, and still strikes. What throws or fells them only shows once their own
+ * blow is done: a contact of its own, the drop. The floor or the wall that belongs to the throw waits for it.
+ */
+function giveWay(list, beat, seat) {
+  const answered = Math.max(...list.filter(contact => contact.by === seat && contact.limb).map(contact => contact.t))
+  const falls = beat[seat].stunned || beat[seat].hp <= 0
+  const cause = list.findLast(contact => contact.to === seat && contact.limb && (contact.launch || falls))
+  if (!cause || cause.t >= answered) return
+  const t = answered + sec(0.1)
+  const { launch } = cause
+  cause.launch = false
+  list.push({ ...cause, t, kind: 'drop', move: cause.move === 'grab' ? 'kick' : cause.move, limb: null, n: 0, launch })
+  for (const contact of list) {
+    if (contact.to !== seat || contact.t > t + LAND) continue
+    if (contact.kind === 'slam') contact.t = t + LAND
+    if (contact.kind === 'wall') contact.t = t + 0.24
+  }
+  list.sort((x, y) => x.t - y.t)
+}
+
 const splat = (common, t) => ({
   ...common,
   t,
@@ -241,7 +265,7 @@ const splat = (common, t) => ({
 /** A counter answers the first contact of the attack it caught. */
 function addCounter(list, beat, by, at) {
   const to = rivalOf(by)
-  const t = (at[to] ?? START) + sec(beat[to].move === 'cheese_throw' ? 0.34 : 0.17)
+  const t = (at[to] ?? START) + sec({ cheese_throw: 0.34, fondue: 0.42 }[beat[to].move] ?? 0.17)
   const n = beat[by].dmg - (beat[to].splat ? SPLAT : 0)
   const common = { by, to, move: 'parry' }
   const blow = { limb: R, part: H, side: -1, i: 0, of: 1, last: true }
@@ -257,6 +281,10 @@ function addCounter(list, beat, by, at) {
   })
   if (beat[to].splat) list.push(splat(common, t + 0.1))
 }
+
+/** When a beam is over. One that was caught lasts until it has come back. */
+export const beamEnds = ({ blows, pains, hitTime }) =>
+  (pains.find(pain => pain.counter)?.t ?? blows.at(-1)?.t ?? hitTime) + 0.1
 
 /** Cheese from the crowd comes after all blows. */
 function addCheese(list, boo, to) {
@@ -282,10 +310,14 @@ function addCheese(list, boo, to) {
 }
 
 /** A beat leaves time to see its last blow, a throw until it lands, and the cheese until it drips. */
-function endOf(list, last) {
+function endOf(list, last, beat) {
   if (!list.length) return 0.52
   const heavy = list.some(contact => contact.last && contact.total >= BIG)
   const landing = list.filter(contact => contact.launch).map(contact => contact.t + LAND + 0.1)
   const cheese = list.some(contact => contact.kind === 'boo') ? last + 0.24 : 0
-  return Math.max(last + (heavy ? 0.24 : 0.17), cheese, ...landing)
+  const falls = SEATS.filter(seat => beat[seat].hp <= 0 || beat[seat].stunned)
+    .map(seat => list.findLast(contact => contact.to === seat && (contact.ends || contact.kind === 'drop')))
+    .filter(contact => contact && !contact.launch)
+    .map(contact => contact.t + sec(floorTime(contact.move)) + 0.1)
+  return Math.max(last + (heavy ? 0.24 : 0.17), cheese, ...landing, ...falls)
 }

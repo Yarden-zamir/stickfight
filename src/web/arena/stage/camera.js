@@ -12,6 +12,9 @@ const INTROS = [
   { from: [3.6, 3.4, 4.8], to: [2.6, 2.6, 5.4], fov: 34, roll: -0.05 },
 ]
 
+/** Shots that are about one fighter. All others show both. */
+const ONE_ONLY = new Set(['shoulder', 'face', 'pelted', 'ground'])
+
 /**
  * The camera. It always moves toward a goal, and jumps there when a shot cuts.
  * It never crosses the line between the fighters, and a blow always lands inside the picture.
@@ -86,6 +89,13 @@ export function createCamera({ show, fighters, stage, feel }) {
     return Math.max(Math.abs(x) / (y < -0.2 ? wide * 0.66 : wide), y > 0 ? y / tall : -y / 0.74)
   }
 
+  /** Whether somebody has left the picture as it is now. */
+  const losesSight = () =>
+    [a, b].flatMap(outline).some(point => {
+      const { x, y, z } = screenPoint.copy(point).project(camera)
+      return z > 1 || Math.abs(x) > 0.94 || Math.abs(y) > 0.94
+    })
+
   const SHOTS = createShots({ show, a, b, camera, goal, frameUp, fightLine, swing, drama })
 
   function planShots() {
@@ -140,7 +150,7 @@ export function createCamera({ show, fighters, stage, feel }) {
       fov = goal.fov
       roll = goal.roll
     }
-    return speed
+    return ONE_ONLY.has(shot.name) || !losesSight() ? speed : speed * 3 // whoever flies out of the picture is caught up with
   }
 
   function introduce(fighter) {
@@ -162,12 +172,13 @@ export function createCamera({ show, fighters, stage, feel }) {
     const { middle, height, distance } = overview()
     const angle = face * glide(0.5, -0.25, show.t / 3)
     const far = Math.max(8.6, distance * (ko ? 1.04 : 0.84))
-    goal.look.set(lerp(middle.x, pos.x, ko ? 0.2 : 0.55), height, middle.z)
+    const above = camera.aspect > 1 ? height - 0.85 : height // the result is written below their feet
+    goal.look.set(lerp(middle.x, pos.x, ko ? 0.2 : 0.55), above, middle.z)
     goal.fov = 40
     goal.roll = face * (ko ? 0.04 : 0)
     goal.place.set(goal.look.x + Math.sin(angle) * far, ko ? 0.8 : 1.5, goal.look.z + Math.cos(angle) * far)
     if (ko) frameUp([a, b], 0.8, 0.72)
-    return 2.2
+    return ko && losesSight() ? 6 : 2.2
   }
 
   /** A view that holds both fighters, whatever the shape of the screen. */
@@ -190,8 +201,9 @@ export function createCamera({ show, fighters, stage, feel }) {
     const drift = (angle, far, high) =>
       goal.place.set(goal.look.x + Math.sin(angle) * far, high, goal.look.z + Math.cos(angle) * far)
     if (phase === 'end') {
-      goal.look.set(show.match.winner ? 0.8 : 0, 4.2, 0)
-      drift(Math.sin(clock * 0.2) * 0.3, Math.max(15, 6.2 / half), 2.4)
+      const low = camera.aspect > 1.9 // on a phone held sideways the result takes a third of the height
+      goal.look.set(show.match.winner ? 0.8 : 0, low ? 2.5 : 3.5, 0)
+      drift(Math.sin(clock * 0.2) * 0.3, Math.max(low ? 20 : 17.5, 6.2 / half), 2.4)
       return 1.6
     }
     if (phase === 'wait' || phase === 'missing') {
@@ -227,6 +239,7 @@ export function createCamera({ show, fighters, stage, feel }) {
     camera.lookAt(target.copy(cameraLook).addScaledVector(kick, 1.25))
     camera.rotateZ(roll + nx * shake * 0.02)
     camera.updateMatrixWorld()
+    stage.clearView()
   }
 
   return { forgetShots, planShots, drama, moveCamera, fightLine, swing, shot: () => current }

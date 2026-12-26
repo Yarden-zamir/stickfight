@@ -57,6 +57,7 @@ export function planBeat({ show, fighters, drama, last }) {
   if (calm) return { list: [{ ...list[0], name: 'wide', cut: false }], side, name: first }
 
   let cuts = drama < 0.25 ? 1 : drama < 0.6 ? 2 : 3
+  if (beam) cuts = Math.max(cuts, 2) // from the face to a view along the whole beam
   for (const planned of list) if (planned.cut && cuts-- <= 0) planned.cut = false
   return { list, side, name: first }
 }

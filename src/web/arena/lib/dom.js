@@ -22,6 +22,11 @@ export const put = (id, h) => {
   }
 }
 
+/** Writes a text only when it changed: every write makes the browser lay out the page again. */
+export const write = (el, text) => {
+  if (el.textContent !== String(text)) el.textContent = text
+}
+
 /** Where parts of the picture are, as { x, y, w, h } around their middle. */
 export function boxesIn(frame, selector) {
   const { left, top } = frame.getBoundingClientRect()

@@ -99,6 +99,7 @@ export function createStage() {
     scene.add(m)
   }
 
+  const near = [] // the posts between the camera and the ring
   for (const x of [-RX, RX])
     for (const z of [-RZ, RZ]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.24, z > 0 ? 0.5 : 1.7, 8), toon('#2a1f3a'))
@@ -106,7 +107,13 @@ export function createStage() {
       post.position.set(x, z > 0 ? 0.25 : 0.85, z)
       lamp.position.set(x, z > 0 ? 0.62 : 1.85, z)
       scene.add(post, lamp)
+      if (z > 0) near.push(post, lamp)
     }
+
+  /** A post right in front of the camera would hide the fight, so it shrinks away. */
+  function clearView() {
+    for (const part of near) part.scale.setScalar(clamp((part.position.distanceTo(camera.position) - 3.2) / 1.6, 0.001))
+  }
 
   const floodU = { t: clockU, a: { value: 0 } }
 
@@ -151,6 +158,7 @@ export function createStage() {
   const groundMat = new THREE.MeshStandardMaterial({ roughness: 0.95 })
   const maps = createMaps({ scene, groundMat })
   let shownScene = -1
+  let shownMap = null
 
   /** The finale is held at the volcano in a warmer light. The next setScene starts over. */
   function setFinaleScene() {
@@ -171,6 +179,7 @@ export function createStage() {
     crowd.place(map)
     ringFloor.material.map = map.ring
     ringFloor.material.needsUpdate = true
+    shownMap = map
     ground.visible = !s.own
     ground.geometry = s.kind === 'planks' ? flatGround : roughGround
     skyU.top.value.set(s.sky[0])
@@ -213,9 +222,11 @@ export function createStage() {
     camera,
     crowd,
     maps,
+    shownMap: () => shownMap,
     setScene,
     setFinaleScene,
     pan,
+    clearView,
     flashLight,
     skyU,
     sun,

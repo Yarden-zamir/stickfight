@@ -1,4 +1,4 @@
-import { SPAN, sec } from '../fight/score.js'
+import { SPAN, beamEnds, sec } from '../fight/score.js'
 import { THROW_TIME, isMelee } from '../lib/ring.js'
 import { TWIST, blowPose, getUpPose, painPose } from './poses.js'
 import { strikeStart } from './travel.js'
@@ -156,11 +156,16 @@ export function createChoreography({ show, travels }) {
       return [i % 2 ? 'cheese_throw2' : 'cheese_throw', 0.05, 'snap', 30, null, 'c' + i]
     },
 
-    fondue({ event, blows, hitTime }) {
+    fondue(fighter) {
+      const { event, hitTime } = fighter
       const [windUp, release] = TWIST.fondue
       if (event.result === 'stuffed') return show.t < 0.3 ? ['fondue0', 0.18, 'snap', windUp] : null
-      const over = (blows.at(-1)?.t ?? hitTime) + 0.1
-      return inTurn(hitTime - sec(0.05), ['fondue0', 0.2, 'snap', windUp], over, ['fondue', 0.05, 'strike', release])
+      return inTurn(hitTime - sec(0.05), ['fondue0', 0.2, 'snap', windUp], beamEnds(fighter), [
+        'fondue',
+        0.05,
+        'strike',
+        release,
+      ])
     },
   }
 

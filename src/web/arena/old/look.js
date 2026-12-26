@@ -54,7 +54,8 @@ export function createOldLook({ show, fighters, cards, sound }) {
 
   function clearCard(side) {
     document.querySelectorAll(`#d${side} .hot,#c${side} .hot`).forEach(lit => lit.classList.remove('hot'))
-    $('c' + side).querySelector('.play').innerHTML = ''
+    const slot = $('c' + side).querySelector('.play')
+    if (slot) slot.innerHTML = '' // a match that ended before its first round never had one
   }
 
   /** Lights up the played card in the hand and in the deck, and lays it on the table. */

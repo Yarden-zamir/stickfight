@@ -27,7 +27,7 @@ export function createTravel({ show }) {
   /** Is this fighter still going to strike? Then it takes hits without losing its wind-up. */
   const stillStriking = ({ event, blows }) =>
     event &&
-    isMelee(event.move) &&
+    (isMelee(event.move) || event.move === 'fondue') &&
     event.result !== 'stuffed' &&
     blows.some(blow => blow.t > show.t + 0.001 && blow.kind === 'hit')
 
@@ -71,7 +71,8 @@ export function createTravel({ show }) {
     const { pos, to, hit, hitFrom } = fighter
     const age = show.t - hit.t
     pos.copy(hitFrom)
-    if (hit === fighter.pains.findLast(pain => pain.kind === 'hit')) pos.lerp(to, CURVES.snap(clamp(age / sec(0.26))))
+    if (hit === fighter.pains.findLast(({ kind }) => kind === 'hit' || kind === 'drop'))
+      pos.lerp(to, CURVES.snap(clamp(age / sec(0.26))))
     pos.y = to.y > 0.1 ? to.y : lerp(hitFrom.y, 0, clamp(age / sec(0.24)) ** 2)
     if (hit.move === 'sweep' && !fighter.fall && to.y < 0.1)
       pos.y += bell(show.t, hit.t - 0.001, hit.t + sec(0.27)) * 0.8
