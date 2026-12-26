@@ -134,10 +134,7 @@ function inviteSpectator(id, shared, strip) {
     .watch(id, match => {
       const bot = '<button data-bot>Fight the bot</button>'
       if (match.status !== 'waiting' && match.b)
-        fill(
-          strip,
-          `<p><b>Want a fight of your own?</b></p><span class="go2">${bot.replace('<button', '<button class="go"')}${sendButtons()}</span>`,
-        )
+        fill(strip, `<span class="go2">${bot.replace('<button', '<button class="go"')}${sendButtons()}</span>`)
       else if (match.status === 'waiting' && !match.private && match.rules === VERSION)
         fill(
           strip,
@@ -254,7 +251,7 @@ export async function openMatch(id) {
     const name = nameTag(match[seat].name)
     const other = nameTag(match[seat === 'a' ? 'b' : 'a'].name)
     const second = match.a.ready || match.b.ready
-    pass.innerHTML = `<form method="dialog"><h2>${second ? `Pass the device to ${name}` : `Round ${match.round}: ${name} goes first`}</h2><p>${second ? `The cards of ${other} are locked and hidden.` : `${other}, look away until your turn.`}</p><footer><button class="go" value="yes" disabled>I am ${name}</button></footer></form>`
+    pass.innerHTML = `<form method="dialog"><h2>${second ? `Pass the device to ${name}` : `Round ${match.round}: ${name} goes first`}</h2>${second ? '' : `<p>${other}, look away until your turn.</p>`}<footer><button class="go" value="yes" disabled>I am ${name}</button></footer></form>`
     pass.returnValue = ''
     pass.onclose = () => {
       if (pass.returnValue !== 'yes') return pass.showModal() // a second Escape closes any dialog
@@ -293,10 +290,7 @@ export async function openMatch(id) {
     } else {
       if (match.status === 'waiting') invitation()
       if (match.status === 'done' && match.b && !isPractice(id))
-        fill(
-          strip,
-          `<p><b>Send this fight on.</b> Anyone with the link can watch it.</p><span class="go2">${sendButtons()}</span>`,
-        )
+        fill(strip, `<span class="go2">${sendButtons()}</span>`)
       if (match.couch && match.status === 'live') passTo(turnOf(match))
       builder.update(match)
       tellColors()
@@ -345,7 +339,7 @@ export async function openMatch(id) {
     const room = fights.room(id)
     const html = room
       ? `<p><b>Send this link to your friend.</b> Lay your first cards while you wait.</p><output>${esc(roomLink(room))}</output><span class="go2">${sendButtons('go')}<button data-agent>Invite an agent</button></span>`
-      : `<p><b>You are in the ring.</b> The next one who looks for a fight meets you. Lay your first cards while you wait.</p><span class="go2"><button data-bot>Fight the bot instead</button></span>`
+      : `<p><b>Waiting for a rival.</b> Lay your first cards meanwhile.</p><span class="go2"><button data-bot>Fight the bot instead</button></span>`
     fill(strip, html)
   }
 

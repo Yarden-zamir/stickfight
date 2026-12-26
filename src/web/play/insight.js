@@ -99,7 +99,8 @@ export function notes(cards, round) {
       at: cards[j].at,
       text: `${title(cards[j].move)} on ${cards[j].at} can follow ${title(cards[i].move)}. Two guards in a row do not work, so the spark skips the second.`,
     })
-  if (tired.size) {
+  // A first board is too small for any rest, so there it would only be noise.
+  if (tired.size && round > 1) {
     const names = [...new Set([...tired.keys()].map(i => title(cards[i].move)))]
     const [first] = tired.keys()
     const need = `${RULES.fresh} beats of rest`
@@ -107,11 +108,9 @@ export function notes(cards, round) {
       tone: 'info',
       at: cards[first].at,
       text:
-        round === 1
-          ? `Attacks need ${need}, or they hit half as hard. A first board is too small for that, so everybody starts like this.`
-          : names.length === 1
-            ? `${names[0]} can come back after ${count(tired.get(first) - 1, 'beat')} of rest. It needs ${RULES.fresh}, or it hits half as hard.`
-            : `${listing(names)} can come back before their ${need}, and then they hit half as hard. A longer way helps.`,
+        names.length === 1
+          ? `${names[0]} can come back after ${count(tired.get(first) - 1, 'beat')} of rest. It needs ${RULES.fresh}, or it hits half as hard.`
+          : `${listing(names)} can come back before their ${need}, and then they hit half as hard. A longer way helps.`,
     })
   }
   const old = idle.filter(i => cards[i].round !== round)
@@ -121,6 +120,5 @@ export function notes(cards, round) {
       at: cards[old[0]].at,
       text: `The spark no longer reaches ${listing(old.map(i => cards[i].at))}.`,
     })
-  if (!out.length) out.push({ tone: 'good', text: 'The spark can reach every card, and every attack gets its rest.' })
   return out
 }

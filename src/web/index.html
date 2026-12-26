@@ -72,9 +72,8 @@
           <h1>Six rounds. <br />One cheese. <br />Your move.</h1>
           <p>
             A stickman fight that you play with cards. Lay moves on your board, join them with pipes, and both boards
-            fight at once. It takes about ten minutes, and there is nothing to sign up for.
+            fight at once.
           </p>
-          <p id="fightp" hidden>If your friend is not there yet, you wait for them.</p>
           <div class="first">
             <button id="bot" class="go" disabled><b>Fight the bot now</b></button>
             <button id="demo" data-ic="play" disabled>Watch a demo fight</button>
@@ -85,11 +84,9 @@
           <section class="box" aria-labelledby="fighth">
             <h2 id="fighth">Fight a person</h2>
             <div class="ways0">
-              <button id="friend" disabled><b>Invite a friend</b><span>You get a link to send</span></button>
-              <button id="couch" disabled><b>Two players, one device</b><span>New cards stay hidden</span></button>
-              <button id="stranger" disabled>
-                <b>Fight a stranger</b><span id="strangers">Looking who is here...</span>
-              </button>
+              <button id="friend" disabled><b>Invite a friend</b></button>
+              <button id="couch" disabled><b>Two players, one device</b></button>
+              <button id="stranger" disabled><b>Fight a stranger</b><span id="strangers"></span></button>
             </div>
             <p id="oops" class="oops" role="alert"></p>
           </section>
@@ -117,7 +114,6 @@
         <section class="box agent" aria-labelledby="sendh">
           <div>
             <h2 id="sendh">Or send an agent</h2>
-            <p>Copy the prompt and give it to your AI agent. It fights for you.</p>
             <label
               ><span>Room name, to fight a friend's agent</span
               ><input id="room" maxlength="32" autocomplete="off" placeholder="Empty means anyone"
@@ -161,7 +157,6 @@
           if (new URLSearchParams(location.search).get('room')?.trim()) {
             // An invitation has one answer, so it comes first and the bot steps back.
             document.querySelector('.hero h1').innerHTML = 'You are <br />invited to <br />a fight.'
-            $('fightp').hidden = false
             $('friend').innerHTML = '<b>Join your friend</b>'
             $('friend').className = 'go'
             $('bot').className = ''
