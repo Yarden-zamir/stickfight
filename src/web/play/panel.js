@@ -42,7 +42,7 @@ export function hand({ at, covers, current, refuse, group, left, limit }) {
     : old
       ? `<b>${at}</b> ${icon('lock')} ${isGate(covers) ? 'Gate' : short(covers.move)} is locked. Cover it?`
       : `<b>${at}</b> Pick a card to replace ${cardName(covers)}`
-  return `<div class="b-head"><h3>${head}</h3><span class="left0">${left} of ${limit} left</span></div>
+  return `<div class="b-head ${covers ? '' : 'asks'}"><h3>${head}</h3><span class="left0">${left} of ${limit} left</span></div>
 <div class="kinds" role="group" aria-label="Kinds of cards">${HAND.map(({ id, name }) => `<button data-group="${id}" data-f="group-${id}" class="${id === group ? 'on' : ''}">${name}</button>`).join('')}</div>
 <div class="hand0" data-keep="hand">${HAND.map(({ id, name, moves }) => `<div class="fan ${id === group ? 'on' : ''}" data-fan="${id}" role="group" aria-label="${name}">${moves.map(kind => tile(kind, { chosen: current === kind, no: refuse(kind) })).join('')}</div>`).join('')}</div>
 <p class="quiet only-small">Hold a card to read what it does.</p>`
@@ -124,13 +124,17 @@ function arrows(draft, card, way, go, none) {
 const way = (draft, card, id, label, go, none) =>
   `<div class="way w${id}"><u aria-hidden="true">${MARK[id] ?? 'N'}</u><span class="wt"><b>${label}</b><small>${go ? esc(leadsTo(draft, card.at, go)) : none}</small></span>${arrows(draft, card, id, go, none)}</div>`
 
+/** The name of the card, and what to do with it as a whole. */
+const cardHead = (at, name) =>
+  `<div class="b-head"><h3><b>${at}</b> ${name}</h3><span class="does"><button data-act="back" data-f="back">Take back</button><button data-act="done" data-f="done">Done</button></span></div>`
+
 const foot = card =>
-  `<div class="b-foot"><label class="cardname"><span>Your name for it</span><input data-name maxlength="${MAX_NAME_LENGTH}" autocomplete="off" placeholder="optional" value="${esc(card.name || '')}"></label><button data-act="swap" data-f="swap">Swap</button><button data-act="back" data-f="back">Take back</button></div>`
+  `<div class="b-foot"><label class="cardname"><span>Your name for it</span><input data-name maxlength="${MAX_NAME_LENGTH}" autocomplete="off" placeholder="optional" value="${esc(card.name || '')}"></label><button data-act="swap" data-f="swap">Change card</button></div>`
 
 /** `rest` is how many beats of rest this card gets, if that is too few. */
 export function moveCard({ draft, card, rest }) {
   const { facts, text } = about(card.move)
-  return `<div class="b-head"><h3><b>${card.at}</b> ${title(card.move)}</h3><button data-act="done" data-f="done">Done</button></div>
+  return `${cardHead(card.at, title(card.move))}
 <p class="what k-${KIND[card.move]}"><span class="pic">${art(card.move)}</span><span>${facts ? `<b>${facts}.</b> ` : ''}${esc(text)}</span></p>
 ${rest === null ? '' : `<p class="tires">It can come back ${rest ? `after only ${count(rest, 'beat')} of rest` : 'without any rest'}. It needs ${RULES.fresh} beats, or it hits half as hard.</p>`}
 ${way(draft, card, 'out', card.miss ? 'It worked' : 'Then go', card.out)}
@@ -141,7 +145,7 @@ ${foot(card)}`
 /** `note` says what the gate did in the last try. */
 export function gateCard({ draft, card, note }) {
   const many = card.if.length > 1
-  return `<div class="b-head"><h3><b>${card.at}</b> Gate</h3><button data-act="done" data-f="done">Done</button></div>
+  return `${cardHead(card.at, 'Gate')}
 ${many ? '<p class="what">The first yes counts, from top to bottom.</p>' : ''}
 ${note ? `<ul class="notes"><li class="${note.tone}">${esc(note.text)}</li></ul>` : ''}
 ${card.if

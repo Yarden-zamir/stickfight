@@ -23,6 +23,9 @@ export const rivalOf = (match, me) => match[otherSeat(me)]?.name || 'nobody yet'
 /** A name inside a sentence. It may be written from right to left. */
 export const nameTag = name => `<bdi>${esc(name)}</bdi>`
 
+/** The same where only text is possible: invisible marks keep the words around it in place. */
+const plainName = name => `\u2068${name}\u2069`
+
 export const headline = match =>
   match.status === 'done' ? 'The fight is over' : `Round ${match.round} <small>of ${ROUNDS}</small>`
 
@@ -159,15 +162,23 @@ const offline = match => !isPractice(match.match) && match.status !== 'done' && 
 /** `[tone, text]` for the line above the buttons: the most urgent thing first. */
 export function status({ match, me, draft, state }) {
   if (offline(match) || state.trying)
-    return ['warn', 'No connection. Your cards are safe, and this page keeps trying by itself.']
+    return [
+      'warn',
+      `${offline(match) ? 'No connection' : 'No answer yet'}. Your cards are safe, and this page keeps trying by itself.`,
+    ]
   if (state.flash) return ['warn', state.flash]
+  if (state.sure) return ['warn', `You can still lay ${count(draft.left, 'card')}. Press again to lock without.`]
   if (state.verdict) return [state.verdict.result, state.verdict.text]
   const phase = phaseOf(match, me)
   if (phase === 'done') return ['', '']
   if (phase === 'show') return ['', 'The cards are on the table.']
-  if (phase === 'locked') return ['', `Waiting for ${rivalOf(match, me)}.`]
-  if (state.sure) return ['warn', `You can still lay ${count(draft.left, 'card')}. Press again to lock without.`]
-  if (state.news) return ['', state.news]
+  if (phase === 'locked') return ['', `Waiting for ${plainName(rivalOf(match, me))}.`]
+  if (state.held)
+    return [
+      '',
+      `Now tap the cell for ${state.held === 'gate' ? 'the gate' : title(state.held)}. It covers the card there.`,
+    ]
+  if (state.news && draft.cards.length) return ['', state.news] // the first line of help is worth more
   if (!draft.cards.length && stakes(match, me)) return ['', stakes(match, me)]
   if (!draft.cards.length)
     return [

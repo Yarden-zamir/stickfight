@@ -6,6 +6,7 @@ const SIDES = ['right', 'down', 'up', 'left']
 // What it costs to lay a move somewhere. The cheapest plan wins.
 const EMPTY = 1
 const COVER = 5
+const REPLACE = 9 // a card that the player has just laid is meant to be there
 const COVER_START = 20 // the first card of the board matters most
 const FEEDS = 2 // a card that already leads into the gate can come after it, but that makes a short loop
 
@@ -32,7 +33,9 @@ function spot(draft, cell, move, gateAt) {
   const feeds = there && exits(there).some(([, go]) => beside(cell, go) === gateAt) ? FEEDS : 0
   if (there && !isGate(there) && there.move === move) return { cost: feeds }
   if (!there) return { cost: EMPTY, lay: true }
-  return { cost: (cell === START ? COVER_START : COVER) + feeds, lay: !draft.find(cell) || isGate(there), covers: true }
+  const own = draft.find(cell)
+  const cost = cell === START ? COVER_START : own ? REPLACE : COVER
+  return { cost: cost + feeds, lay: !own || isGate(there), covers: true }
 }
 
 /** A way out that ends at START, so the next beat begins anew. A covered card hands over its own ways. */
@@ -48,7 +51,8 @@ function waysFrom(draft, at, busy) {
 
 /**
  * `{ cards, at, yes, no, news }` or `{ problem }`. `cards` are what has to be laid, `news` how many of them are moves,
- * `yes` and `no` are `{ at, move, lies }`. Without `at` it looks for the best cell itself.
+ * `yes` and `no` are `{ at, move, lies }`. `replaces` are the cells where a new card of the player goes, `covers` those
+ * with a locked card. Without `at` it looks for the best cell itself.
  */
 export function planGate(draft, { at, test, yes, no }) {
   let best = null
@@ -64,7 +68,7 @@ export function planGate(draft, { at, test, yes, no }) {
         const two = spot(draft, cellNo, no, cell)
         const news = (one.lay ? 1 : 0) + (two.lay ? 1 : 0)
         needs = Math.min(needs, news)
-        const cost = one.cost + two.cost + (draft.top(cell) ? COVER : 0)
+        const cost = one.cost + two.cost + (draft.find(cell) ? REPLACE : draft.top(cell) ? COVER : 0)
         if (news > room || (best && best.cost <= cost)) continue
         best = { cost, news, cell, goYes, goNo, cellYes, cellNo, one, two }
       }
@@ -81,9 +85,12 @@ export function planGate(draft, { at, test, yes, no }) {
   const changed = where => where.lay || where.covers
   if (changed(one)) cards.push({ at: cellYes, move: yes, ...waysFrom(draft, cellYes, busy) })
   if (changed(two)) cards.push({ at: cellNo, move: no, ...waysFrom(draft, cellNo, busy) })
+  const lost = [cell, ...[one, two].flatMap((spot, i) => (changed(spot) ? [i ? cellNo : cellYes] : []))]
   return {
     cards,
     news,
+    replaces: lost.filter(where => draft.find(where)),
+    covers: lost.filter(where => !draft.find(where) && draft.below(where)),
     at: cell,
     yes: { at: cellYes, move: yes, lies: !changed(one) },
     no: { at: cellNo, move: no, lies: !changed(two) },

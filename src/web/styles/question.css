@@ -145,7 +145,40 @@ dialog.question[open] form {
 .question.small footer {
   margin-top: 6px;
 }
-@media (max-width: 800px) {
+/* Sideways: what it says on the left, what to choose on the right */
+@media (max-height: 500px) and (orientation: landscape) {
+  dialog.question:not(.small) {
+    width: min(840px, 100vw);
+    max-height: 98dvh;
+  }
+  dialog.question[open]:not(.small) form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: 'top body' 'say body' 'where body' 'foot body';
+    height: calc(98dvh - 6px);
+    max-height: none;
+  }
+  .question .q-top {
+    grid-area: top;
+    padding-block: 4px;
+  }
+  .question .q-say {
+    grid-area: say;
+    overflow: auto;
+  }
+  .question .q-body {
+    grid-area: body;
+    align-content: start;
+  }
+  .question .q-where {
+    grid-area: where;
+  }
+  .question:not(.small) footer {
+    grid-area: foot;
+  }
+}
+@media (max-width: 800px) and (min-height: 501px) {
   dialog.question:not(.small) {
     margin: auto 0 0;
     border-width: 3px 0 0;

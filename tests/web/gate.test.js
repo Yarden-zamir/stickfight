@@ -42,6 +42,21 @@ test('a move that lies beside the gate is used again and costs nothing', () => {
   assert.equal(draft.left, 3)
 })
 
+test('a plan says which cards it takes away and which it covers, and spares the ones just laid', () => {
+  const laid = [{ at: 'A2', move: 'jab', out: 'right', round: 1 }]
+  const draft = createDraft({ round: 2, laid })
+  for (const [at, move] of [
+    ['B2', 'kick'],
+    ['C2', 'sweep'],
+    ['C1', 'grab'],
+  ])
+    draft.lay(at, move)
+  const plan = planGate(draft, { ...ASK, at: 'C2' })
+  assert.deepEqual([plan.replaces.length, plan.covers], [2, []], JSON.stringify(plan))
+  const over = planGate(createDraft({ round: 2, laid }), { ...ASK, at: 'A2' })
+  assert.deepEqual([over.replaces, over.covers], [[], ['A2']])
+})
+
 test('on any board every plan is legal and does what the sentence says, or says why not', () => {
   let seed = 7
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647

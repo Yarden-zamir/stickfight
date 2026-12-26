@@ -56,10 +56,10 @@ export function listen(el, { commands, canBuild, kindAt }) {
       el.classList.toggle('taking', !!from && !!element?.closest('.b-panel'))
     },
     drop({ kind, from }, element) {
-      const at = cellUnder(element)
+      const at = canBuild() && cellUnder(element)
       if (at && kind) commands.take(kind, at)
       else if (at) commands.carry(from, at)
-      else if (from && element?.closest('.b-panel')) commands.takeBack(from)
+      else if (canBuild() && from && element?.closest('.b-panel')) commands.takeBack(from)
       else commands.refresh()
     },
   })
@@ -85,10 +85,11 @@ export function listen(el, { commands, canBuild, kindAt }) {
     const cell = target.closest('.cell')
     if (canBuild()) {
       if ((event.ctrlKey || event.metaKey) && key.toLowerCase() === 'z') return (commands.undo(), true)
+      if (key === 'Escape') return (focus(commands.done()), true)
       if (cell) return cellKey(event, cell.dataset.at, side)
-      if (key === 'Escape') return (focus(`cell-${commands.done()}`), true)
     }
     if (side && target.matches('[role="tab"]')) return step(target, '[role="tab"]', side)
+    if ((side === 'up' || side === 'down') && target.matches('.tile')) return row(target, side)
     if (side && target.matches('.tile')) return step(target, '.tile', side)
     return false
   }
@@ -99,6 +100,20 @@ export function listen(el, { commands, canBuild, kindAt }) {
     const by = side === 'left' || side === 'up' ? -1 : 1
     const next = all[(all.indexOf(target) + by + all.length) % all.length]
     if (next.dataset.tab) commands.open(next.dataset.tab)
+    focus(next.dataset.f)
+    return true
+  }
+
+  /** The nearest card of the hand in the row above or below. */
+  function row(target, side) {
+    const here = target.getBoundingClientRect()
+    const far = tile => {
+      const box = tile.getBoundingClientRect()
+      const down = (box.top - here.top) * (side === 'up' ? -1 : 1)
+      return down < here.height / 2 ? Infinity : down * 10 + Math.abs(box.left - here.left)
+    }
+    const tiles = [...el.querySelectorAll('.tile')].filter(each => each.offsetParent)
+    const next = tiles.reduce((best, each) => (far(each) < far(best) ? each : best), target)
     focus(next.dataset.f)
     return true
   }

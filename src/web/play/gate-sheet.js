@@ -1,12 +1,12 @@
 // A gate as a sentence: "If the rival is close, play Rising Uppercut. Otherwise play Sky Kick." The player taps the bold
 // parts, and the plan finds the cells and joins the pipes.
-import { CARDS } from '../../engine/index.js'
+import { CARDS, isGate } from '../../engine/index.js'
 import { esc, moveFace } from '../rulebook/index.js'
 import { planGate } from './gate-plan.js'
 import { rulebook } from './panel.js'
 import { askForQuestion } from './question-sheet.js'
 import { PRESETS, say } from './question.js'
-import { HAND, KIND, title } from './words.js'
+import { HAND, KIND, listing, title } from './words.js'
 
 /** Two moves that go well with every common question, so that the sentence makes sense from the start. */
 const GOOD = {
@@ -26,12 +26,21 @@ const goodFor = test => GOOD[test] ?? (test.startsWith('beat') ? LAST : ['upperc
 /** The first pair that fits on the board: the good one, or one that uses what lies there. */
 function pairFor(draft, at, test) {
   const [yes, no] = goodFor(test)
-  const works = (one, two) => one !== two && !planGate(draft, { at, test, yes: one, no: two }).problem
-  if (works(yes, no)) return [yes, no]
-  for (const move of CARDS) if (works(yes, move)) return [yes, move]
-  for (const move of CARDS) if (works(move, no)) return [move, no]
-  for (const one of CARDS) for (const two of CARDS) if (works(one, two)) return [one, two]
-  return [yes, no]
+  const pairs = [
+    [yes, no],
+    ...CARDS.map(move => [yes, move]),
+    ...CARDS.map(move => [move, no]),
+    ...CARDS.flatMap(one => CARDS.map(two => [one, two])),
+  ]
+  let second = null // works too, but takes away a card that the player has just laid
+  for (const [one, two] of pairs) {
+    if (one === two) continue
+    const { problem, replaces } = planGate(draft, { at, test, yes: one, no: two })
+    if (problem) continue
+    if (!replaces.length) return [one, two]
+    second ??= [one, two]
+  }
+  return second ?? [yes, no]
 }
 
 /**
@@ -50,10 +59,16 @@ export function askForGate(draft, at) {
   const plan = (change = {}) => planGate(draft, { at, test, yes, no, ...change })
   const words = () => PRESETS.find(([, known]) => known === test)?.[2] ?? say(test)
 
-  function where({ problem, at: cell, yes: one, no: two }) {
+  function where({ problem, at: cell, yes: one, no: two, replaces, covers }) {
     if (problem) return `<b class="bad">${esc(problem)}</b>`
     const each = spot => `${title(spot.move)} ${spot.lies ? 'is already' : 'goes'} on ${spot.at}`
-    return `The gate goes on <b>${cell}</b>. ${each(one)}, ${each(two)}.`
+    const names = cells =>
+      listing(cells.map(at => `${isGate(draft.top(at)) ? 'the gate' : title(draft.top(at).move)} on ${at}`))
+    const costs = [
+      replaces.length && `<b class="bad">Takes away your new ${names(replaces)}.</b>`,
+      covers.length && `Covers ${names(covers)}.`,
+    ]
+    return [`The gate goes on <b>${cell}</b>. ${each(one)}, ${each(two)}.`, ...costs.filter(Boolean)].join(' ')
   }
 
   function options() {

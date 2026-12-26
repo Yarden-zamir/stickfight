@@ -510,7 +510,7 @@ const stories = {
     assert.notDeepEqual(await damage(), before)
     await pause(900)
     await who.shot('steered')
-    await who.press('[data-act="endTest"]')
+    await who.press('.shut')
     assert.equal(await who.page.$('.beats'), null)
     await who.press('[data-act="try"]')
     assert.match(await who.text('.status'), /^With your 1 choice/, 'the choices stay for the next test')
@@ -796,6 +796,98 @@ const stories = {
     assert.equal(await who.page.evaluate(() => scrollY), 0)
     for (const what of ['#hud', '[data-skip]']) assert.ok(await inside(what), what)
     return who
+  },
+
+  async 'a small phone shows the hand, the pipes and the choices for the rival'() {
+    const who = await visitor('small', { ...PHONE, width: 360, height: 640 })
+    await who.lobby()
+    await who.go('#bot')
+    await who.round(1)
+    /** A finger can reach it: it is on the screen, and nothing lies over its middle. */
+    const free = selector =>
+      who.page.$eval(selector, each => {
+        const box = each.getBoundingClientRect()
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+        return box.bottom <= innerHeight && each.contains(document.elementFromPoint(x, y))
+      })
+    const jab = '.tile[data-take="jab"]'
+    assert.ok(await free(jab), 'the hand')
+    const box = await (await who.page.$(jab)).boundingBox()
+    await who.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+    await who.page.waitForSelector('.host .cell.mine')
+    assert.ok(await free('[data-way="out"][data-go="down"]'), 'the pipe of the card')
+    assert.ok(await free('[data-act="back"]'), 'take back')
+    await check(who, 'a card on a small phone', true)
+    await who.shot('card')
+    await who.press('[data-act="try"]')
+    await who.page.waitForSelector('body.previewing .beats')
+    for (const each of ['[data-beat="2"]', '[data-foe="jab"]', '[data-act="step"]']) assert.ok(await free(each), each)
+    await check(who, 'a test on a small phone', true)
+    await who.shot('test')
+    await who.press('.shut')
+    assert.equal(await who.page.$('.beats'), null)
+    // The bot may wear a color like ours by chance, and then the line tells that first.
+    assert.match(await who.text('.status'), /^(3 cards left|You both picked)/, 'back to what comes next')
+    return who
+  },
+
+  async 'on a full board a card can be chosen before its cell'() {
+    const who = await visitor('full', DESK)
+    await who.lobby()
+    await who.go('#bot')
+    await who.round(1)
+    await who.press('.tile[data-take="jab"]')
+    await who.press('[data-way="out"][data-go="left"]') // off the board, so the pipes lead nowhere new
+    await who.press('[data-act="done"]')
+    assert.equal(await who.page.$('.host .cell.hint'), null)
+    await who.press('.tile[data-take="kick"]')
+    assert.match(await who.text('.status'), /tap the cell for Roundhouse/)
+    assert.equal(await who.page.$eval('.tile[data-take="kick"]', tile => tile.ariaPressed), 'true')
+    await who.press('.host .cell[data-at="B2"]')
+    assert.match(await who.page.$eval('.host .cell[data-at="B2"]', cell => cell.ariaLabel), /^B2, Roundhouse, new/)
+    await who.press('[data-act="try"]')
+    await who.page.waitForSelector('.beats')
+    await who.page.keyboard.press('Escape')
+    assert.equal(await who.page.$('.beats'), null, 'Escape closes the test')
+    return who
+  },
+
+  async 'a hidden tab locks in time, and the newest cards count'() {
+    if (!site) return visitor('hidden', DESK) // needs to turn the clock of the collection
+    const [anna, ben] = await Promise.all([visitor('idle', DESK), visitor('guest', DESK)])
+    await anna.lobby()
+    await anna.choose('#turn', '1')
+    await anna.go('#friend')
+    const link = await (await anna.page.waitForSelector('.strip output')).evaluate(element => element.textContent)
+    await ben.lobby(new URL(link).search)
+    await ben.go('#friend')
+    await anna.round(1)
+    const id = anna.page.url().split('/m/')[1]
+    /** Seconds to choose cards, as the page shows them. */
+    const left = async () => {
+      const [minutes, seconds] = (await anna.text('.clock')).split(':').map(Number)
+      return minutes * 60 + seconds
+    }
+    const early = ((await left()) - 30) * 1000
+    for (const row of site.rows) if (row.data.match === id) row.createdAt -= early
+    await anna.page.reload()
+    await anna.round(1)
+    const second = await anna.page.browserContext().newPage()
+    await (await second.createCDPSession()).send('Emulation.setFocusEmulationEnabled', { enabled: true })
+    await second.goto(anna.page.url())
+    await (await second.waitForSelector('.tile[data-take="kick"]')).click()
+    await second.waitForSelector('.host .cell.mine')
+    assert.equal(await anna.page.$('.host .cell.mine'), null, 'the first tab knows nothing of it')
+    await second.close()
+    await anna.page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    const rest = await left()
+    assert.ok(rest > 8, `only ${rest} seconds left, too few to tell early from late`)
+    await anna.page.waitForSelector('#play[data-phase="locked"]', { timeout: (rest - 5) * 1000 })
+    assert.match(await anna.text('.b-big h3'), /^Your 1 card is locked$/)
+    return anna
   },
 
   async 'a tie says who wins and why, before and after the last round'() {
