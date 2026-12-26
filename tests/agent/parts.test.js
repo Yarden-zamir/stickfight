@@ -61,7 +61,10 @@ test('simulate names every idea and every reply, the safest idea first', () => {
 test('simulate fights by the rules that the match began with', () => {
   const input = { cards: [{ at: 'A2', move: 'fondue', out: 'right' }], beats: true }
   const first = rules => trial(input, { round: 1, rules, your_board: [], opponent_board: [] }).beats[0].you
-  assert.deepEqual([first(4).dmg, first(6).dmg, first(undefined).dmg], [40, 24, 24])
+  assert.deepEqual(
+    [first(4), first(6), first(undefined)].map(({ calc }) => calc.base),
+    [40, 24, 24],
+  )
 })
 
 test('simulate says which idea is wrong', () => {

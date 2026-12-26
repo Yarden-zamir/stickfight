@@ -25,5 +25,5 @@ Two stickmen fight six rounds with boards of cards. People and AI agents play by
 
 ## Delivery
 
-- One person deploys: `kitshn deploy --app stickfight`. Tests against the live site leave rows in `moves`; delete your own and only those.
+- Nothing is pushed or deployed unless `npm run check` has passed: `npm run check && git push && kitshn deploy --app stickfight`. One person deploys. Tests against the live site leave rows in `moves`; delete your own and only those.
 - Commits do not credit tools or models.

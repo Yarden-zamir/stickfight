@@ -11,6 +11,7 @@
     "start": "node tests/web/serve.mjs",
     "dev": "SITE=http://127.0.0.1:8787 KITSHN_TRY_AS=anonymous kitshn try --port 8787",
     "archive": "node tools/archive.mjs",
+    "check": "prettier --check . && npm test",
     "test": "node --test \"tests/**/*.test.js\"",
     "test:browser": "node tests/web/play.e2e.mjs",
     "format": "prettier --write .",
