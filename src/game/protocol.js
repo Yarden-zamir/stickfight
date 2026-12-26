@@ -317,6 +317,7 @@ function view(state) {
       cheese: player.cheese,
       dealt: player.dealt,
       ready: state.status === 'live' && didPart(state, player),
+      missed: player.missed, // turns in a row, up to the last round
       key: player.key,
     }
   const { match, status, round, pot, phase, since, created, ended, rules, rounds, winner, reason, turn } = state

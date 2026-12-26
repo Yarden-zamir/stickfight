@@ -312,6 +312,17 @@ test('late: not before the deadline, not by somebody who owes something, not aga
   assert.deepEqual([passed.state().round, passed.state().boards.a.length], [2, 1])
 })
 
+test('everybody can see that a seat missed its last turn', () => {
+  const g = game().live()
+  g.seal('a', 1)
+    .late('a', 1, 1 + TURN)
+    .show('a', 1)
+  const { round, a, b, rounds } = g.state()
+  assert.deepEqual([round, a.missed, b.missed, rounds[0].decks.b.length], [2, 0, 1, 0])
+  g.seal('a', 2).show('b', 2).show('a', 2)
+  assert.equal(g.state().b.missed, 0, 'a played round forgives')
+})
+
 test('two passes in a row lose, a played round in between forgives', () => {
   const pass = (g, round) => {
     const at = g.time - T0

@@ -82,7 +82,7 @@ The full table of states and moves is in [protocol.md](protocol.md).
 
 ```
 { match, status: 'waiting' | 'live' | 'done', round, pot, phase, since, deadline, created, ended, private, rules,
-  a, b: { name, color, cheese, dealt, ready, key } (b is null while waiting),
+  a, b: { name, color, cheese, dealt, ready, missed, key } (b is null while waiting),
   boards: { a: [cards], b: [cards] },              every card shown so far, with its `round`
   rounds: [{ round, beats, winner, ko, hp, dealt, beyond?, prize, bonus, taunts: {a, b}, decks: {a, b}, cheese: {a, b} }],
   seals: { a: hash | null, b: hash | null },       the cards that count in this round, also when they were shown without a seal
