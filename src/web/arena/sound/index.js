@@ -32,7 +32,10 @@ const RANK = {
   vanish: 1,
   cheer: 1,
   ooh: 1,
+  deal: 1,
 }
+/** These lie under everything else. Nothing silences them, and they silence nothing. */
+const BEDS = new Set(['cheer', 'ooh', 'wedge'])
 const RINGS = {
   ko: 1.5,
   win: 2,
@@ -63,6 +66,10 @@ export function createSound() {
   let volume = Math.min(1, Math.max(0, +(saved('volume') ?? 0.8)))
   let busy = { rank: -1, until: 0 }
   let hush = false
+  let ready = false // the browser has allowed sound
+  let held = false
+  let holding = 0
+  let around = {} // the last levels of the room
   const heard = {}
   const mixer = createMixer()
   const voices = createVoices(mixer)
@@ -75,14 +82,30 @@ export function createSound() {
   setInterval(() => live() && songs && band.keepPlaying(), 60)
   document.addEventListener('visibilitychange', () => {
     const { ac } = mixer
-    if (ac) document.hidden ? ac.suspend() : on && ac.resume()
+    if (ac) document.hidden ? ac.suspend() : on && !held && ac.resume()
   })
+
+  async function wake() {
+    boot()
+    await mixer.ac.resume()
+    ready = true
+    if (held) await mixer.ac.suspend()
+  }
+
+  /** Whether a level of the room has changed enough to tell the sound card. It is asked in every step of the fight. */
+  function changes(what, level) {
+    const now = level + (band.heat() ? 10 : 0)
+    if (!live() || (now ? Math.abs(now - around[what]) < 0.02 : around[what] === 0)) return false
+    around[what] = now
+    return true
+  }
+
   return {
     get on() {
       return on
     },
     get running() {
-      return !!live()
+      return !!(live() || (on && held && ready)) // a pause is not silence that a tap has to end
     },
     get songs() {
       return songs
@@ -91,17 +114,12 @@ export function createSound() {
       return volume
     },
     async unlock() {
-      if (!on) return
-      boot()
-      await mixer.ac.resume()
+      if (on) await wake()
     },
     async set(v) {
       on = v
       saved('sound', v ? 'on' : 'off')
-      if (v) {
-        boot()
-        await mixer.ac.resume()
-      }
+      if (v) await wake()
       mixer.out?.gain.setTargetAtTime(v ? volume : 0, now(), 0.03)
     },
     setVolume(v) {
@@ -120,21 +138,45 @@ export function createSound() {
       const rank = RANK[name] ?? 0
       if (!live() || hush || now() - (heard[id] ?? -1) < 0.07) return
       const under = now() < busy.until ? busy.rank - rank : -1
-      if (under > 1 || (band.heat() && !rank)) return
+      const bed = BEDS.has(name)
+      if (!bed && (under > 1 || (band.heat() && !rank))) return
       heard[id] = now()
-      if (under < 0)
+      if (under < 0 && !bed)
         busy = { rank, until: now() + (name === 'impact' ? 0.16 + (arg?.h ?? 0.3) * 0.45 : (RINGS[name] ?? 0)) }
-      const { ac, hits, sfx } = mixer
-      const p = ac.createStereoPanner()
-      const g = ac.createGain()
-      g.gain.value = under < 0 ? 1 : under ? 0.4 : 0.6
-      p.pan.value = Math.max(-0.7, Math.min(0.7, pan))
-      p.connect(g).connect(HEAVY.has(name) ? hits : sfx)
-      mixer.to = p
+      const { ac, blows, effects } = mixer
+      const way = (to, louder = 1) => {
+        const p = ac.createStereoPanner()
+        const g = ac.createGain()
+        g.gain.value = louder * (under < 0 ? 1 : under ? 0.4 : 0.6)
+        p.pan.value = Math.max(-0.7, Math.min(0.7, pan))
+        p.connect(g).connect(to)
+        return p
+      }
+      mixer.to = way(HEAVY.has(name) ? blows : effects)
+      mixer.beside = name === 'impact' ? way(effects, 1.15) : null
       try {
         bank[name](arg)
       } finally {
-        mixer.to = sfx
+        mixer.to = effects
+      }
+    },
+    /** Another scene begins: nothing of the last one goes on. */
+    cut() {
+      mixer.cut()
+      busy = { rank: -1, until: 0 }
+    },
+    /** A pause stops the clock of the sound. Everything goes on from there afterwards, music and effects. */
+    hold(v) {
+      held = v
+      clearTimeout(holding)
+      const { ac, out } = mixer
+      if (!ac || !ready) return
+      if (v) {
+        out.gain.setTargetAtTime(0, now(), 0.012)
+        holding = setTimeout(() => ac.suspend(), 70)
+      } else {
+        out.gain.setTargetAtTime(on ? volume : 0, now(), 0.012)
+        if (!document.hidden) ac.resume()
       }
     },
     /** The strike of the countdown. Answers how many seconds from now it comes. */
@@ -152,17 +194,21 @@ export function createSound() {
     },
     /** 0 is silence, 1 is both fighters at full power. */
     aura(level) {
-      if (live()) {
+      if (changes('aura', level)) {
         const { hum } = mixer
         hum.g.gain.setTargetAtTime(level * (band.heat() ? 0.035 : 0.07), now(), 0.15)
         hum.f.frequency.setTargetAtTime(150 + level * 520, now(), 0.15)
       }
     },
-    /** The room: a low murmur that rises with the excitement of the crowd. */
+    /** The room: a low murmur that rises with the excitement of the crowd. 0 is silence. */
     crowd(level) {
-      if (live()) {
+      if (changes('crowd', level)) {
         const { air } = mixer
-        air.g.gain.setTargetAtTime((0.025 + Math.min(1.5, level) * 0.07) * (band.heat() ? 0.5 : 1), now(), 0.25)
+        air.g.gain.setTargetAtTime(
+          (level && 0.025 + Math.min(1.5, level) * 0.07) * (band.heat() ? 0.5 : 1),
+          now(),
+          0.25,
+        )
         air.f.frequency.setTargetAtTime(280 + level * 260, now(), 0.25)
       }
     },

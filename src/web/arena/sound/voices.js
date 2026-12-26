@@ -13,7 +13,7 @@ export function createVoices(mixer) {
   }
 
   function tone(f0, f1, d, { type = 'sine', v = 0.3, at = 0, a = 0.006, echo = 0, lp = 0, to = mixer.to } = {}) {
-    const { ac, wet } = mixer
+    const { ac, echo: hall } = mixer
     const o = ac.createOscillator()
     const g = ac.createGain()
     const t = now() + at
@@ -33,13 +33,13 @@ export function createVoices(mixer) {
     if (echo && to !== mixer.bus) {
       const e = ac.createGain()
       e.gain.value = echo === true ? 1 : echo
-      g.connect(e).connect(wet)
+      g.connect(e).connect(hall)
     }
     o.start(t)
     o.stop(t + a + d + 0.05)
   }
   function hiss(f0, f1, d, { type = 'bandpass', q = 1, v = 0.3, at = 0, a = 0.008, echo = false, to = mixer.to } = {}) {
-    const { ac, wet, noise } = mixer
+    const { ac, echo: hall, noise } = mixer
     const s = ac.createBufferSource()
     const f = ac.createBiquadFilter()
     const g = ac.createGain()
@@ -53,7 +53,7 @@ export function createVoices(mixer) {
     env(g, t, v, a, d)
     s.connect(f).connect(g)
     g.connect(to)
-    if (echo && to !== mixer.bus) g.connect(wet)
+    if (echo && to !== mixer.bus) g.connect(hall)
     s.start(t, Math.random())
     s.stop(t + a + d + 0.05)
   }

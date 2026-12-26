@@ -21,7 +21,14 @@ export function createBand({ mixer, voices }) {
   function arrange(T) {
     if (heat)
       return {
-        drum: heat > 3 ? 'x...x...x...x.x.' : heat > 1 ? 'x.....x.x.......' : 'x...............',
+        drum:
+          heat > 4
+            ? 'x...x.x.x...x.xx'
+            : heat > 3
+              ? 'x...x...x...x.x.'
+              : heat > 1
+                ? 'x.....x.x.......'
+                : 'x...............',
         bass:
           heat > 3
             ? T.bass
@@ -29,13 +36,14 @@ export function createBand({ mixer, voices }) {
               ? [0, R, 0, R, 0, R, 0, R, 0, R, 0, R, 0, R, 0, R]
               : [0, R, R, R, 0, R, R, R, 0, R, R, R, 0, R, R, R],
         pedal: heat < 4,
-        arp: heat === 3,
+        arp: heat === 3 || heat > 4,
         lead: heat > 3,
+        push: heat > 4,
       }
     return {
       drum: energy ? T.drum : 'x.......x.......',
       bass: T.bass,
-      arp: energy === 1,
+      arp: energy === 1 || energy > 2,
       lead: step % 32 ? !!plan?.lead && energy > 1 : energy > 1,
       push: energy > 2,
     }
@@ -54,9 +62,13 @@ export function createBand({ mixer, voices }) {
     const base = T.root + shift
     const voice = (n, d, o) => tone(hz(n), hz(n), d, { at, to, ...o })
     if (plan.drum[i] === 'x') drum(i % 8 ? 52 : 44, 0.24, i % 8 ? 0.18 : 0.32, at, to)
-    if (i === 8 && !plan.pedal) hiss(900, 300, 0.16, { type: 'lowpass', v: plan.push ? 0.2 : 0.14, at, to })
+    if (i === 8 && !plan.pedal) hiss(900, 300, 0.16, { type: 'lowpass', v: plan.push ? 0.26 : 0.14, at, to })
     if (plan.bass[i] != null)
-      voice(base - 12 + plan.bass[i], len * 1.7, { type: 'sawtooth', v: 0.14, lp: heat ? 260 + heat * 50 : 380 })
+      voice(base - 12 + plan.bass[i], len * 1.7, {
+        type: 'sawtooth',
+        v: plan.push ? 0.18 : 0.14,
+        lp: plan.push ? 620 : heat ? 260 + heat * 50 : 380,
+      })
     if (!i)
       chord.forEach((n, k) =>
         voice(base + 12 + n, len * 15, { type: 'triangle', v: 0.032, a: 0.25 + k * 0.02, lp: 900 }),

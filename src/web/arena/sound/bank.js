@@ -19,11 +19,12 @@ export function createBank({ mixer, voices, band }) {
     scrap(h) {
       snap(0.55 + h * 0.3, 1700)
       tone(210, 60, 0.12, { type: 'triangle', v: 0.35, a: 0.001 })
+      drum(150, 0.09, 0.5, 0.06) // elbow and knee
     },
     kick(h) {
       snap(0.75, 1900)
       tone(300, 70, 0.1, { type: 'triangle', v: 0.5, a: 0.001 })
-      hiss(700, 120, 0.22, { type: 'lowpass', v: 0.55, a: 0.002 })
+      hiss(900, 160, 0.22, { type: 'lowpass', v: 0.8, a: 0.002 })
     },
     jump_kick(h) {
       snap(0.85, 2300)
@@ -37,13 +38,14 @@ export function createBank({ mixer, voices, band }) {
     },
     uppercut(h) {
       snap(1, 2500)
-      tone(95, 420, 0.24, { type: 'sawtooth', v: 0.3, a: 0.004, lp: 1300 })
+      tone(95, 420, 0.24, { type: 'sawtooth', v: 0.5, a: 0.004, lp: 1300 })
       hiss(420, 2300, 0.26, { v: 0.4, q: 0.8, at: 0.02, a: 0.03, echo: true })
     },
     grab(h) {
       snap(0.6, 1200)
       tone(120, 44, 0.3, { type: 'sawtooth', v: 0.4, a: 0.002, lp: 500 })
       hiss(420, 90, 0.34, { type: 'lowpass', v: 0.7, a: 0.002 })
+      drum(90, 0.16, 0.6, 0.12) // the second hand
     },
     cheese_throw(h) {
       for (let i = 0; i < 3; i++) {
@@ -52,21 +54,42 @@ export function createBank({ mixer, voices, band }) {
       }
     },
     fondue(h) {
-      snap(1, 1500)
-      tone(180, 24, 1.1, { type: 'sawtooth', v: 0.8, a: 0.002, lp: 700, echo: 0.6 })
-      hiss(1500, 60, 1.3, { type: 'lowpass', v: 1, a: 0.002, echo: true })
+      snap(0.7, 1500)
+      tone(180, 24, 1.1, { type: 'sawtooth', v: 0.55, a: 0.002, lp: 700, echo: 0.6 })
+      hiss(1500, 60, 1.3, { type: 'lowpass', v: 0.7, a: 0.002, echo: true })
       for (let i = 0; i < 4; i++) drum(50 + Math.random() * 30, 0.2, 0.5, 0.16 + i * 0.11)
     },
+  }
+  /** The pitch and the length of the thump under each blow: light ones knock, throws and the beam boom. */
+  const BODY = {
+    jab: [1.3, 0.8],
+    scrap: [1.1, 0.9],
+    kick: [0.9, 1],
+    jump_kick: [1.5, 1.1],
+    sweep: [0.75, 0.8],
+    uppercut: [1.7, 1.3],
+    grab: [0.6, 1.6],
+    cheese_throw: [2, 0.6],
+    fondue: [0.5, 2],
   }
   const bank = {
     /** One landed blow. h is its weight from 0 to 1, so every point of damage is audible. */
     impact({ move, h = 0.3 } = {}) {
       dip(h)
+      const [pitch, long] = BODY[move] ?? BODY.jab
       const k = vary(1, 0.07) * (1.12 - h * 0.32)
-      const len = 0.1 + h * 0.2
+      const len = (0.1 + h * 0.2) * long
+      // What tells the moves apart stays out of the overdrive, which would swallow it.
+      const blow = mixer.to
+      mixer.to = mixer.beside ?? blow
       ;(FLAVOUR[move] || FLAVOUR.jab)(h)
-      tone(250 * k, 48 * k, len, { v: 0.85 + h * 0.5, a: 0.001 })
-      tone(82 * k, 27, 0.2 + h * 0.75, { v: 0.45 + h * 0.8, a: 0.003, echo: h > 0.35 ? 0.5 : 0 })
+      mixer.to = blow
+      tone(250 * k * pitch, 48 * k * pitch, len, { v: 0.85 + h * 0.5, a: 0.001 })
+      tone(82 * k * Math.sqrt(pitch), 27, (0.2 + h * 0.75) * long, {
+        v: 0.32 + h * 0.6,
+        a: 0.003,
+        echo: h > 0.35 ? 0.5 : 0,
+      })
       if (h > 0.35) {
         hiss(900, 55, 0.35 + h * 0.7, { type: 'lowpass', v: 0.4 + h * 0.5, a: 0.003, echo: true })
         for (let i = 0; i < 1 + h * 4; i++)
@@ -75,8 +98,8 @@ export function createBank({ mixer, voices, band }) {
     },
     splat({ h = 0.5 } = {}) {
       const k = vary(1, 0.15)
-      hiss(1500 * k, 180, 0.1 + h * 0.12, { type: 'lowpass', v: 0.3 + h * 0.25, a: 0.002 })
-      tone(260 * k, 70, 0.12 + h * 0.08, { type: 'triangle', v: 0.3 + h * 0.2, a: 0.002 })
+      hiss(1500 * k, 180, 0.1 + h * 0.12, { type: 'lowpass', v: 0.6 + h * 0.5, a: 0.002 })
+      tone(260 * k, 70, 0.12 + h * 0.08, { type: 'triangle', v: 0.6 + h * 0.4, a: 0.002 })
     },
     grumble({ h = 0.5 } = {}) {
       for (let i = 0; i < 6; i++) {
@@ -196,15 +219,15 @@ export function createBank({ mixer, voices, band }) {
     boo() {
       for (let i = 0; i < 7; i++) {
         const f = 98 + Math.random() * 70
-        tone(f, f * 0.78, 0.85, { type: 'sawtooth', v: 0.06, a: 0.12, lp: 480, at: Math.random() * 0.1, echo: true })
+        tone(f, f * 0.78, 0.85, { type: 'sawtooth', v: 0.1, a: 0.12, lp: 480, at: Math.random() * 0.1, echo: true })
       }
       hiss(300, 230, 0.8, { v: 0.12, q: 3, a: 0.12 })
     },
     cheer() {
-      hiss(520, 900, 1.6, { v: 0.24, q: 0.6, a: 0.3, echo: true })
+      hiss(520, 900, 1.6, { v: 0.4, q: 0.6, a: 0.3, echo: true })
       for (let i = 0; i < 8; i++) {
         const f = 210 + Math.random() * 260
-        tone(f, f * 1.2, 0.8, { type: 'triangle', v: 0.035, a: 0.15, at: Math.random() * 0.5, echo: true })
+        tone(f, f * 1.2, 0.8, { type: 'triangle', v: 0.055, a: 0.15, at: Math.random() * 0.5, echo: true })
       }
     },
     ooh() {

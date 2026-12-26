@@ -1,6 +1,6 @@
 /** Where all sounds meet: the music, the blows and everything else, with an echo, and two limiters at the end. */
 export function createMixer() {
-  const mixer = { ac: null, now: () => mixer.ac.currentTime, boot, dip }
+  const mixer = { ac: null, now: () => mixer.ac.currentTime, boot, dip, cut }
 
   /** The browser allows sound only after a tap, so everything is built then. root: the lowest note of the tune in Hz. */
   function boot({ volume, songs, root }) {
@@ -36,7 +36,7 @@ export function createMixer() {
     const level = ac.createGain()
     drive.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 2.4))
     drive.oversample = '2x'
-    level.gain.value = 0.92
+    level.gain.value = 0.78
     hits.connect(drive).connect(level).connect(out)
     const n = ac.sampleRate * 2
     const noise = ac.createBuffer(1, n, ac.sampleRate)
@@ -87,7 +87,29 @@ export function createMixer() {
     bed.connect(bf).connect(bg).connect(sfx)
     bed.start()
     const air = { g: bg, f: bf }
-    Object.assign(mixer, { ac, out, sfx, hits, band, bus, duck, muff, wet, noise, hum, air, to: sfx })
+    Object.assign(mixer, { ac, out, sfx, hits, band, bus, duck, muff, wet, noise, hum, air })
+    openScene()
+  }
+
+  /** The effects of one scene go through doors of their own, so that they can all be stopped at once. */
+  function openScene() {
+    const { ac, sfx, hits, wet } = mixer
+    const door = to => {
+      const gain = ac.createGain()
+      gain.connect(to)
+      return gain
+    }
+    Object.assign(mixer, { effects: door(sfx), blows: door(hits), echo: door(wet) })
+    mixer.to = mixer.effects
+  }
+
+  /** Another scene: whatever still sounds or was going to sound fades out at once. */
+  function cut() {
+    if (!mixer.ac) return
+    const old = [mixer.effects, mixer.blows, mixer.echo]
+    for (const { gain } of old) gain.setTargetAtTime(0, mixer.now(), 0.03)
+    setTimeout(() => old.forEach(door => door.disconnect()), 600)
+    openScene()
   }
 
   /** The music steps back for a blow and, for a heavy one, goes dull as if your ears ring. */

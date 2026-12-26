@@ -33,14 +33,8 @@ export function createControls({ stageEl, sound, show, rounds, seeking, tooltips
     $('pp').setAttribute('aria-label', v ? 'Play' : 'Pause')
     $('pp').innerHTML = icon(v ? 'play' : 'pause')
     $('pp').dataset.x = v ? 'Play' : 'Pause'
-    if (v) {
-      sound.aura(0)
-      sound.crowd(0)
-      sound.music(0)
-    } else if (show.phase !== 'wait' && show.phase !== 'end') {
-      sound.music(show.roundIndex + 1)
-      countHeat()
-    }
+    sound.hold(v)
+    if (!v && show.phase !== 'wait' && show.phase !== 'end') countHeat()
   }
 
   const countHeat = () => {
