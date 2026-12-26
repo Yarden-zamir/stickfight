@@ -396,6 +396,16 @@
     height: calc(100dvh - 58px);
     min-height: 230px;
   }
+  /* The countdown needs the height, and what the last beat brought can wait for it. */
+  .phone #stage:has(#count.go) #cap {
+    opacity: 0;
+  }
+  .phone #count {
+    top: 27%;
+  }
+  .phone #count b:not(.ot) {
+    font-size: 96px;
+  }
   .phone #views {
     display: none;
   }
@@ -507,7 +517,7 @@
     font-size: 12px;
   }
   .cs {
-    bottom: 58px;
+    bottom: max(58px, calc(var(--cap, 0px) + 10px));
   }
   .cs .hand,
   .mv {

@@ -15,6 +15,8 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
   const { card } = cards
   const { renderer } = picture
 
+  let captionHeight = 0
+
   /** Everything that lies over the picture, once per frame. */
   function drawHud() {
     const { fighting } = show
@@ -26,6 +28,10 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
     $('ca').hidden = $('cb').hidden = !fighting && !(show.phase === 'outro' && stageEl.clientWidth > 700)
     stageEl.classList.toggle('result', show.phase === 'outro')
     put('cap', fighting ? caption() : '')
+    if ($('cap').offsetHeight !== captionHeight) {
+      captionHeight = $('cap').offsetHeight
+      stageEl.style.setProperty('--cap', captionHeight + 'px') // on a phone the cards stand on it
+    }
     $('track').hidden = !inRound
     if (inRound) {
       drawTrack()
@@ -35,15 +41,20 @@ export function createHud({ show, stageEl, track, log, talk, pops, fighters, car
       labels.nameMoves()
       roundHud(fighting)
       if (show.phase === 'outro') outroHud()
-    } else waitingHud()
+    } else {
+      stageEl.classList.remove('film', 'hot')
+      waitingHud()
+    }
     placeSqueaks()
+    const roof = ($('hud').hidden ? 10 : $('hud').offsetHeight + 4) + topSqueak()
+    $('count').style.top = topSqueak() ? `max(20%, ${roof}px)` : '' // the bubble of a phone stands where it counts
     if (show.phase !== 'intro') put('deal', '')
     if (!inRound)
       for (const side of SIDES) {
         $('u' + side).hidden = true
         $('m' + side).textContent = ''
       }
-    placePops(($('hud').hidden ? 10 : $('hud').offsetHeight + 4) + topSqueak(), labels.obstacles)
+    placePops(roof, labels.obstacles)
   }
 
   /** What the last beat brought. While the next one is on its way it says which beat it tells about, and then it goes. */

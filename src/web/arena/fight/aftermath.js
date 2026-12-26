@@ -50,7 +50,9 @@ export function createAftermath({
     if (result === 'interrupted') pop(side, 'SNACK RUINED', above(4.6), '', '#ff4d6d', 28)
     if (event.bonus) pop(side, event.bonus.word, above(4.4), 'word', '#3fd0ff', 30)
     if (result === 'healed') {
-      pop(side, '+' + (event.hp - fighter.hp), above(4), 'dmg', '#7cf25a', 46)
+      const healed = event.hp - fighter.hp
+      if (healed) pop(side, '+' + healed, above(4), 'dmg', '#7cf25a', 46)
+      else pop(side, 'ALREADY FULL', above(4), 'word', '#7cf25a', 32)
       burst(above(1.6), 50, ['#7cf25a', GOLD], 4, { grav: 5, life: 1.2 })
       ring(above(0), '#7cf25a', 3, { flat: true })
       sound.play('eat')

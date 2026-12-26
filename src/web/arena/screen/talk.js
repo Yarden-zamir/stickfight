@@ -45,7 +45,7 @@ export function createTalk({ stage, stageEl, fighters, show, texts, sound, moods
   function signsInWay() {
     const W = stageEl.clientWidth
     const H = stageEl.clientHeight
-    return boxesIn(stageEl, '.cs .next, .cs .play > *, .cs .hand, .say, #msg > *, #deal > *, .mv').map(
+    return boxesIn(stageEl, '.cs .next, .cs .play > *, .cs .hand, .say, #msg > *, #count.go > *, #deal > *, .mv').map(
       ({ x, y, w, h }) => ({
         l: ((x - w / 2) / W) * 2 - 1,
         r: ((x + w / 2) / W) * 2 - 1,

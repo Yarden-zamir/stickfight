@@ -29,11 +29,12 @@ export const write = (el, text) => {
 
 /** Where parts of the picture are, as { x, y, w, h } around their middle. */
 export function boxesIn(frame, selector) {
-  const { left, top } = frame.getBoundingClientRect()
+  const { x: left, y: top } = frame.getBoundingClientRect()
+  const [dx, dy] = [left + frame.clientLeft, top + frame.clientTop] // everything is placed from inside the border
   return [...frame.querySelectorAll(selector)]
     .map(el => el.getBoundingClientRect())
     .filter(({ width }) => width)
-    .map(({ x, y, width: w, height: h }) => ({ x: x - left + w / 2, y: y - top + h / 2, w, h }))
+    .map(({ x, y, width: w, height: h }) => ({ x: x - dx + w / 2, y: y - dy + h / 2, w, h }))
 }
 
 /** The big line in the middle of the picture. Without a text it goes away. */

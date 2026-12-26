@@ -29,6 +29,7 @@ export function createCamera({ show, fighters, stage, feel }) {
   let plan = { list: [], side: 1, name: 'wide' }
   let current = null // the shot that is on
   let duel = null // the shot while the sparks run
+  let seesBoth = false // this view is about both fighters
 
   // Scratch values, so that a frame allocates little
   const screenPoint = V3()
@@ -89,12 +90,31 @@ export function createCamera({ show, fighters, stage, feel }) {
     return Math.max(Math.abs(x) / (y < -0.2 ? wide * 0.66 : wide), y > 0 ? y / tall : -y / 0.74)
   }
 
-  /** Whether somebody has left the picture as it is now. */
-  const losesSight = () =>
-    [a, b].flatMap(outline).some(point => {
-      const { x, y, z } = screenPoint.copy(point).project(camera)
+  /** Whether somebody would leave the picture if the camera stood where it is going to stand now. */
+  function losesSight() {
+    testCamera.fov = fov
+    testCamera.aspect = camera.aspect
+    testCamera.updateProjectionMatrix()
+    testCamera.position.copy(place)
+    testCamera.lookAt(cameraLook)
+    testCamera.updateMatrixWorld()
+    return [a, b].flatMap(outline).some(point => {
+      const { x, y, z } = screenPoint.copy(point).project(testCamera)
       return z > 1 || Math.abs(x) > 0.94 || Math.abs(y) > 0.94
     })
+  }
+
+  /** Whoever flies faster than the camera pulls it along, so nobody is gone for more than a blink. */
+  function catchUp() {
+    for (let i = 0; i < 8 && losesSight(); i++) approach(0.25, 0.25)
+  }
+
+  function approach(k, kLook) {
+    place.lerp(goal.place, k)
+    cameraLook.lerp(goal.look, kLook)
+    fov = lerp(fov, goal.fov, k)
+    roll = lerp(roll, goal.roll, k)
+  }
 
   const SHOTS = createShots({ show, a, b, camera, goal, frameUp, fightLine, swing, drama })
 
@@ -115,11 +135,19 @@ export function createCamera({ show, fighters, stage, feel }) {
     goal.fov = 38
     goal.roll = 0
     let speed = null
+    seesBoth = false
     if (phase === 'route') speed = follow(duelShot())
     else if (phase === 'beat' && plan.list.length) speed = follow(beatShot())
     else if (phase === 'intro' && show.t < 2.7) speed = introduce(show.t < 1.35 ? a : b)
     else if (phase === 'outro' && show.round.winner) speed = praise(fighters[show.round.winner], show.round.ko)
     ease(dt, speed ?? circle())
+  }
+
+  /** Stands at once where it would go: after a jump in time, or when the picture got another shape. */
+  function settle() {
+    moveCamera(0)
+    approach(1, 1)
+    ease(0, 0)
   }
 
   function duelShot() {
@@ -145,12 +173,10 @@ export function createCamera({ show, fighters, stage, feel }) {
     const speed = SHOTS[shot.name]({ ...shot, rival: hero === a ? b : a, age: show.clock - shot.born })
     goal.place.y = Math.max(0.4, goal.place.y)
     if (fresh && shot.cut) {
-      place.copy(goal.place)
-      cameraLook.copy(goal.look)
-      fov = goal.fov
-      roll = goal.roll
+      approach(1, 1)
     }
-    return ONE_ONLY.has(shot.name) || !losesSight() ? speed : speed * 3 // whoever flies out of the picture is caught up with
+    seesBoth = !ONE_ONLY.has(shot.name)
+    return speed
   }
 
   function introduce(fighter) {
@@ -178,7 +204,8 @@ export function createCamera({ show, fighters, stage, feel }) {
     goal.roll = face * (ko ? 0.04 : 0)
     goal.place.set(goal.look.x + Math.sin(angle) * far, ko ? 0.8 : 1.5, goal.look.z + Math.cos(angle) * far)
     if (ko) frameUp([a, b], 0.8, 0.72)
-    return ko && losesSight() ? 6 : 2.2
+    seesBoth = ko
+    return 2.2
   }
 
   /** A view that holds both fighters, whatever the shape of the screen. */
@@ -220,10 +247,8 @@ export function createCamera({ show, fighters, stage, feel }) {
   function ease(dt, speed) {
     const k = clamp(1 - Math.exp(-speed * dt))
     const { kick, kickSpeed } = feel
-    place.lerp(goal.place, k)
-    cameraLook.lerp(goal.look, clamp(1 - Math.exp(-speed * 1.5 * dt)))
-    fov = lerp(fov, goal.fov, k)
-    roll = lerp(roll, goal.roll, k)
+    approach(k, clamp(1 - Math.exp(-speed * 1.5 * dt)))
+    if (seesBoth && dt) catchUp()
     kickSpeed.addScaledVector(kick, -260 * dt).multiplyScalar(Math.exp(-13 * dt))
     kick.addScaledVector(kickSpeed, dt).clampLength(0, 1.6)
     // Shake is smooth noise that fades, never random jumps: the picture trembles but stays readable.
@@ -231,16 +256,17 @@ export function createCamera({ show, fighters, stage, feel }) {
     const shake = Math.min(1, feel.shake) ** 1.4
     const nx = (Math.sin(T * 41) + Math.sin(T * 27.3 + 1.7)) / 2
     const ny = (Math.sin(T * 36.7 + 0.6) + Math.sin(T * 23.1 + 4)) / 2
-    camera.position.copy(place).add(kick)
+    const jolt = clamp(camera.aspect, 0.4, 1) // the same push moves a narrow picture much further
+    camera.position.copy(place).addScaledVector(kick, jolt)
     camera.position.x += nx * shake * 0.34
     camera.position.y = Math.max(0.32, camera.position.y + ny * shake * 0.28)
     camera.fov = fov - feel.punch * 4.5
     camera.updateProjectionMatrix()
-    camera.lookAt(target.copy(cameraLook).addScaledVector(kick, 1.25))
+    camera.lookAt(target.copy(cameraLook).addScaledVector(kick, 1.25 * jolt))
     camera.rotateZ(roll + nx * shake * 0.02)
     camera.updateMatrixWorld()
-    stage.clearView()
+    stage.clearView([a, b].filter(fighter => fighter.floorClock != null).flatMap(outline), dt || 1)
   }
 
-  return { forgetShots, planShots, drama, moveCamera, fightLine, swing, shot: () => current }
+  return { forgetShots, planShots, drama, moveCamera, settle, fightLine, swing, shot: () => current }
 }

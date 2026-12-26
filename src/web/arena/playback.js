@@ -35,6 +35,7 @@ export function createPlayback({
   let onFrame = null
   let last = 0
   let drawn = [] // the moment that the page shows
+  let drawnSize = ''
   let owed = true // the picture of it was not drawn yet
   let announced = show.phase
 
@@ -150,6 +151,8 @@ export function createPlayback({
   function draw() {
     const now = moment()
     if (!show.paused || now.some((value, i) => value !== drawn[i])) {
+      if (show.paused && picture.size() !== drawnSize) director.settle() // a turned phone needs another view
+      drawnSize = picture.size()
       drawn = now
       owed = true
       hud.drawHud()

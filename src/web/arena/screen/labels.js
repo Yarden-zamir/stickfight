@@ -4,9 +4,10 @@ import { V3, clamp } from '../lib/math.js'
 import { SIDES, otherSide } from '../lib/ring.js'
 
 const GAP = 6
+const EDGE = 8 // the outline of the letters is wider than their box
 const LEAST = 11 // the smallest letters of a name
 /** Everything a flying word has to stay away from. */
-const SOLID = '#preview, #msg > *, #count > *, .mv, .say, .squeak, #cap > *, .cs .next, .cs .play > *, .cs .hand'
+const SOLID = '#preview, #msg > *, #count.go > *, .mv, .say, .squeak, #cap > *, .cs .next, .cs .play > *, .cs .hand'
 const overlap = (p, q) => Math.abs(p.x - q.x) < (p.w + q.w) / 2 + GAP && Math.abs(p.y - q.y) < (p.h + q.h) / 2
 
 /** Labels that follow the fighters: the names of their moves and what they say before a round. */
@@ -17,7 +18,12 @@ export function createLabels({ stageEl, stage, show, fighters }) {
   const screenPoint = V3()
 
   /** During the last blow of a round only the words of the blow are on. */
-  const obstacles = () => boxesIn(stageEl, stageEl.classList.contains('film') ? '#msg > *' : SOLID)
+  const obstacles = () =>
+    boxesIn(stageEl, stageEl.classList.contains('film') ? '#msg > *' : SOLID).map(box => ({
+      ...box,
+      w: box.w + EDGE,
+      h: box.h + EDGE,
+    }))
 
   /** The middle of a label of this height that is right below the bars. */
   const highest = height => $('hud').offsetHeight + height / 2 + GAP

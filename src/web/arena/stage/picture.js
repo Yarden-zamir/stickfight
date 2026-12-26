@@ -98,6 +98,12 @@ export function createPicture({ canvas, stage, stageEl, sparkles, feel }) {
   }).observe(stageEl)
   new IntersectionObserver(entries => (inView = entries.at(-1).isIntersecting)).observe(stageEl)
 
+  // The browser may take the graphics card away and give it back, as phones do. The canvas is empty then.
+  canvas.addEventListener('webglcontextrestored', () => {
+    warmFor = null
+    render()
+  })
+
   /** Whether any of the picture is on the screen, and not below the fold or on a closed stage. */
   const isSeen = () => inView && size !== '' && !document.hidden
 

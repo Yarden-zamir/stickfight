@@ -113,12 +113,15 @@ export function createSeeking({
       show.watched[i] = show.match.rounds[i].beats.length - 1
       show.finished[i] = 1
     }
-    if (before) seek(roundIndex - 1, before.beats.length - 1, -1)
-    else emptyRing()
+    if (before) {
+      seek(roundIndex - 1, before.beats.length - 1, Infinity) // until whoever is beaten lies on the floor
+      clearScene()
+    } else emptyRing()
     show.phase = 'wait'
     show.roundIndex = roundIndex
     track.markTabs()
     sound.music(0)
+    director.settle()
     draw()
   }
 

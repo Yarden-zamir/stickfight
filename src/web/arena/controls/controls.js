@@ -6,7 +6,7 @@ import { SPEEDS } from '../lib/ring.js'
 /** For the music: 1 to 4 for the beats of the meltdown, 5 for overtime. */
 const heatLevel = beat => (isOvertime(beat) ? 5 : isMeltdown(beat) ? beat - BEATS + 4 : 0)
 
-export function createControls({ stageEl, sound, show, rounds, seeking }) {
+export function createControls({ stageEl, sound, show, rounds, seeking, tooltips }) {
   const { goTo } = seeking
   const { beginFinale, beginRound } = rounds
 
@@ -137,6 +137,9 @@ export function createControls({ stageEl, sound, show, rounds, seeking }) {
   }
 
   $('spd').onclick = e => {
+    // A tap changes the speed. The card about it opens for a finger that rests, and would swallow the next tap.
+    e.stopPropagation()
+    tooltips.hints.close()
     const b = e.target.closest('button')
     if (b)
       setSpeed(

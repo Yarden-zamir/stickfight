@@ -32,6 +32,8 @@ export function createRounds({
   const { sendSparks, holdSparks, showPlayed } = sparkRun
   const { markTabs } = track
 
+  $('count').addEventListener('animationend', () => ($('count').className = '')) // its place is free again
+
   /** Wipes whatever the last scene left behind. */
   function clearScene() {
     talk.hushCrowd()
