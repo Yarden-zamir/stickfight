@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cleanCards, improvise, runRound } from '../../src/engine/index.js'
-import { compose, dice, split } from '../../src/web/arena/fight/score.js'
+import { compose, dice, floorTime, sec, split } from '../../src/web/arena/fight/score.js'
 
 const SEATS = ['a', 'b']
 const sum = (list, wanted) => list.filter(wanted).reduce((total, contact) => total + contact.n, 0)
@@ -58,4 +58,39 @@ test('damage is split into whole numbers that add up', () => {
     assert.ok(parts.every(n => n > 0 && Number.isInteger(n)))
   }
   assert.deepEqual(split(0, [1, 1]), [0])
+})
+
+/** A beat as the engine tells it, with only what the score reads. */
+const beatOf = (a, b) => ({ beat: 1, a: { hp: 50, dmg: 0, ...a }, b: { hp: 50, dmg: 0, ...b } })
+
+test('who is hit first in a trade falls after the own blow, and the floor waits for it', () => {
+  const beat = beatOf(
+    { move: 'uppercut', result: 'hit', dmg: 40, hp: 0 },
+    { move: 'grab', result: 'hit', dmg: 32, hp: 0 },
+  )
+  const { list, end } = compose(beat, 'trade')
+  const answer = list.findLast(c => c.by === 'a' && c.limb)
+  const drop = list.find(c => c.kind === 'drop')
+  const slam = list.find(c => c.kind === 'slam')
+  assert.equal(drop.to, 'a')
+  assert.ok(drop.launch && drop.t > answer.t, 'thrown after the uppercut')
+  assert.ok(slam.t > drop.t && slam.t <= end, 'and slammed after that')
+  assert.equal(list.filter(c => c.to === 'a' && c.launch).length, 1, 'only once')
+})
+
+test('a beat lasts until a beaten fighter lies on the floor', () => {
+  const { list, end } = compose(beatOf({ move: 'kick', result: 'hit', dmg: 9 }, { move: 'charge', hp: 0 }), 'fall')
+  assert.ok(end >= list.at(-1).t + sec(floorTime('kick')))
+})
+
+test('a beam is caught once and comes back', () => {
+  const beat = beatOf({ move: 'fondue', result: 'parried' }, { move: 'parry', result: 'parry', dmg: 10 })
+  const { list } = compose(beat, 'beam')
+  assert.deepEqual(
+    list.map(c => [c.kind, c.by, c.n]),
+    [
+      ['caught', 'a', 0],
+      ['hit', 'b', 10],
+    ],
+  )
 })
