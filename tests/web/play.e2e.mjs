@@ -110,11 +110,20 @@ const settled = element =>
       }),
   )
 
-async function visitor(name, view) {
+/** `wide` brings letters as wide as those of some other systems, where a line breaks earlier than on this one. */
+async function visitor(name, { wide, ...view }) {
   const context = await browser.createBrowserContext()
   const page = await context.newPage()
   page.setDefaultTimeout(patience(30))
   if (BLIND) await page.evaluateOnNewDocument(drawNothing)
+  if (wide)
+    await page.evaluateOnNewDocument(() =>
+      addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style')
+        style.textContent = '* { font-family: Verdana, "DejaVu Sans", sans-serif !important }'
+        document.head.append(style)
+      }),
+    )
   await page.setViewport(view)
   const errors = []
   // An error on the page ends its story at once instead of after a timeout.
@@ -210,6 +219,9 @@ async function visitor(name, view) {
   return self
 }
 
+/** What a test against nobody says: what happened, and never that it was a win. */
+const STILL = /^(They fall on beat|\d+ damage in|You)/
+
 const HANDS = [
   ['jump_kick', 'uppercut', 'gate', 'kick', 'sweep'],
   ['sweep', 'grab', 'cheese_throw'],
@@ -294,6 +306,69 @@ const audit = touch =>
   }).toString()})(${touch})`
 const check = async (who, where, touch) => assert.deepEqual(await who.page.evaluate(audit(touch)), [], where)
 
+/** Everything that a small phone has to show at once. */
+async function smallPhone(more) {
+  const who = await visitor(more.wide ? 'small-wide' : 'small', { ...PHONE, width: 360, height: 640, ...more })
+  await who.lobby()
+  await who.go('#bot')
+  await who.round(1)
+  /** A finger can reach it: it is on the screen, and nothing lies over its middle. */
+  const free = selector =>
+    who.page.$eval(selector, each => {
+      const box = each.getBoundingClientRect()
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      return box.bottom <= innerHeight && box.right <= innerWidth && each.contains(document.elementFromPoint(x, y))
+    })
+  const jab = '.tile[data-take="jab"]'
+  assert.ok(await free(jab), 'the hand')
+  assert.ok(await free('[data-act="lock"]'), 'the button to lock')
+  const cut = await who.page.$$eval('.acts button', all =>
+    all.filter(each => each.scrollWidth > each.clientWidth + 1).map(each => each.textContent),
+  )
+  assert.deepEqual(cut, [], 'no word on a button is cut')
+  const box = await (await who.page.$(jab)).boundingBox()
+  await who.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+  await who.page.waitForSelector('.host .cell.mine')
+  assert.ok(await free('[data-way="out"][data-go="down"]'), 'the pipe of the card')
+  assert.ok(await free('[data-way="miss"][data-go="down"]'), 'the pipe for a miss')
+  assert.ok(await free('[data-act="back"]'), 'take back')
+  await check(who, 'a card on a small phone', true)
+  await who.shot('card')
+  await who.press('[data-act="try"]')
+  await who.page.waitForSelector('body.previewing .beats')
+  for (const each of ['[data-beat="2"]', '[data-foe="jab"]', '[data-act="step"]']) assert.ok(await free(each), each)
+  await check(who, 'a test on a small phone', true)
+  await who.shot('test')
+  await who.press('.shut')
+  assert.equal(await who.page.$('.beats'), null)
+  assert.match(await who.text('.status'), /^3 cards left/, 'back to what comes next')
+  await who.press('[data-take="gate"]')
+  await who.press('dialog.sentence [data-use]')
+  await who.page.waitForSelector('.b-panel .ask')
+  for (const each of ['[data-way="0"][data-go="down"]', '[data-way="else"][data-go="down"]'])
+    assert.ok(await free(each), each)
+  const gate = '.host .cell.mine .cd.gate'
+  assert.match(await who.page.$eval(`${gate} .w0`, row => row.innerText), /close/, 'the question in a word')
+  const spare = await who.page.$eval(`${gate} .w0 .slim .cond`, word => {
+    const letters = document.createRange()
+    letters.selectNodeContents(word)
+    const card = word.closest('.gate')
+    const edge = parseFloat(getComputedStyle(card).borderRightWidth)
+    return card.getBoundingClientRect().right - edge - letters.getBoundingClientRect().right
+  })
+  assert.ok(spare >= 0, `the word is cut by ${-spare} px`)
+  await who.shot('gate')
+  await who.press('[data-act="try"]')
+  await who.page.waitForSelector('body.previewing .beats')
+  const [fight, board] = await who.page.evaluate(() =>
+    ['#player', '.host > .pipes'].map(each => document.querySelector(each).getBoundingClientRect().toJSON()),
+  )
+  assert.ok(board.height > 120 && board.top >= fight.bottom, 'the board stays in sight during a test')
+  for (const each of ['[data-foe="jab"]', '[data-act="step"]']) assert.ok(await free(each), each)
+  await who.shot('test-gate')
+  return who
+}
+
 const stories = {
   async 'a whole match against the bot, with taps on a phone'() {
     const who = await visitor('phone', PHONE)
@@ -343,7 +418,7 @@ const stories = {
         assert.equal((await who.page.$$('.host .cell.mine')).length, 5, 'the draft survives')
       }
       await who.press('[data-act="try"]')
-      assert.match(await who.text('.status'), /^Against somebody who stands still: /)
+      assert.match(await who.text('.status'), STILL)
       await check(who, `test fight, round ${round}`, true)
       if (round < 3) {
         assert.equal(
@@ -352,9 +427,7 @@ const stories = {
         )
         for (const level of ['hard', 'known', 'normal', 'easy', 'still'].slice(round === 1 ? 2 : 0)) {
           await who.choose('[data-against]', level)
-          const said =
-            { known: /^Without their new cards/, still: /^Against somebody/ }[level] ??
-            new RegExp(`of 5 ${level} guesses`)
+          const said = { known: /^Without their new cards/, still: STILL }[level] ?? new RegExp(`of 5 ${level} guesses`)
           assert.match(await who.text('.status'), said)
           await who.shot(`try-${round}-${level}`)
         }
@@ -480,7 +553,7 @@ const stories = {
     await who.shot('laid')
 
     await who.press('[data-act="try"]')
-    assert.match(await who.text('.status'), /^Against somebody who stands still: /)
+    assert.match(await who.text('.status'), STILL)
     assert.match(await who.text('.b-panel .notes'), /The gate on A2 (said yes|always said)/)
     await check(who, 'the test', true)
     await pause(300)
@@ -506,7 +579,7 @@ const stories = {
     assert.match(await who.text('.told'), /^Beat 2./)
     await who.press('[data-foe="block"]')
     assert.match(await who.text('.told'), /^Beat 2\..*Shield Push/)
-    assert.match(await who.text('.status'), /^With your 1 choice for them: /)
+    assert.match(await who.text('.status'), /^With your 1 choice: /)
     assert.notDeepEqual(await damage(), before)
     await pause(900)
     await who.shot('steered')
@@ -515,7 +588,7 @@ const stories = {
     await who.press('[data-act="try"]')
     assert.match(await who.text('.status'), /^With your 1 choice/, 'the choices stay for the next test')
     await who.press('[data-act="forget"]')
-    assert.match(await who.text('.status'), /^Against somebody/)
+    assert.match(await who.text('.status'), STILL)
     return who
   },
 
@@ -885,60 +958,8 @@ const stories = {
   },
 
   async 'a small phone shows the hand, the pipes and the choices for the rival'() {
-    const who = await visitor('small', { ...PHONE, width: 360, height: 640 })
-    await who.lobby()
-    await who.go('#bot')
-    await who.round(1)
-    /** A finger can reach it: it is on the screen, and nothing lies over its middle. */
-    const free = selector =>
-      who.page.$eval(selector, each => {
-        const box = each.getBoundingClientRect()
-        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
-        return box.bottom <= innerHeight && each.contains(document.elementFromPoint(x, y))
-      })
-    const jab = '.tile[data-take="jab"]'
-    assert.ok(await free(jab), 'the hand')
-    const box = await (await who.page.$(jab)).boundingBox()
-    await who.page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
-    await who.page.waitForSelector('.host .cell.mine')
-    assert.ok(await free('[data-way="out"][data-go="down"]'), 'the pipe of the card')
-    assert.ok(await free('[data-way="miss"][data-go="down"]'), 'the pipe for a miss')
-    assert.ok(await free('[data-act="back"]'), 'take back')
-    await check(who, 'a card on a small phone', true)
-    await who.shot('card')
-    await who.press('[data-act="try"]')
-    await who.page.waitForSelector('body.previewing .beats')
-    for (const each of ['[data-beat="2"]', '[data-foe="jab"]', '[data-act="step"]']) assert.ok(await free(each), each)
-    await check(who, 'a test on a small phone', true)
-    await who.shot('test')
-    await who.press('.shut')
-    assert.equal(await who.page.$('.beats'), null)
-    assert.match(await who.text('.status'), /^3 cards left/, 'back to what comes next')
-    await who.press('[data-take="gate"]')
-    await who.press('dialog.sentence [data-use]')
-    await who.page.waitForSelector('.b-panel .ask')
-    for (const each of ['[data-way="0"][data-go="down"]', '[data-way="else"][data-go="down"]'])
-      assert.ok(await free(each), each)
-    const gate = '.host .cell.mine .cd.gate'
-    assert.match(await who.page.$eval(`${gate} .w0`, row => row.innerText), /close/, 'the question in a word')
-    const spare = await who.page.$eval(`${gate} .w0 .slim .cond`, word => {
-      const letters = document.createRange()
-      letters.selectNodeContents(word)
-      const card = word.closest('.gate')
-      const edge = parseFloat(getComputedStyle(card).borderRightWidth)
-      return card.getBoundingClientRect().right - edge - letters.getBoundingClientRect().right
-    })
-    assert.ok(spare >= 0, `the word is cut by ${-spare} px`)
-    await who.shot('gate')
-    await who.press('[data-act="try"]')
-    await who.page.waitForSelector('body.previewing .beats')
-    const [fight, board] = await who.page.evaluate(() =>
-      ['#player', '.host > .pipes'].map(each => document.querySelector(each).getBoundingClientRect().toJSON()),
-    )
-    assert.ok(board.height > 120 && board.top >= fight.bottom, 'the board stays in sight during a test')
-    for (const each of ['[data-foe="jab"]', '[data-act="step"]']) assert.ok(await free(each), each)
-    await who.shot('test-gate')
-    return who
+    await smallPhone({})
+    return smallPhone({ wide: true })
   },
 
   async 'on a full board a card can be chosen before its cell'() {
