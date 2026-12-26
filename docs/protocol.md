@@ -10,7 +10,7 @@ The rows of the ledger are the only record. Their order and their `createdAt` co
 
 | State          | Move              | Condition                                                                                                          | Next state                                                                                                                   |
 | -------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| nothing        | `open`            | well formed, signed with its own key for this site, stored within 5 min of its `at`                                | `waiting`. With other `rules` than today: `done`, `the rules changed during this match`                                      |
+| nothing        | `open`            | well formed, signed with its own key for this site, stored within 5 min of its `at`                                | `waiting`. With `rules` before `OLDEST` or after those of the reader: `done`, `the rules changed during this match`          |
 | `waiting`      | `join`            | signed with its own key, not the key of seat a, less than 5 min after `open`, with the `pass` if there is a `door` | `live`, round 1, `seal`                                                                                                      |
 | `waiting`      | `close` or `quit` | by a                                                                                                               | `done`, `cancelled`                                                                                                          |
 | `waiting`      | time              | 5 min after `open`                                                                                                 | `done`, `nobody came`                                                                                                        |
@@ -25,6 +25,21 @@ The rows of the ledger are the only record. Their order and their `createdAt` co
 
 Time is checked before every row as well as at the end. So a move that arrives after the end of a match does not bring it back, and readers with different clocks agree about everything except the last minutes of a match that somebody left.
 
+## Rules and time of a match
+
+The `open` decides both for the whole match, whatever the clients of the two players are.
+
+| `rules` of the `open` | Fought by          | `turn`                                                            | Who starts or joins it                                |
+| --------------------- | ------------------ | ----------------------------------------------------------------- | ----------------------------------------------------- |
+| before `OLDEST` (3)   | nobody: `done`     |                                                                   | nobody                                                |
+| 3 to 5                | the moves of then  | always 300 s. The clients of that time did not look at the field  | who is in it goes on. A wait is taken back by `start` |
+| 6 to `VERSION`        | their moves        | what the `open` says in whole seconds, 60 to 900, otherwise 300 s | only with exactly `VERSION`                           |
+| after `VERSION`       | not by this reader |                                                                   | a client that is behind cannot tell how it stands     |
+
+`start` refuses a `turn` outside of 60 to 900. It has no effect if somebody waits already, or if this player is still in a match.
+
+With a `turn` of 900 s the end by time comes at almost the same moment as `late`. Whoever sealed right at the start of the round has only these few moments to post a `late`. After that the match is over and won, `opponent left the ring`, and not only the round.
+
 ## Who has to seal
 
 A seal keeps cards secret from a rival who can still choose. Once the rival has sealed, there is nothing to keep secret from them, so the second player shows directly. In a usual round there are three moves: `seal` by the first, `show` by the second, `show` by the first. Only the player who locked first has to come back.
@@ -33,7 +48,7 @@ A seal keeps cards secret from a rival who can still choose. Once the rival has 
 
 - **The seal of the rival for this round is there:** it posts `show`. The first seal counts, so whatever the rival posts after reading these cards changes nothing.
 - **It is not there:** it posts `seal`. If both do this at the same moment, there are two seals, and both owe a `show`, as in any commitment.
-- **It is there, but the deadline is less than 15 seconds away:** it posts `seal`. A `late` could overtake the move, and then a `show` would reveal cards that no longer count.
+- **It is there, but the deadline is less than 15 seconds away:** it posts `seal`, and the `show` right after it, once the seal counts. The deck builder locks by itself 6 seconds before the deadline, so this is its usual way. A `late` could overtake the move, and then a `show` would reveal cards that no longer count.
 
 A `show` that comes before the seal of the rival changes nothing: the seat is not ready, `since` stays, and it can still seal. But its cards are public, and anybody can post the same signed move again after the rival has sealed, and then it counts. So a player must never send one early.
 
@@ -52,6 +67,9 @@ For a user interface:
 | Attempt                                                                             | Why it changes nothing                                                                                                                                                               |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Junk, wrong types, missing fields                                                   | `ordered`, `isOpen`, `isJoin` and `turnOf` check the shape. Names, colors, taunts and cards are cleaned                                                                              |
+| An `open` in a room or in the queue whose `match` is no id                          | `opens` checks the shape before it compares the `door`, so the search goes on                                                                                                        |
+| Rubbish in the ledger, to hide older fights                                         | the queries weigh only ids that a match can have, and `lookOlder` reads on while a page holds no fight. An empty page means the end                                                  |
+| Moves under the id of an old match, or rows from before an `open`                   | the pages go by the first row of a match. One that does not begin with its `open` is not listed                                                                                      |
 | Data that is very deep or very big                                                  | `isSmall` drops the row before anything else looks inside: more than 16 levels, or more than the 8192 bytes that the site takes. It uses no recursion                                |
 | A move for somebody else                                                            | `verify` checks it against the key of that seat                                                                                                                                      |
 | A `join` or `open` signed with the key of a seat, to put another key into the match | a seat signs only `seal`, `show`, `late`, `quit` and `close`. `verify` keeps one `open` and one `join`                                                                               |
@@ -80,11 +98,16 @@ A stranger can still open matches and never play them, or fill the collection. W
 | The page closes after a direct `show`                                       | nothing is owed any more. The round is fought when the rival opens the seal                                                                           |
 | Two tabs seal different cards                                               | both hands are stored, each under its own hash. The seal that came first can be opened by either tab. The other tab is told that the cards are locked |
 | Two tabs show, or claim `late`, together                                    | the first counts. A `late` carries its round, so it cannot hit the next one                                                                           |
+| The same lock is repeated after its round was fought, or after the match    | with the same cards it is fine, with others it is refused                                                                                             |
+| The site asks to wait for more than two minutes                             | the move fails at once and the caller is told, instead of a page that hangs                                                                           |
+| A new release while a player waits                                          | `start` takes the old `open` back and opens one that others can join                                                                                  |
 | The local clock is wrong                                                    | the time of the site is estimated from every answer. A `late` that was too early is ignored and sent again                                            |
 | The rival seals just before a `late` arrives                                | the seal counts, the `late` does not                                                                                                                  |
-| A move lands while a look is on its way, or the device sleeps in the middle | the look counts as old as its question, so it cannot say that time is over. `watch` looks twice before it reports such an end                         |
+| A move lands while a look is on its way, or the device sleeps in the middle | the look counts as old as its question, so it cannot say that time is over. `watch` looks twice before it reports such an end, every time             |
 | Somebody joins just before a waiting player gives up                        | `close` is ignored, the match is on, and the player is told                                                                                           |
 | The site asks to wait before a direct `show`                                | if that would take until 15 seconds before the deadline, the cards are sealed instead                                                                 |
+
+Not covered: two tabs that start in two different rooms at the same moment can end up in two matches, because each tab has its own queue.
 
 What is not survived: a player who sealed first and is away for more than 300 seconds after the rival has locked. The rival can then claim the match, because nobody can tell this apart from hiding the cards.
 

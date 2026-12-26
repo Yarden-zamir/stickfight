@@ -14,6 +14,7 @@ export { createIdentity, sign } from './signing.js'
 export const TURN = 180_000 // to seal cards, unless the `open` says otherwise
 export const TURNS = [60, 900] // seconds that an `open` may give, from and to. After that a match is stale anyway
 export const OLD_TURN = 300_000 // in matches whose `open` says nothing
+const OWN_TURN = 6 // the first rules under which an `open` could say it. Before, nobody looked
 export const REVEAL = 300_000 // to show them. Long enough for a phone that fell asleep
 export const WAIT = 300_000 // an open match waits this long for a rival
 export const STALE = 900_000 // a live match without a move is over
@@ -145,7 +146,7 @@ function begin({ data, createdAt }) {
     phase: null,
     since: createdAt,
     last: createdAt,
-    turn: turnTime(data.turn),
+    turn: data.rules >= OWN_TURN ? turnTime(data.turn) : OLD_TURN,
     round: 1,
     pot: 0,
     a: newSeat(data),
@@ -159,9 +160,10 @@ function begin({ data, createdAt }) {
   return state
 }
 
+export const isTurn = seconds => Number.isInteger(seconds) && seconds >= TURNS[0] && seconds <= TURNS[1]
+
 /** Milliseconds per turn. The one who opens a match decides for both. */
-export const turnTime = seconds =>
-  Number.isInteger(seconds) && seconds >= TURNS[0] && seconds <= TURNS[1] ? seconds * 1000 : OLD_TURN
+const turnTime = seconds => (isTurn(seconds) ? seconds * 1000 : OLD_TURN)
 
 function finish(state, at, winner, reason) {
   Object.assign(state, { status: 'done', phase: null, ended: at, winner, reason })

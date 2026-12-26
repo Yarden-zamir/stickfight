@@ -269,6 +269,14 @@ test('the open says how long a turn is, within bounds, and an old one that says 
   assert.equal(g.late('a', 1, start + 60_000).state().phase, 'show')
 })
 
+test('a match from before version 6 keeps the time that its players saw, whatever its open says', () => {
+  const time = rules => {
+    const g = game().open({ rules, turn: 60 }).join()
+    return g.state().deadline - g.time
+  }
+  assert.deepEqual([3, 4, 5, 6].map(time), [300_000, 300_000, 300_000, 60_000])
+})
+
 test('late: not before the deadline, not by somebody who owes something, not against somebody who does not', () => {
   const start = 1 // the join
   const g = game()

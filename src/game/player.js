@@ -6,11 +6,13 @@ import { tidyCard } from './clean.js'
 import { look } from './look.js'
 import {
   TURN,
+  TURNS,
   WAIT,
   cleanColor,
   cleanTaunt,
   createIdentity,
   isName,
+  isTurn,
   roomDoor,
   roomId,
   roomPass,
@@ -150,7 +152,8 @@ export function createPlayer({ ledger, store }) {
     const me = await store.get(seatKey(current.match))
     const match = await look(ledger, current.match)
     if (!seatIn(match, me) || match.status === 'done') return null
-    const fresh = match.deadline - ledger.now() > JOIN_MARGIN
+    // Under other rules nobody can join it any more: the page or the script was renewed while its player waited.
+    const fresh = match.rules === VERSION && match.deadline - ledger.now() > JOIN_MARGIN
     if (match.status === 'live' || (current.room === room && fresh)) return current.match
     return (await takeBack(match.match, me)) ? null : match.match
   }
@@ -233,6 +236,7 @@ export function createPlayer({ ledger, store }) {
   /** `turn` is the time for the cards of a round, in seconds. It counts if nobody waits already. */
   async function start({ name, color, room, turn = TURN / 1000 } = {}) {
     const fighter = checkFighter({ name, color })
+    if (!isTurn(turn)) throw new Error(`turn must be ${TURNS.join(' to ')} seconds`)
     return inOrder('start', async () => (await resume(roomId(room))) ?? (await pairUp(fighter, room, turn)))
   }
 
@@ -247,6 +251,8 @@ export function createPlayer({ ledger, store }) {
     const match = await read(id)
     const seat = seatIn(match, me)
     if (!seat) throw new Error('you do not fight in this match')
+    // The answer to these cards was lost, and by now the round is over. Then there is nothing left to do.
+    if (match.rounds[expected - 1] && wasLaid(match, seat, expected, cardsToSeal(cards, expected))) return
     if (match.status !== 'live') throw new Error(`the match is ${match.status}`)
     const { round, phase, deadline } = match
     if (expected !== undefined && expected !== round)
@@ -266,14 +272,16 @@ export function createPlayer({ ledger, store }) {
 
     const after = await read(id)
     const fought = after.rounds[round - 1]
-    if (fought) {
-      const laid = fought.decks[seat].filter(card => card.round === round).map(withoutRound)
-      if (JSON.stringify(laid) !== JSON.stringify(hand.cards))
-        throw new Error('this round was fought without these cards')
-    }
+    if (fought && !wasLaid(after, seat, round, hand.cards)) throw new Error('this round was fought without these cards')
     if (fought || after.status !== 'live') return
     if (!after.seals[seat]) throw new Error('too late, this round goes on without your cards')
     if (after.seals[seat] !== hash) await checkSame(id, round, after.seals[seat], hand)
+  }
+
+  /** Whether this round was fought with exactly these new cards. */
+  function wasLaid({ rounds }, seat, round, cards) {
+    const laid = rounds[round - 1]?.decks[seat].filter(card => card.round === round).map(withoutRound)
+    return JSON.stringify(laid) === JSON.stringify(cards)
   }
 
   /** False if the site did not take the move before that time, for example because it asked to wait. */

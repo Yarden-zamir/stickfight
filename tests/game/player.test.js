@@ -226,6 +226,67 @@ test('the site takes a seal but every answer is lost: the player goes on later',
   assert.equal((await newPlayer(site, ann.store).sync(id)).boards.a.length, 1)
 })
 
+test('the same cards again are fine even when their round is over by then', async () => {
+  for (const last of [1, 6]) {
+    const site = createSite()
+    const { ann, bob, id } = await pair(site)
+    for (let round = 1; round <= last; round++) {
+      await ann.lock(id, JAB, '', { round })
+      if (round < last) await bob.lock(id, KICK, '', { round })
+      if (round < last) await ann.sync(id)
+    }
+    // The show lands, but the answer and everything after it is lost. Meanwhile the rival opens the seal.
+    let lost = false
+    site.before = async () => {
+      if (lost) throw new TypeError('fetch failed')
+    }
+    site.after = async ({ data }) => {
+      if (data.kind !== 'show' || data.seat !== 'b') return
+      lost = true
+      throw new TypeError('fetch failed')
+    }
+    await assert.rejects(bob.lock(id, KICK, '', { round: last }), /fetch failed/)
+    site.before = site.after = async () => {}
+    assert.equal((await ann.sync(id)).rounds.length, last)
+    assert.equal((await bob.lock(id, KICK, '', { round: last })).rounds.length, last)
+    await assert.rejects(bob.lock(id, JAB, '', { round: last }), last === 6 ? /match is done/ : /now is round 2/)
+  }
+})
+
+test('after a release, a wait under the old rules is taken back: nobody can join it any more', async () => {
+  for (const room of ['', 'cellar 8371']) {
+    const site = createSite()
+    const [me, store, old] = [await createIdentity(), memoryStore(), 'a'.repeat(16)]
+    const door = room && { door: protocol.roomDoor(old, room) }
+    const data = { match: old, kind: 'open', at: site.time, name: 'Ann', key: me.key, rules: VERSION - 1 }
+    site.append(await sign(me, { ...data, room: protocol.roomId(room), ...door }))
+    await store.set('identity', me)
+    await store.set(`seat:${old}`, me)
+    await store.set('current', { match: old, room: protocol.roomId(room) })
+    const id = await newPlayer(site, store).start({ name: 'Ann', room })
+    assert.notEqual(id, old)
+    assert.equal((await state(site, old)).reason, 'cancelled')
+    assert.equal(await newPlayer(site).start({ name: 'Bob', room }), id)
+  }
+})
+
+test('a time per round that no match can have is refused, not silently changed', async () => {
+  const site = createSite()
+  for (const turn of [0, 59, 901, 90.5, '120', null, NaN])
+    await assert.rejects(newPlayer(site).start({ name: 'Ann', turn }), /60 to 900/, String(turn))
+  assert.equal(site.rows.length, 0)
+  assert.equal((await state(site, await newPlayer(site).start({ name: 'Ann', turn: 60 }))).turn, 60_000)
+})
+
+test('a stranger cannot keep a friend out of a room with a row that nobody can read', async () => {
+  const site = createSite()
+  const room = 'cheese-abcdefgh23456789'
+  const id = await newPlayer(site).start({ name: 'Host', room })
+  const { door, ...open } = site.rows[0].data
+  site.append({ ...open, door, match: JSON.parse('['.repeat(40) + ']'.repeat(40)) })
+  assert.equal(await newPlayer(site).start({ name: 'Friend', room }), id)
+})
+
 test('a join whose answer is lost is found again', async () => {
   const site = createSite()
   const id = await newPlayer(site).start({ name: 'Ann' })
@@ -473,6 +534,7 @@ test('watch looks twice before it believes that time is over', async () => {
   const won = { ...over, reason: 'forfeit' }
   assert.deepEqual(await follows([over, live, won]), ['live', 'forfeit'])
   assert.deepEqual(await follows([live, over, over]), ['live', over.reason])
+  assert.deepEqual(await follows([over, live, over, live, won]), ['live', 'forfeit'], 'every time, not only once')
   assert.deepEqual(await follows([won]), ['forfeit'])
 })
 

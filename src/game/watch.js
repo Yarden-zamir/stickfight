@@ -54,9 +54,10 @@ export async function follow({ id, read, now, bell, onChange, every = 1500, sign
     quiet++
     if (match) {
       last = match
-      if (endedByTime(match) && !doubted) {
+      const doubtful = endedByTime(match) && !doubted
+      doubted = doubtful
+      if (doubtful) {
         // Only the clock says so, and clocks are wrong at times. Nobody hears of it before a second look agrees.
-        doubted = true
         await bell.wait(id, every, signal)
         continue
       }
