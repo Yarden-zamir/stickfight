@@ -81,11 +81,11 @@ export function notes(cards, round) {
     return out
   }
   const mine = idle.filter(i => cards[i].round === round)
-  for (const i of mine)
+  if (mine.length)
     out.push({
       tone: 'warn',
-      at: cards[i].at,
-      text: `The spark never reaches ${name(i)} on ${cards[i].at}. Turn a pipe towards it.`,
+      at: cards[mine[0]].at,
+      text: `The spark never reaches ${listing(mine.map(i => `${name(i)} on ${cards[i].at}`))}. Turn a pipe towards ${mine.length > 1 ? 'them' : 'it'}.`,
     })
   if (![...reached].some(i => !isGate(cards[i])))
     out.push({

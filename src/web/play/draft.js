@@ -8,9 +8,9 @@ const FIRST_QUESTION = 'distance <= 2'
 
 /**
  * `laid` are the cards of earlier rounds, `cards` a draft that was saved before.
- * Every change returns '' or the reason why it is not possible, in words for the player.
+ * `isOpen` says whether the cards may change now. Every change returns '' or the reason why it is not possible, in words for the player.
  */
-export function createDraft({ round, laid = [], cards = [], onChange = () => {} }) {
+export function createDraft({ round, laid = [], cards = [], onChange = () => {}, isOpen = () => true }) {
   const limit = round === 1 ? FIRST : EACH
   const past = []
   let now = structuredClone(cards)
@@ -22,6 +22,7 @@ export function createDraft({ round, laid = [], cards = [], onChange = () => {} 
   const moves = () => now.filter(card => !isGate(card)).length
 
   function change(next) {
+    if (!isOpen()) return 'Your cards are on their way.'
     if (JSON.stringify(next) === JSON.stringify(now)) return ''
     past.push(now)
     if (past.length > MAX_UNDO) past.shift()
@@ -150,7 +151,7 @@ export function createDraft({ round, laid = [], cards = [], onChange = () => {} 
       })
     },
     undo() {
-      if (!past.length) return
+      if (!past.length || !isOpen()) return
       now = past.pop()
       onChange()
     },

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cleanCards, runRound } from '../../src/engine/index.js'
+import { cleanCards, improvise, runRound } from '../../src/engine/index.js'
 import { guess, levelFor, spar, sparText } from '../../src/web/play/sparring.js'
+import { createDraft } from '../../src/web/play/draft.js'
+import { createTrial } from '../../src/web/play/trial.js'
 
 const row = (...moves) =>
   cleanCards(
@@ -78,4 +80,34 @@ test('the line says how many guesses fall, and the usual result is shown first',
   assert.match(text, /^You beat [0-3] of 3 hard guesses. In this one: (you|nobody|a draw|both)/)
   for (const round of tried.rounds) assert.match(sparText('hard', tried, round, 'a').text, /you (win|lose)|a draw/i)
   assert.match(sparText('known', tried, tried.rounds[0], 'a').text, /^Without their new cards: /)
+})
+
+test('the rival of a test stays the same one while the player steers them', () => {
+  const laid = improvise([], 1, () => 0.4)
+  const side = { name: 'Brie', cheese: 0 }
+  const match = { match: 'steer', round: 2, pot: 0, boards: { a: laid, b: laid }, a: side, b: side }
+  const draft = createDraft({ round: 2, laid })
+  draft.lay('C1', 'kick')
+  let shown = null
+  const trial = createTrial({
+    el: null,
+    memory: { read: () => 'easy', write() {} },
+    scene: () => ({ match, me: 'a', draft }),
+    onPreview: round => (shown = round),
+    onHold() {},
+    onTest() {},
+    onOpen() {},
+    draw() {},
+  })
+  const { commands } = trial
+  for (let turn = 0; turn < 5; turn++) {
+    commands.try()
+    const rival = shown.decks.b
+    for (const move of ['nibble', 'block', 'fondue', '']) {
+      commands.foe(move)
+      assert.equal(shown.decks.b, rival, `guess ${turn}, ${move || 'left alone'}`)
+    }
+  }
+  trial.end()
+  assert.equal(trial.verdict, null, 'after the test the line says what comes next')
 })

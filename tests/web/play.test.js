@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { cleanCards, exits, runRound } from '../../src/engine/index.js'
+import { persist } from '../../src/web/play/delivery.js'
 import { createDraft } from '../../src/web/play/draft.js'
 import { analyse, notes } from '../../src/web/play/insight.js'
 import { COMPARE, FIELDS, PRESETS, nameOf, read, say, start, write } from '../../src/web/play/question.js'
@@ -135,9 +136,14 @@ test('the line above the buttons follows the match', () => {
   draft.lay('A2', 'jab')
   assert.match(line(), /^3 cards left. Tap the cell with the plus/)
   assert.match(line({ status: 'waiting', b: null }), /when a rival is here/)
-  assert.match(line({ a: side({ ready: true }) }), /Waiting for Brie/)
+  assert.match(line({ a: side({ ready: true }) }), /Waiting for \u2068Brie\u2069\./)
   assert.match(line({}, { sure: true }), /still lay 3 cards/)
   assert.equal(line({}, { flash: 'Oh no' }), 'Oh no')
+  assert.match(line({}, { held: 'kick', news: 'By the way' }), /tap the cell for Roundhouse/)
+  assert.equal(line({}, { news: 'By the way' }), 'By the way')
+  draft.undo()
+  assert.match(line({}, { news: 'By the way' }), /spark starts on A2/, 'the first help comes before any news')
+  assert.match(line({}, { trying: true }), /^No answer yet\. Your cards are safe/)
 })
 
 test('before the last round a player knows what it has to bring', () => {
@@ -237,9 +243,56 @@ test('notes name what is wrong with a board', () => {
       .join(' ')
   assert.match(texts([{ at: 'B2', move: 'jab', out: 'right' }]), /enters at A2/)
   assert.match(texts([...row('jab'), { at: 'C3', move: 'kick', out: 'up' }]), /never reaches Roundhouse on C3/)
+  const lost = [...row('jab'), { at: 'C3', move: 'kick', out: 'up' }, { at: 'D1', move: 'grab', out: 'up' }]
+  assert.match(texts(lost), /never reaches Roundhouse on C3 and Cheese Slam on D1\. Turn a pipe towards them/)
   assert.match(texts(row('block', 'parry')), /Two guards in a row/)
   assert.match(texts(row('jab', 'dash'), 2), /Jab Flurry can come back after 1 beat of rest/)
   assert.equal(notes([], 1).length, 0)
+})
+
+test('cards that are on their way do not change any more', () => {
+  let open = true
+  const draft = createDraft({ round: 1, isOpen: () => open })
+  draft.lay('A2', 'jab')
+  open = false
+  assert.match(draft.lay('B2', 'kick'), /on their way/)
+  draft.undo()
+  assert.deepEqual(
+    draft.cards.map(card => card.move),
+    ['jab'],
+  )
+})
+
+test('a lock is sent again when the site is lost or busy, but not after a refusal', async t => {
+  globalThis.addEventListener ??= () => {}
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const answers = [new TypeError('Failed to fetch'), Object.assign(Error('slow down'), { status: 429, wait: 9000 })]
+  let sent = 0
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  const locked = persist(
+    async () => {
+      sent++
+      if (answers.length) throw answers.shift()
+      return 'locked'
+    },
+    () => {},
+  )
+  await settle()
+  t.mock.timers.tick(4000)
+  await settle()
+  t.mock.timers.tick(8000)
+  await settle()
+  assert.equal(sent, 2, 'it waits as long as the site asks for')
+  t.mock.timers.tick(1000)
+  assert.equal(await locked, 'locked')
+  const refused = Object.assign(Error('too late to send this'), { code: 'late' })
+  await assert.rejects(
+    persist(
+      async () => Promise.reject(refused),
+      () => {},
+    ),
+    /too late/,
+  )
 })
 
 test('the verdict says who wins for either seat', () => {

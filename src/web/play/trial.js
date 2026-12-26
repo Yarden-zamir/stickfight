@@ -32,8 +32,8 @@ export function createTrial({ el, memory, scene, onPreview, onHold, onTest, onOp
     return levelFor(match, me, memory.read('against'))
   }
 
-  /** Fights the board as it is now. A rival who guesses has several boards, and `turn` says which one is shown. */
-  function test(turn = 0) {
+  /** Fights the board as it is now. A rival who guesses has several boards. `turn` says which one is shown, or `rival`, the board itself. */
+  function test(turn = 0, rival = null) {
     const { match, me, draft } = scene()
     const now = level()
     const mine = [...match.boards[me], ...cleanCards(draft.cards, match.round)]
@@ -42,7 +42,11 @@ export function createTrial({ el, memory, scene, onPreview, onHold, onTest, onOp
     guesses[now] ??= alone ? [match.boards[otherSeat(me)]] : guess(match, me, now)
     const boards = guesses[now]
     const all = spar(match, me, mine, boards, puppet)
-    const round = all.rounds[turn % all.rounds.length]
+    const foe = otherSeat(me)
+    // The usual result comes first, so a choice of the player may change the order. The rival stays the same one.
+    const same = rival ? all.rounds.findIndex(({ decks }) => decks[foe] === rival) : -1
+    const shown = same < 0 ? turn % all.rounds.length : same
+    const round = all.rounds[shown]
     const use = gateUse(round, me)
     const { gate } = draft
     const others =
@@ -54,7 +58,11 @@ export function createTrial({ el, memory, scene, onPreview, onHold, onTest, onOp
     const verdict =
       now === 'still' ? { result: '', text: stillText(round, me, moves) } : sparText(now, all, round, me, choices)
     onTest()
-    Object.assign(state, { tried: { round, turn, use, note }, verdict, beat: Math.min(state.beat, round.beats.length) })
+    Object.assign(state, {
+      tried: { round, turn: shown, use, note },
+      verdict,
+      beat: Math.min(state.beat, round.beats.length),
+    })
   }
 
   /** The button: shows the whole fight. Pressed again, it shows the next guess. */
@@ -93,12 +101,14 @@ export function createTrial({ el, memory, scene, onPreview, onHold, onTest, onOp
 
   const current = () => (state.runs ? state.live : state.beat)
   function again() {
-    test(state.tried.turn)
+    const { round, turn } = state.tried
+    test(turn, round.decks[otherSeat(scene().me)])
     playFrom(state.beat, !state.runs)
   }
 
   function end() {
     onPreview(null)
+    state.verdict = null // the line says again what comes next
     set({ open: false })
   }
 

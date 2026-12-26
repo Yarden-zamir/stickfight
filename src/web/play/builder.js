@@ -33,6 +33,8 @@ import { named } from './words.js'
 const SOON = 60_000
 const SURE = 700 // the second click of a double click is not an answer
 const TICK = 500
+const HIDDEN = 14_000 // nobody looks at the page, and its timers may come late: lock this much earlier
+const GLANCE = 3000 // but not at once, because a player may only have looked away
 
 const nowhere = { read: () => undefined, write() {}, drop() {} }
 
@@ -44,6 +46,7 @@ const FRESH = {
   group: 'attack',
   flash: '', // why something did not work
   news: '', // something worth knowing, until the next change
+  held: null, // a card or the gate that still needs a cell
   sure: 0, // when the player was asked whether to lock without all cards
   busy: false,
   trying: false, // locking without a connection
@@ -71,6 +74,9 @@ export function createBuilder({
   let state = { ...FRESH, taunt: '' }
   let view = null
   let seen = ''
+  let newsRead = false // the news has been on screen, so the next change may take it away
+  let alarm = 0
+  let hiddenAt = document.hidden ? Date.now() : 0
   const clock = createClock({ memory, now })
   const trial = createTrial({
     el,
@@ -111,17 +117,28 @@ export function createBuilder({
       clock.drop(match)
     }
     draw()
+    arm()
     if (canBuild() && draft.board.length) view?.trace()
   }
 
   function beginRound(round) {
     const saved = memory.read(key())
     const kept = saved?.round === round ? saved : { cards: [], taunt: '' }
-    draft = createDraft({ round, laid: match.boards[me], cards: legal(kept.cards, round), onChange: changed })
+    draft = draftOf(kept.cards)
     trial.reset()
     clock.wind(match, me)
     state = { ...FRESH, taunt: kept.taunt || '', pick: draft.board.length ? null : START }
   }
+
+  /** The new cards of this round. They stay as they are while they are on their way, whatever a finger still drags. */
+  const draftOf = cards =>
+    createDraft({
+      round: match.round,
+      laid: match.boards[me],
+      cards: legal(cards, match.round),
+      onChange: changed,
+      isOpen: () => canBuild() && !state.busy,
+    })
 
   const key = () => `draft:${match.match}${match.couch ? `:${me}` : ''}`
   const remember = () => memory.write(key(), { round: draft.round, cards: draft.cards, taunt: state.taunt })
@@ -137,7 +154,8 @@ export function createBuilder({
 
   function changed() {
     trial.drop()
-    Object.assign(state, { sure: 0, flash: '', news: '' })
+    Object.assign(state, { sure: 0, flash: '', held: null, ...(newsRead && { news: '' }) })
+    newsRead = false
     remember()
   }
 
@@ -147,6 +165,7 @@ export function createBuilder({
     if (input.dragging()) return
     const focus = el.contains(document.activeElement) ? document.activeElement.dataset.f : null
     el.dataset.phase = phase()
+    el.toggleAttribute('data-bench', benching())
     $('.b-top h2').innerHTML = readout.headline(match)
     $('.score').innerHTML = readout.score(match, me)
     $('.flag').hidden = match.status === 'done'
@@ -173,12 +192,24 @@ export function createBuilder({
     const time = clock.left(match, phase() === 'choose')
     face.hidden = time === null || match.status === 'done'
     if (face.hidden) return
-    if (time <= 0 && phase() === 'choose' && !clock.waits) timeIsUp()
+    if (phase() === 'choose' && !clock.waits && time <= early()) timeIsUp()
     const text = readout.clockText(Math.max(0, time))
     if (face.textContent === text) return
     face.textContent = text
     face.classList.toggle('soon', time < SOON && phase() === 'choose')
     face.setAttribute('aria-label', `${text} left`)
+  }
+
+  /** How long before the end of an online turn the cards go out. */
+  const early = () => (match.deadline && hiddenAt && Date.now() - hiddenAt >= GLANCE ? HIDDEN : 0)
+
+  /** A hidden page gets its regular ticks as rarely as once a minute, but one long timer comes on time. */
+  function arm() {
+    clearTimeout(alarm)
+    if (!match?.deadline || phase() !== 'choose') return
+    const left = clock.left(match, true)
+    const wait = hiddenAt ? Math.min(left, Math.max(hiddenAt + GLANCE - Date.now(), left - HIDDEN)) : left
+    alarm = setTimeout(tick, Math.max(0, wait) + 20)
   }
 
   function drawHost() {
@@ -201,7 +232,7 @@ export function createBuilder({
       next: draft.left || !draft.gate ? draft.suggest() : null,
       live: mine && canBuild(),
       mine,
-      use: mine ? trial.tried?.use : undefined,
+      use: mine && benching() ? trial.tried.use : undefined,
     })
     $('.under').innerHTML = mine ? noteList(canBuild() ? otherNotes() : []) : readout.rivalText(match, me)
   }
@@ -235,9 +266,11 @@ export function createBuilder({
     strip.scrollLeft = Math.max(at + offsetWidth * 2 - strip.clientWidth, Math.min(from, at - offsetWidth))
   }
 
+  const benching = () => trial.open && !!trial.tried && canBuild()
+
   function panel(card) {
     const rival = readout.nameTag(readout.rivalOf(match, me))
-    if (trial.open && trial.tried && canBuild()) return trial.panel(rival)
+    if (benching()) return trial.panel(rival)
     if (phase() === 'done')
       return ending(
         match.couch ? readout.neutral(match) : readout.outcome(match, me),
@@ -259,7 +292,7 @@ export function createBuilder({
     return hand({
       at,
       covers: at && draft.top(at),
-      current: at && kindAt(at),
+      current: at ? kindAt(at) : state.held,
       refuse: kind => draft.refuse(target, kind),
       group: state.group,
       left: draft.left,
@@ -279,6 +312,7 @@ export function createBuilder({
     const [tone, text] = readout.status({ match, me, draft, state: { ...state, verdict: trial.verdict } })
     const line = $('.status')
     line.className = `status ${tone}`
+    newsRead ||= !!state.news && text === state.news
     if (line.textContent !== text) line.textContent = text // a new text is read aloud, the same one is not
   }
 
@@ -289,6 +323,12 @@ export function createBuilder({
     if (state.busy || state.late) return
     state.late = true // once, so a refusal can still be read
     for (const dialog of document.querySelectorAll('dialog.question[open]:not(.pass)')) dialog.close()
+    // Another tab may show this match too. The last change of the player counts, not the tab that wakes up first.
+    const saved = memory.read(key())
+    if (saved?.round === draft.round) {
+      draft = draftOf(saved.cards)
+      state.taunt = saved.taunt || ''
+    }
     send()
   }
 
@@ -302,7 +342,7 @@ export function createBuilder({
     remember()
     onPreview(null)
     trial.drop()
-    set({ busy: true, sure: 0, flash: '', news: '', pick: null, tab: 'mine' })
+    set({ busy: true, sure: 0, flash: '', news: '', held: null, pick: null, tab: 'mine' })
     const { round } = draft
     const lockIn = () => player.lock(match.match, draft.cards, state.taunt, { round, seat: me })
     try {
@@ -341,6 +381,11 @@ export function createBuilder({
 
   function select(at) {
     if (trial.open) trial.end()
+    const { held } = state
+    if (held) {
+      const no = draft.refuse(at, held)
+      return show(no || draft.lay(at, held), { pick: at, swap: false, held: null })
+    }
     if (at === state.pick && !state.swap) return
     // Without cards left, a cell only opens if there is a new card to change.
     const no = draft.find(at) || draft.left || !draft.gate ? '' : draft.refuse(at, 'jab')
@@ -352,13 +397,17 @@ export function createBuilder({
   /** The gate as a sentence. It lays the gate and its two moves in one step. */
   async function makeGate() {
     const at = state.pick && !draft.find(state.pick) ? state.pick : null
+    state.held = null
     const plan = await askForGate(draft, at)
     if (!plan || !canBuild()) return
     if (plan !== 'by hand') return show(draft.layPlan(plan.cards), { pick: plan.at, swap: false, tab: 'mine' })
     const spot = state.pick || draft.suggest()
-    if (!spot) return set({ flash: 'Tap the cell that the gate should cover.' })
+    if (!spot) return hold('gate')
     show(draft.lay(spot, 'gate'), { pick: spot, swap: false, tab: 'mine' })
   }
+
+  /** The pipes lead to no empty cell, so the player has to say where it goes. */
+  const hold = kind => set({ held: kind === state.held ? null : kind, flash: '', tab: 'mine' })
 
   async function changeQuestion(i, text) {
     const at = state.pick
@@ -376,7 +425,10 @@ export function createBuilder({
     take(kind, onto) {
       if (kind === 'gate' && !onto) return makeGate()
       const at = onto || state.pick || draft.suggest()
-      if (!at) return set({ flash: 'Tap the cell that this card should cover.' })
+      if (!at) {
+        const no = draft.refuse(START, kind)
+        return no ? set({ flash: no }) : hold(kind)
+      }
       show(draft.lay(at, kind), { pick: at, swap: false, tab: 'mine' })
     },
     carry: (from, to) => show(draft.carry(from, to), { pick: to }),
@@ -396,11 +448,15 @@ export function createBuilder({
       set({ swap: false })
     },
     swap: () => set({ swap: true }),
-    /** Closes the card and says which cell it was. */
+    /** Closes the test or the card, and says where the focus belongs then. */
     done() {
-      const at = state.pick || START
-      set({ pick: null, swap: false })
-      return at
+      if (trial.open) {
+        trial.end()
+        return 'try'
+      }
+      const at = state.pick || draft.suggest() || START
+      set({ pick: null, swap: false, held: null })
+      return `cell-${at}`
     },
     open: tab => set({ tab }),
     group(group) {
@@ -427,6 +483,10 @@ export function createBuilder({
     clock.tick(canBuild() && !el.hidden && !document.hidden)
     tick()
   }, TICK)
+  document.addEventListener('visibilitychange', () => {
+    hiddenAt = document.hidden ? Date.now() : 0
+    arm()
+  })
   for (const change of ['online', 'offline']) addEventListener(change, () => match && drawStatus())
   return {
     update,

@@ -9,6 +9,50 @@
   .build .slim {
     display: inline;
   }
+  /* The glow says it here. The word would cover the next name. */
+  .host .cell.mine::after {
+    content: none;
+  }
+  /* What can be done with a card stands above what it is. */
+  .b-panel > .b-head {
+    order: -2;
+  }
+  .b-panel > :is(.way, .ask) {
+    order: -1;
+  }
+  /* The cross on the fight goes back to the cards. */
+  .build[data-bench] .b-panel > .b-head {
+    display: none;
+  }
+  /* The test: every beat, what the rival does there, and the steps, without scrolling. The rest is below. */
+  .build[data-bench] .foes {
+    display: flex;
+    flex: none;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    margin-inline: -8px;
+    padding: 3px 8px;
+    scrollbar-width: none;
+  }
+  .build .foes button {
+    flex: none;
+    min-width: 92px;
+  }
+  .build[data-bench] .b-panel > .notes {
+    order: 1;
+  }
+  .build[data-bench] .steps {
+    order: 2;
+    bottom: -8px;
+    margin: auto -8px -8px;
+    padding: 6px 8px 8px;
+  }
+  .build .beats button {
+    height: 52px;
+  }
+  .beats i {
+    height: 28px;
+  }
   body[data-mode='build'] .strip {
     margin-bottom: 6px;
   }
@@ -112,6 +156,7 @@
     padding: 0 8px;
   }
   .build .acts .go {
+    white-space: nowrap;
     flex: 1.5;
   }
   .kinds {
@@ -287,6 +332,12 @@
   .last {
     min-height: 310px;
   }
+  .build[data-phase='waiting'] .b-panel {
+    flex: none;
+  }
+  .build[data-bench] .slots0 {
+    display: none;
+  }
   /* A try covers the score and the tabs, never the board. */
   body[data-mode='build'].previewing #player {
     right: 6px;
@@ -322,12 +373,75 @@
     touch-action: none;
   }
 }
+/* A small phone, or a browser that keeps its bars: board, hand and buttons still fit without scrolling. */
 @media (max-width: 800px) and (min-height: 501px) and (max-height: 760px) {
   body[data-mode='build'] {
-    --row: 64px;
+    --row: clamp(56px, calc((100dvh - 472px) / 3), 78px);
   }
   .build .host > .pipes:not(.mini) {
-    row-gap: 17px;
+    row-gap: 16px;
+  }
+  .build .slots {
+    margin-top: 8px;
+  }
+  .b-panel {
+    flex: 1 1 0;
+    min-height: 146px;
+  }
+  .build[data-phase='waiting'] .b-panel {
+    flex: none;
+  }
+  /* The plus on the board and the free places say the same. */
+  .b-head.asks,
+  .hand0 + .only-small {
+    display: none;
+  }
+  .build .hand0 .tile {
+    height: 76px;
+  }
+  .b-panel > .hand0 {
+    flex: none;
+    padding-block: 2px;
+  }
+  /* No room for the fight, the board and the choices: the board waits behind the fight. */
+  .build[data-bench] .b-board > * {
+    display: none;
+  }
+  .build[data-bench] .b-board {
+    height: 112px;
+  }
+  body[data-mode='build'].previewing #player {
+    height: 160px;
+  }
+}
+@media (max-width: 420px) {
+  .b-top {
+    column-gap: 7px;
+  }
+  .b-top h2 {
+    font-size: 17px;
+  }
+  .score {
+    gap: 5px;
+  }
+  .score > span {
+    gap: 5px;
+  }
+  .build .acts {
+    gap: 6px;
+  }
+  .build .acts button {
+    font-size: 16px;
+  }
+  .build .steps button {
+    font-size: 14px;
+    padding: 0 4px;
+    white-space: nowrap;
+  }
+  .build button.gate0 {
+    flex: none;
+    gap: 3px;
+    margin-left: 2px;
   }
 }
 
@@ -376,6 +490,13 @@
   }
   .kinds button {
     min-height: 44px;
+  }
+  .build[data-bench] .b-panel > .told {
+    display: none; /* the fight beside it shows what happens */
+  }
+  .build[data-bench] .b-panel {
+    gap: 5px;
+    padding-top: 5px;
   }
   /* A try covers the board. The cross brings it back, and so does every change. */
   body[data-mode='build'].previewing #player {
