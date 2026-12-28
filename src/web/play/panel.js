@@ -178,7 +178,7 @@ export const noteList = notes =>
 /** All moves are laid. `free` says that the gate is not. */
 export const ready = ({ notes, free }) => `<div class="b-head"><h3>All cards are laid</h3></div>
 ${free ? `<button class="gate1" data-take="gate" data-t="gate" data-f="gate1">${icon('gate')}<span><b>Use your free gate</b><small>"If the rival is close, play this. Otherwise play that." You choose the words, and the pipes join themselves.</small></span></button>` : ''}
-<div class="only-small">${noteList(notes)}</div>
+${noteList(notes)}
 <p class="quiet">Tap or drag a glowing card to change it.</p>`
 
 /** What to say, undo, try and lock. `alone` means that no rival has come yet, `sure` that the player was asked once. */
@@ -212,8 +212,14 @@ ${late ? `<p>${rival} ran out of time. The round goes on without their cards.</p
 export const showing = () =>
   `<div class="b-big"><h3 tabindex="-1" data-f="said">Both boards are locked</h3><p>Turning the cards over.</p></div>`
 
-export const ending = ({ title, text }, again) => `<div class="b-big end"><h3 tabindex="-1" data-f="said">${title}</h3>
-<p>${text}</p><p class="go2"><button class="go" data-act="again" data-f="again">${again}</button><a class="btn" href="/">To the lobby</a></p></div>`
+/** `share` is the cheese as a picture, `rounds` how it went. */
+export const ending = (
+  { title, text },
+  again,
+  share,
+  rounds,
+) => `<div class="b-big end">${share}<h3 tabindex="-1" data-f="said">${title}</h3>
+<p>${text}</p><p class="go2"><button class="go" data-act="again" data-f="again">${again}</button><a class="btn" href="/">To the lobby</a></p>${rounds}</div>`
 
 /** Every way out of a card in words, for the label of its cell. */
 export const waysOut = (draft, card) =>

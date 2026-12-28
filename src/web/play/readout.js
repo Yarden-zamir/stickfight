@@ -5,6 +5,7 @@ import { isPractice } from '../../game/practice.js'
 import { report } from '../../game/report.js'
 import { esc, icon } from '../rulebook/index.js'
 import { notes } from './insight.js'
+import { dealt, prizeOf, track } from './scoreboard.js'
 import { opening, simulated, tally, verdict } from './verdict.js'
 import { RULES, count, named, title } from './words.js'
 
@@ -33,7 +34,7 @@ export const nameTag = name => `<bdi>${esc(name)}</bdi>`
 const plainName = name => `\u2068${name}\u2069`
 
 export const headline = match =>
-  match.status === 'done' ? 'The fight is over' : `Round ${match.round} <small>of ${ROUNDS}</small>`
+  match.status === 'done' ? 'The fight is over' : `Round ${match.round} <small class="unseen">of ${ROUNDS}</small>`
 
 /** Side a stands on the left, like in the arena, and one of the two is called "You". */
 export function score(match, me) {
@@ -47,13 +48,13 @@ export function score(match, me) {
         ? `<b class="you">${named || 'You'}</b>`
         : `<span class="foe">${nameTag(rivalOf(match, me))}</span>${locked}`
     const parts = [`<i class="dot" style="background:var(--${seat})"></i>`, name, `<b>${match[seat]?.cheese ?? 0}</b>`]
-    return `<span>${(seat === 'a' ? parts : parts.reverse()).join('')}</span>`
+    return `<span class="side0" style="--w:var(--${seat})">${(seat === 'a' ? parts : parts.reverse()).join('')}</span>`
   }
-  const stake = `<span class="roomy prize">${count(prizeOf(match), 'wedge')}, +${RULES.ko_bonus} for a knockout</span>`
-  return `${side('a')}<i class="colon">:</i>${side('b')}${match.status === 'done' ? '' : stake}`
+  return `${side('a')}<i class="colon">:</i>${track(match, seat => callOf(match, me, seat))}${side('b')}`
 }
 
-const prizeOf = match => (RULES.wedges_by_round[match.round - 1] || 0) + match.pot
+/** How a side is called in plain text. */
+export const callOf = (match, me, seat) => (seat === me && !match.couch ? 'you' : (match[seat]?.name ?? 'nobody'))
 
 /** What the last round has to bring this player, or '' before it. */
 export function stakes(match, me) {
@@ -131,8 +132,10 @@ export function lastRound(match, me) {
   const rival = nameTag(rivalOf(match, me))
   const taunt = last.taunts?.[otherSeat(me)]
   // Agents read the path of a beat. People have the arena for that.
-  const lines = report(match, me).notes.map(note => named(note).replace(/ The path of those beats says .*$/, ''))
-  return `<div class="last ${result}"><h3>${esc(text)}</h3>${last.winner ? `<p>${last.winner === me ? 'You take' : `${rival} takes`} ${count(last.prize + last.bonus, 'wedge')}.</p>` : ''}${taunt ? `<p class="says">${rival}: “<bdi>${esc(taunt)}</bdi>”</p>` : ''}<ul>${lines.map(line => `<li>${esc(line)}</li>`).join('')}</ul></div>`
+  const lines = report(match, me)
+    .notes.filter(note => !/^(Your best|Their biggest threat):/.test(note)) // the bars show those
+    .map(note => named(note).replace(/ The path of those beats says .*$/, ''))
+  return `<div class="last ${result}"><h3>${esc(text)}</h3>${last.winner ? `<p>${last.winner === me ? 'You take' : `${rival} takes`} ${count(last.prize + last.bonus, 'wedge')}.</p>` : ''}${taunt ? `<p class="says">${rival}: “<bdi>${esc(taunt)}</bdi>”</p>` : ''}${dealt(last, [me, otherSeat(me)], ['You dealt', `${rival} dealt`])}<ul>${lines.map(line => `<li>${esc(line)}</li>`).join('')}</ul></div>`
 }
 
 /** The end of a match for this player: `{ title, text }`, as HTML. */

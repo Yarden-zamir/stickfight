@@ -6,6 +6,7 @@ import { createDraft } from '../../src/web/play/draft.js'
 import { analyse, notes } from '../../src/web/play/insight.js'
 import { COMPARE, FIELDS, PRESETS, nameOf, read, say, start, write } from '../../src/web/play/question.js'
 import { explainBy, explainLaid, laidFace } from '../../src/web/play/panel.js'
+import { duels, track, wheel } from '../../src/web/play/scoreboard.js'
 import * as readout from '../../src/web/play/readout.js'
 import { simulated, verdict } from '../../src/web/play/verdict.js'
 import { RULES, about } from '../../src/web/play/words.js'
@@ -313,4 +314,32 @@ test('the verdict says who wins for either seat', () => {
   assert.match(verdict(a, 'a').text, /^You win by knockout on beat \d+\. Your /)
   assert.equal(verdict(runRound(strong, strong, 1), 'a').result, 'draw')
   assert.equal(exits(strong[0]).length, 1)
+})
+
+test('the scoreboard says who won which round, and the cheese has a slice for every wedge', () => {
+  const beats = [{ a: { dmg: 40 }, b: { dmg: 10 } }]
+  const match = {
+    status: 'live',
+    round: 4,
+    pot: 2,
+    rounds: [
+      { winner: 'a', prize: 1, bonus: 1, ko: true, beats },
+      { winner: 'b', prize: 1, bonus: 0, beats },
+      { winner: null, prize: 2, bonus: 0, beats },
+    ],
+    a: { name: 'Ann', cheese: 2 },
+    b: { name: '<img src=x>', cheese: 1 },
+  }
+  const nameOf = seat => match[seat].name
+  const line = track(match, nameOf)
+  assert.match(line, /round 1: 2 wedges for Ann, round 2: 1 wedge for &#60;img src=x&#62;, round 3: a draw/)
+  assert.match(line, new RegExp(`round 4: ${RULES.wedges_by_round[3] + 2} wedges to win`), 'a draw adds its wedges')
+  assert.equal(line.match(/class="won"/g).length, 2)
+  assert.equal(wheel(match).match(/<g /g).length, 3)
+  assert.doesNotMatch(wheel({ a: { cheese: 0 }, b: { cheese: 0 } }), /NaN|<g /)
+  assert.doesNotMatch(wheel({ a: { cheese: 1 }, b: { cheese: 0 }, winner: 'a' }), /NaN/)
+  const bars = duels(match, nameOf)
+  assert.match(bars, /aria-label="Ann won round 1 by knockout, damage 40 to 10"/)
+  assert.match(bars, /--l:25\.0%/)
+  assert.doesNotMatch(bars, /<img/)
 })

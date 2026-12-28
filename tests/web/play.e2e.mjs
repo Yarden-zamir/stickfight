@@ -967,6 +967,49 @@ const stories = {
     return smallPhone({ wide: true })
   },
 
+  async 'a window of any usual size shows the whole hand, the buttons and the way out of a fight'() {
+    const who = await visitor('window', DESK)
+    await who.lobby()
+    await who.go('#bot')
+    await who.round(1)
+    const sizes = [
+      [1024, 700],
+      [1280, 720],
+      [1366, 768],
+      [1280, 900],
+      [1920, 1080],
+    ]
+    /** What is not fully on the screen, or cut off by its own box. */
+    const hidden = selectors =>
+      who.page.evaluate(
+        all =>
+          all.filter(selector => {
+            const each = document.querySelector(selector)
+            const [box, panel] = [each, each.closest('.b-panel') ?? document.body].map(e => e.getBoundingClientRect())
+            return box.top < 0 || box.right > innerWidth || box.bottom > Math.min(innerHeight, panel.bottom)
+          }),
+        selectors,
+      )
+    const hand = ['.tile[data-take="jab"]', '.fan:last-child .tile:last-child', '[data-act="lock"]', '.track', '.gate0']
+    for (const [width, height] of sizes) {
+      await who.page.setViewport({ width, height })
+      await pause(150)
+      assert.deepEqual(await hidden(hand), [], `${width} x ${height}`)
+      await check(who, `${width} x ${height}`, false)
+      await who.shot(`${width}`)
+    }
+    for (const kind of HANDS[0]) await layByTap(who, kind)
+    await who.press('[data-act="lock"]')
+    await who.page.waitForSelector('[data-skip]', { visible: true })
+    for (const [width, height] of sizes) {
+      await who.page.setViewport({ width, height })
+      await pause(150)
+      assert.deepEqual(await hidden(['#hud', '#pp', '[data-skip]']), [], `a fight at ${width} x ${height}`)
+      await who.shot(`fight-${width}`)
+    }
+    return who
+  },
+
   async 'on a full board a card can be chosen before its cell'() {
     const who = await visitor('full', DESK)
     await who.lobby()

@@ -1,0 +1,463 @@
+/* Who leads, who won which round, and the cheese at the end */
+.b-top {
+  position: relative;
+}
+.home {
+  font-size: 30px;
+  line-height: 1;
+  min-width: 44px;
+  min-height: 44px;
+  display: grid;
+  place-items: center;
+  text-decoration: none;
+}
+.home:hover {
+  transform: rotate(-12deg) scale(1.1);
+}
+.score {
+  justify-content: center;
+}
+.track,
+.track > span {
+  display: flex;
+  gap: 4px;
+}
+.track {
+  flex: none;
+  cursor: help;
+}
+.track i {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 46px;
+  height: 36px;
+  font-style: normal;
+  font-weight: 900;
+  font-size: 16px;
+  color: #a899cc;
+  background: #2a1f43;
+  transform: skewX(-9deg);
+}
+.track i .ic {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+}
+.track .won {
+  background: var(--w);
+  color: var(--ink);
+}
+.track .even {
+  background: #6a579a;
+  color: #fff;
+}
+.track .now {
+  color: var(--cheese);
+  background: #3a2c10;
+  box-shadow: inset 0 0 0 3px var(--cheese);
+  font-size: 18px;
+}
+
+/* Bars of damage */
+.bar {
+  display: block;
+  height: 12px;
+  width: max(2px, var(--l));
+  background: var(--w, var(--k));
+}
+.brought {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 24px;
+}
+.brought h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.brought h4 b {
+  font-size: 20px;
+  line-height: 1;
+}
+.brought ol,
+.duels {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+.brought li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.brought .pic {
+  flex: none;
+  width: 40px;
+  height: 36px;
+  background: radial-gradient(circle at 50% 60%, #fff, var(--k) 130%);
+}
+.brought .pic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.brought .bar {
+  margin-top: 3px;
+  height: 8px;
+}
+.brought li > b {
+  min-width: 26px;
+  text-align: right;
+}
+
+/* The end */
+.b-big.end {
+  gap: 12px;
+}
+.wheel {
+  width: min(250px, 58%, 25dvh);
+  overflow: visible;
+}
+.wheel .rind {
+  fill: #b86a12;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.wheel g {
+  transform: translate(var(--x), var(--y));
+  animation: slice 0.45s calc(var(--n) * 70ms) both cubic-bezier(0.2, 1.5, 0.5, 1);
+}
+.wheel g > :not(.hole) {
+  fill: var(--w);
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.wheel .whole {
+  fill: var(--cheese);
+}
+.wheel .hole {
+  fill: #0000002e;
+}
+@keyframes slice {
+  from {
+    opacity: 0;
+    transform: translate(var(--x), calc(var(--y) - 26px));
+  }
+}
+.build .b-big.end h3 {
+  font-size: clamp(26px, 3.4vw, 40px);
+  text-wrap: balance;
+}
+.b-big.end > p:not(.go2) {
+  max-width: 44ch;
+  text-wrap: balance;
+}
+.b-big.end .go2 {
+  justify-content: center;
+}
+.b-big.end h4 {
+  margin-top: 6px;
+}
+.duels {
+  width: 100%;
+  max-width: 560px;
+}
+.duels li > span {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 54px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 6px;
+}
+.duels .bar {
+  height: 16px;
+}
+.duels .bar:first-of-type {
+  justify-self: end;
+}
+.duels b:first-child {
+  text-align: right;
+}
+.duels b:last-child {
+  text-align: left;
+}
+.duels b {
+  font-variant-numeric: tabular-nums;
+}
+.duels em {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 26px;
+  font-style: normal;
+  font-weight: 900;
+  background: #3b2d5c;
+  transform: skewX(-9deg);
+}
+.duels em.won {
+  background: var(--w);
+  color: var(--ink);
+}
+.duels em .ic {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wheel g {
+    animation: none;
+  }
+}
+
+/* A phone: the rounds are a thin line under the score. */
+@media (max-width: 800px), (max-height: 500px) and (orientation: landscape) {
+  .home {
+    display: none;
+  }
+  /* "You" and two digits always have their place, so the colon keeps its own. */
+  .side0:has(.you) {
+    flex: none;
+    max-width: 92px;
+  }
+  .build .b-top {
+    padding-bottom: 13px;
+  }
+  .track {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 4px;
+  }
+  .track > span {
+    flex: 1;
+    gap: 3px;
+  }
+  .track i {
+    flex: 1;
+    min-width: 0;
+    height: 5px;
+    font-size: 0;
+    line-height: 0;
+    background: #3b2d5c;
+  }
+  .track i .ic {
+    display: none;
+  }
+  .track .won {
+    background: var(--w);
+  }
+  .track .even {
+    background: #8f7cc0;
+  }
+  .track .now {
+    font-size: 0;
+    background: var(--cheese);
+    box-shadow: none;
+    animation: beat0 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes beat0 {
+    to {
+      opacity: 0.45;
+    }
+  }
+  .brought {
+    gap: 10px 14px;
+  }
+  .wheel {
+    width: 150px;
+    max-height: 34dvh;
+  }
+}
+@media (max-width: 800px) and (prefers-reduced-motion: reduce) {
+  .track .now {
+    animation: none;
+  }
+}
+
+/* A window: a scoreboard over the whole width, a large board, and a fight that fits with everything below it */
+@media (min-width: 801px) and (min-height: 501px) {
+  .colon,
+  .side0 .dot {
+    display: none;
+  }
+  body[data-mode] .wrap > header {
+    display: none;
+  }
+  body.dark[data-mode='build'] .wrap:has(#arena:not([hidden])) {
+    max-width: 1560px;
+  }
+  .b-top h2 {
+    font-size: 26px;
+  }
+  .b-top {
+    gap: 6px 18px;
+  }
+  .score {
+    gap: 16px;
+  }
+  .b-board:has(.last) .under {
+    display: none;
+  }
+  .last {
+    align-content: start;
+    padding: 20px 24px;
+  }
+  .last li {
+    margin-block: 1px;
+  }
+  .side0 {
+    flex: 1 1 0;
+    height: 52px;
+    padding: 0 0 0 16px;
+    background: #241a35;
+    border-left: 8px solid var(--w);
+  }
+  .side0:last-child {
+    justify-content: flex-end;
+    padding: 0 16px 0 0;
+    border-left: 0;
+    border-right: 8px solid var(--w);
+  }
+  .side0 > :is(.you, .foe) {
+    flex: 1;
+    font-size: 18px;
+    font-weight: 800;
+  }
+  .side0 > .foe {
+    text-align: right;
+  }
+  .side0:first-child > .foe {
+    text-align: left;
+  }
+  .side0:last-child > .you {
+    text-align: right;
+  }
+  .side0 > b:not(.you) {
+    font-size: 34px;
+    font-weight: 900;
+    font-style: italic;
+    line-height: 1;
+    color: var(--w);
+    padding: 0 6px;
+  }
+  .clock {
+    font-size: 26px;
+    min-width: 66px;
+    text-align: right;
+  }
+
+  /* The board: empty cells keep quiet, so that the cards and their pipes stand out. */
+  .host > .pipes:not(.mini) {
+    background: linear-gradient(160deg, #2e2147, #221833);
+    column-gap: 30px;
+    padding: 18px 20px 18px 102px;
+  }
+  .build .host .cd header {
+    padding-inline: 4px;
+    letter-spacing: -0.035em;
+  }
+  .build .host .cd .stats {
+    gap: 0 5px;
+    letter-spacing: -0.03em;
+  }
+  .host .mark {
+    white-space: nowrap;
+    padding: 0 4px;
+    letter-spacing: -0.02em;
+  }
+  .host .cell.empty:not(.hint) {
+    border: 2px solid #ffffff14;
+    background: #ffffff0a;
+  }
+  .host .cell.empty:not(.hint):is([role='button']):hover {
+    background: #ffffff1c;
+    border-color: #ffffff66;
+  }
+
+  /* The hand fills its panel. */
+  .hand0 {
+    flex: 1;
+    grid-auto-rows: minmax(85px, 1fr);
+  }
+  .build .hand0 .tile {
+    height: auto;
+    max-height: 170px;
+  }
+  .build .tile header {
+    letter-spacing: -0.05em;
+  }
+  .notes {
+    font-size: 16px;
+  }
+  .b-panel > .notes {
+    gap: 12px;
+  }
+
+  /* The end: the cheese on the left, the last picture and the boards on the right */
+  body[data-mode='build'] #arena:has(.build[data-phase='done']) {
+    --row: clamp(56px, calc((100dvh - 520px) / 3), 160px);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'strip strip' 'top top' 'panel stage' 'panel board' 'bar bar';
+  }
+  .build[data-phase='done'] :is(.b-bar, .host .cd .roomy, .host .st:nth-child(n + 2)) {
+    display: none;
+  }
+  .build[data-phase='done'] .host .slim {
+    display: inline;
+  }
+
+  /* While a round plays, the way on is always in sight. */
+  body.dark[data-mode='watch'] .wrap:has(#arena:not([hidden])) {
+    max-width: max(1240px, calc((100dvh - 206px) * 16 / 9 + 36px));
+    padding-block: 12px;
+  }
+  body[data-mode='watch'] #player:not(:fullscreen) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 94px); /* below it is the line with the way on */
+  }
+  body[data-mode='watch'] #player:not(:fullscreen) #stage {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+}
+/* No room for long names on four cards beside each other */
+@media (min-width: 801px) and (max-width: 1279px) and (min-height: 501px) {
+  .build .hand0 .tile .roomy {
+    display: none;
+  }
+  .build .hand0 .tile .slim {
+    display: inline;
+  }
+  .track i {
+    min-width: 34px;
+  }
+}
+/* A low window: a smaller screen for the fight and lower cards, so that the whole hand is still there */
+@media (min-width: 801px) and (min-height: 501px) and (max-height: 860px) {
+  body[data-mode='build'] #stage {
+    height: clamp(96px, 18dvh, 150px);
+  }
+  .b-big.end {
+    gap: 7px;
+    padding-block: 4px;
+  }
+  .duels {
+    gap: 2px;
+  }
+  .hand0 {
+    grid-auto-rows: minmax(60px, 1fr);
+    gap: 6px;
+  }
+  .build .hand0 .tile {
+    min-height: 0;
+  }
+}

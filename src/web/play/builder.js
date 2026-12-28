@@ -26,6 +26,7 @@ import {
 } from './panel.js'
 import { PRESETS } from './question.js'
 import { askForQuestion } from './question-sheet.js'
+import { duels, wheel } from './scoreboard.js'
 import * as readout from './readout.js'
 import { isKnown } from './sparring.js'
 import { createTrial } from './trial.js'
@@ -91,7 +92,7 @@ export function createBuilder({
     draw: () => draw(),
   })
 
-  el.innerHTML = `<header class="b-top"><h2></h2><span class="score"></span><span class="clock" role="timer"></span><button class="flag" data-act="leave" aria-label="Give up this fight">${icon('round')}<span class="roomy">Give up</span></button></header>
+  el.innerHTML = `<header class="b-top"><a class="home" href="/" aria-label="The Big Cheese, to the lobby">🧀</a><h2></h2><span class="score"></span><span class="clock" role="timer"></span><button class="flag" data-act="leave" aria-label="Give up this fight">${icon('round')}<span class="roomy">Give up</span></button></header>
 <div class="b-board"><div class="tabs" role="tablist" aria-label="What to look at"></div><div class="host" id="b-host" role="tabpanel"></div><div class="slots0"></div><div class="under"></div></div>
 <div class="b-panel" data-aside></div>
 <div class="b-bar"><p class="status" role="status"></p><div class="acts"></div></div>`
@@ -241,7 +242,9 @@ export function createBuilder({
       mine,
       use: mine && benching() ? trial.tried.use : undefined,
     })
-    $('.under').innerHTML = mine ? noteList(canBuild() ? otherNotes() : []) : readout.rivalText(match, me)
+    $('.under').innerHTML = mine
+      ? noteList(canBuild() && !allLaid() && !benching() ? otherNotes() : [])
+      : readout.rivalText(match, me)
   }
 
   /** The notes without the one that stands above the buttons already. */
@@ -273,6 +276,9 @@ export function createBuilder({
     strip.scrollLeft = Math.max(at + offsetWidth * 2 - strip.clientWidth, Math.min(from, at - offsetWidth))
   }
 
+  /** Then the panel has room for the notes, and they are not under the board. */
+  const allLaid = () => !draft.left && !state.swap && !picked() && !benching()
+
   const benching = () => trial.open && !!trial.tried && canBuild()
 
   function panel(card) {
@@ -282,6 +288,8 @@ export function createBuilder({
       return ending(
         match.couch ? readout.neutral(match) : readout.outcome(match, me),
         match.house ? 'Fight the bot again' : 'Fight again',
+        match.b ? wheel(match) : '',
+        duels(match, seat => readout.callOf(match, me, seat)),
       )
     if (phase() === 'show') return showing()
     if (phase() === 'locked')
@@ -293,7 +301,7 @@ export function createBuilder({
       })
     if (card && !state.swap)
       return isGate(card) ? gateCard({ draft, card, note: trial.tried?.note }) : moveCard({ draft, card, rest: rest() })
-    if (!draft.left && !state.swap) return ready({ notes: otherNotes(), free: !draft.gate })
+    if (allLaid()) return ready({ notes: otherNotes(), free: !draft.gate })
     const at = state.pick
     const target = at || draft.suggest() || START
     return hand({

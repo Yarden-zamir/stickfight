@@ -107,10 +107,6 @@
   margin: 0;
   border-color: #fff;
 }
-.prize {
-  color: var(--cheese);
-  margin-left: 10px;
-}
 .clock {
   font-size: 22px;
   font-weight: 900;
@@ -1032,11 +1028,11 @@ body[data-mode='build']:not(.previewing) :is(#msg, #hud, #count, #pops, .mv) {
 /* A window: everything fits into it, so the buttons never move. What is too long scrolls in its own place. */
 @media (min-width: 801px) and (min-height: 501px) {
   body[data-mode='build'] {
-    --rest: 530px; /* everything above and below the three rows of the board */
-    --row: clamp(72px, calc((100dvh - var(--rest)) / 3), 170px);
+    --rest: 462px; /* everything above and below the three rows of the board */
+    --row: clamp(72px, calc((100dvh - var(--rest)) / 3), 210px);
   }
   body[data-mode='build']:has(.strip:not([hidden])) {
-    --rest: 608px;
+    --rest: 536px;
   }
   body[data-mode='build'] .wrap {
     height: max(100dvh, 600px);
@@ -1049,7 +1045,7 @@ body[data-mode='build']:not(.previewing) :is(#msg, #hud, #count, #pops, .mv) {
     min-height: 0;
     width: 100%;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 440px;
+    grid-template-columns: minmax(0, 1fr) clamp(440px, 39.5vw, 620px);
     grid-template-areas: 'strip strip' 'top top' 'board stage' 'board panel' 'bar bar';
     grid-template-rows: auto auto auto minmax(0, 1fr) auto;
     gap: 12px 16px;
@@ -1117,13 +1113,10 @@ body[data-mode='build']:not(.previewing) :is(#msg, #hud, #count, #pops, .mv) {
 }
 @media (min-width: 801px) and (min-height: 501px) and (max-height: 760px) {
   body[data-mode='build'] {
-    --rest: 456px;
+    --rest: 440px;
   }
   body[data-mode='build']:has(.strip:not([hidden])) {
-    --rest: 532px;
-  }
-  body[data-mode='build'] .wrap > header {
-    display: none;
+    --rest: 514px;
   }
 }
 
